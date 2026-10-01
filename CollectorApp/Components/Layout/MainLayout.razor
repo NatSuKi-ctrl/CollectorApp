@@ -1,3 +1,39 @@
-﻿@inherits LayoutComponentBase
+﻿@using MudBlazor
+@inherits LayoutComponentBase
 
-@Body
+<MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout Class="bg-dark-app">
+    @Body
+</MudLayout>
+
+@code {
+
+    private MudTheme _collectorTheme = new MudTheme()
+    {
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#8B5CF6",
+            Secondary = "#10B981",
+            Background = "#0C0D12",
+            Surface = "#161822",
+            AppbarBackground = "#0C0D12",
+            DrawerBackground = "#11131A",
+            TextPrimary = "#F9FAFB",
+            TextSecondary = "#9CA3AF",
+            LinesDefault = "rgba(255, 255, 255, 0.08)",
+            TableLines = "rgba(255, 255, 255, 0.05)",
+            ActionDefault = "#9CA3AF",
+            ActionDisabled = "#4B5563",
+            Success = "#10B981",
+            Warning = "#F59E0B",
+            Error = "#EF4444"
+        },
+        LayoutProperties = new LayoutProperties()
+        {
+            DefaultBorderRadius = "12px"
+        }
+    };
+}
