@@ -1,6 +1,130 @@
 ﻿@page "/Register"
+@using MudBlazor
 
+@inject AuthService AuthService
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex align-center justify-center min-vh-100 py-8">
+    <MudPaper Class="collector-card glow-purple pa-8 w-100" Elevation="0">
+        <div class="d-flex align-center justify-center mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.Diamond" Color="Color.Primary" Size="Size.Large" Class="mr-2" />
+            <MudText Typo="Typo.h5" Style="font-weight: 700; color: #FFFFFF; letter-spacing: 0.5px;">
+                Vault<span style="color: #8B5CF6;">Trade</span>
+            </MudText>
+        </div>
+
+        <MudText Typo="Typo.h6" Class="text-center mb-1" Style="font-weight: 600; color: #FFFFFF;">
+            Join the Collector Community
+        </MudText>
+        <MudText Typo="Typo.body2" Class="text-center mb-6" Style="color: #9CA3AF;">
+            Track values, build your wishlist, and arrange secure local trades.
+        </MudText>
+
+        <EditForm Model="@registerModel" OnValidSubmit="HandleRegister">
+            <DataAnnotationsValidator />
+
+            <MudGrid Spacing="2">
+                <MudItem xs="12">
+                    <MudText Typo="Typo.caption" Class="mb-1 d-block" Style="color: #9CA3AF;">Username</MudText>
+                    <MudTextField @bind-Value="registerModel.Username" 
+                                  Placeholder="CardCollector99" 
+                                  Variant="Variant.Outlined" 
+                                  Margin="Margin.Dense"
+                                  Adornment="Adornment.Start" 
+                                  AdornmentIcon="@Icons.Material.Filled.Person" 
+                                  AdornmentColor="Color.Primary" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudText Typo="Typo.caption" Class="mb-1 d-block" Style="color: #9CA3AF;">Location (City/State for Meetups)</MudText>
+                    <MudTextField @bind-Value="registerModel.Location" 
+                                  Placeholder="Los Angeles, CA" 
+                                  Variant="Variant.Outlined" 
+                                  Margin="Margin.Dense"
+                                  Adornment="Adornment.Start" 
+                                  AdornmentIcon="@Icons.Material.Filled.Place" 
+                                  AdornmentColor="Color.Primary" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudText Typo="Typo.caption" Class="mb-1 d-block" Style="color: #9CA3AF;">Email Address</MudText>
+                    <MudTextField @bind-Value="registerModel.Email" 
+                                  Placeholder="collector@domain.com" 
+                                  Variant="Variant.Outlined" 
+                                  Margin="Margin.Dense"
+                                  Adornment="Adornment.Start" 
+                                  AdornmentIcon="@Icons.Material.Filled.Email" 
+                                  AdornmentColor="Color.Primary" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudText Typo="Typo.caption" Class="mb-1 d-block" Style="color: #9CA3AF;">Password</MudText>
+                    <MudTextField @bind-Value="registerModel.Password" 
+                                  Placeholder="••••••••" 
+                                  InputType="InputType.Password" 
+                                  Variant="Variant.Outlined" 
+                                  Margin="Margin.Dense"
+                                  Adornment="Adornment.Start" 
+                                  AdornmentIcon="@Icons.Material.Filled.Lock" 
+                                  AdornmentColor="Color.Primary" />
+                </MudItem>
+            </MudGrid>
+
+            <MudButton ButtonType="ButtonType.Submit" 
+                       FullWidth="true" 
+                       Class="glow-purple-button py-3 mt-6 mb-4" 
+                       Disabled="_isLoading">
+                @if (_isLoading)
+                {
+                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                    <MudText Class="ms-2">Creating Vault...</MudText>
+                }
+                else
+                {
+                    <MudText>Register Vault Account</MudText>
+                }
+            </MudButton>
+
+            <div class="d-flex justify-center align-center mt-2">
+                <MudText Typo="Typo.body2" Style="color: #9CA3AF;">Already registered?</MudText>
+                <MudLink Href="/login" Class="ml-2" Style="color: #8B5CF6; font-weight: 600;">Sign In</MudLink>
+            </div>
+        </EditForm>
+    </MudPaper>
+</MudContainer>
 
 @code {
+    private RegisterModel registerModel = new();
+    private bool _isLoading = false;
+
+    private async Task HandleRegister()
+    {
+        _isLoading = true;
+        var result = await AuthService.RegisterAsync(
+            registerModel.Email,
+            registerModel.Password,
+            registerModel.Username,
+            registerModel.Location
+        );
+        _isLoading = false;
+
+        if (result.Success)
+        {
+            Snackbar.Add("Account creation successful! Redirecting to login...", Severity.Success);
+            Nav.NavigateTo("/");
+        }
+        else
+        {
+            Snackbar.Add(result.ErrorMessage, Severity.Error);
+        }
+    }
     
+    public class RegisterModel
+    {
+        public string Username { get; set; } = string.Empty;
+        public string Location { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
 }
