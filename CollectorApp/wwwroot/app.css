@@ -79,28 +79,218 @@ h1:focus {
 }
 
 body {
-    background-color: #0C0D12 !important;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #0B0D14 !important;
+    background-image:
+            radial-gradient(at 20% 20%, rgba(124, 58, 237, 0.18) 0px, transparent 45%),
+            radial-gradient(at 80% 80%, rgba(139, 92, 246, 0.12) 0px, transparent 45%) !important;
+    background-attachment: fixed !important;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+    color: #F3F4F6;
+    margin: 0;
+    padding: 0;
 }
 
-.collector-card {
-    background-color: #161822 !important;
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-    border-radius: 16px !important;
+/* Centered Auth Layout Wrapper */
+.auth-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    box-sizing: border-box;
 }
 
-.glow-purple {
-    box-shadow: 0 0 25px rgba(139, 92, 246, 0.25) !important;
+/* Glassmorphic Auth Card */
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: rgba(22, 24, 38, 0.95) !important;
+    border: 1px solid rgba(139, 92, 246, 0.25) !important;
+    border-radius: 20px !important;
+    padding: 2.5rem 2rem !important;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(124, 58, 237, 0.15) !important;
+    box-sizing: border-box;
 }
 
+.auth-card.register-card {
+    max-width: 520px;
+}
+
+/* Header & Branding */
+.auth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+}
+
+.brand-icon-box {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: rgba(139, 92, 246, 0.15);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+}
+
+.brand-icon-box svg {
+    width: 32px !important;
+    height: 32px !important;
+    fill: #8B5CF6 !important;
+}
+
+.brand-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: #FFFFFF;
+    letter-spacing: -0.5px;
+    margin: 0;
+}
+
+.brand-title span {
+    color: #A855F7;
+}
+
+.badge-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    margin-top: 8px;
+    border-radius: 20px;
+    background: rgba(139, 92, 246, 0.12);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    color: #C084FC;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.badge-tag svg {
+    width: 14px !important;
+    height: 14px !important;
+    fill: #C084FC !important;
+}
+
+.auth-subtitle {
+    text-align: center;
+    margin-bottom: 1.75rem;
+}
+
+.auth-subtitle h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    margin: 0 0 0.35rem 0;
+}
+
+.auth-subtitle p {
+    font-size: 0.875rem;
+    color: #9CA3AF;
+    margin: 0;
+    line-height: 1.4;
+}
+
+/* Form Inputs & Grid */
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 480px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.form-group {
+    margin-bottom: 1.25rem;
+}
+
+.field-label {
+    display: block;
+    color: #9CA3AF;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    margin-bottom: 0.35rem;
+    text-transform: uppercase;
+}
+
+/* MudTextField Dark Styling Fixes */
+.custom-input {
+    width: 100%;
+}
+
+.custom-input .mud-input-outlined-border {
+    border-color: rgba(255, 255, 255, 0.15) !important;
+    border-radius: 10px !important;
+    background-color: rgba(11, 13, 20, 0.6) !important;
+}
+
+.custom-input:hover .mud-input-outlined-border {
+    border-color: rgba(139, 92, 246, 0.5) !important;
+}
+
+.custom-input.mud-input-focused .mud-input-outlined-border {
+    border-color: #8B5CF6 !important;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25) !important;
+}
+
+.custom-input input {
+    color: #FFFFFF !important;
+    font-size: 0.9rem !important;
+}
+
+.custom-input svg {
+    width: 20px !important;
+    height: 20px !important;
+    fill: #8B5CF6 !important;
+}
+
+/* Submit Buttons */
 .glow-purple-button {
     background: linear-gradient(135deg, #7C3AED 0%, #A855F7 100%) !important;
-    color: #ffffff !important;
-    font-weight: 600 !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    border-radius: 10px !important;
+    padding: 0.75rem 1rem !important;
+    text-transform: none !important;
+    font-size: 0.95rem !important;
     box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4) !important;
+    transition: all 0.2s ease !important;
+    width: 100%;
+    margin-top: 0.5rem;
+    margin-bottom: 1.25rem;
 }
 
-.glow-purple-button:hover {
-    box-shadow: 0 6px 20px rgba(124, 58, 237, 0.6) !important;
+.glow-purple-button:hover:not(:disabled) {
+    box-shadow: 0 6px 22px rgba(124, 58, 237, 0.6) !important;
+    transform: translateY(-1px);
+}
+
+/* Footer Link Area */
+.auth-footer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.875rem;
+    color: #9CA3AF;
+}
+
+.auth-footer a {
+    color: #A855F7 !important;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.auth-footer a:hover {
+    text-decoration: underline;
 }
