@@ -4,13 +4,14 @@
 <MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
 <MudDialogProvider />
 <MudSnackbarProvider />
+@* HaoCame added dis for sidebar *@
+<MudPopoverProvider />
 
-<MudLayout Class="bg-dark-app">
+<MudLayout Class="bg-dark-app" Style="height: 100vh; margin: 0; padding: 0;">
     @Body
 </MudLayout>
 
 @code {
-
     private MudTheme _collectorTheme = new MudTheme()
     {
         PaletteDark = new PaletteDark()

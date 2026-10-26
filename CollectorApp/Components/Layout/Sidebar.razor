@@ -1,0 +1,54 @@
+﻿@using MudBlazor
+
+<style>
+    .mud-nav-link.active {
+        color: #e0e0e0 !important;
+        background-color: #222 !important;
+    }
+    .mud-nav-link.active .mud-icon-root {
+        color: #e0e0e0 !important;
+    }
+    .mud-nav-link {
+        --mud-ripple-color: #444 !important; 
+    }
+    .mud-nav-link:focus, .mud-nav-link:active {
+        outline: none !important;
+        box-shadow: none !important;
+    }
+</style>
+
+<!-- Fixed here: DrawerClipMode.Never -->
+<MudDrawer @bind-Open="DrawerOpen" 
+           Elevation="0" 
+           ClipMode="DrawerClipMode.Never" 
+           Variant="@DrawerVariant.Responsive" 
+           Width="260px" 
+           Style="background-color: #141414; border-right: 1px solid #222;">
+    
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="pa-4 mt-2">
+        <MudAvatar Color="Color.Dark" Style="width: 36px; height: 36px;">
+            <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #666;" />
+        </MudAvatar>
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.body1" Style="color: #e0e0e0; font-weight: 600; font-size: 14px;">USER NAME</MudText>
+            <MudText Typo="Typo.caption" Style="color: #666; font-size: 10px;">EMAIL@DOMAIN.COM</MudText>
+        </MudStack>
+    </MudStack>
+
+    <MudNavMenu Class="px-2 mt-2">
+        <MudNavLink Href="/dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #888; border-radius: 8px; margin-bottom: 4px; font-size: 13px;">DASHBOARD</MudNavLink>
+        <MudNavLink Href="/marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #888; border-radius: 8px; margin-bottom: 4px; font-size: 13px;">MARKETPLACE</MudNavLink>
+        <MudNavLink Href="/wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #888; border-radius: 8px; margin-bottom: 4px; font-size: 13px;">WISHLIST</MudNavLink>
+        <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset" Style="border-radius: 8px; font-size: 13px;">PORTFOLIO</MudNavLink>
+    </MudNavMenu>
+</MudDrawer>
+
+<MudMainContent Class="pa-6" Style="background-color: #0e0e0e; overflow-y: auto;">
+    @ChildContent
+</MudMainContent>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool DrawerOpen { get; set; } = true;
+    [Parameter] public EventCallback<bool> DrawerOpenChanged { get; set; }
+}
