@@ -11,64 +11,46 @@
     .custom-category-input .mud-input-outlined-border.mud-input-focused { border-color: #555 !important; }
 </style>
 
-<!-- We bind the DrawerOpen state here -->
-<Sidebar @bind-DrawerOpen="_drawerOpen">
+<Sidebar PageTitle="PORTFOLIO">
     
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px;">
-        
-        <!-- Left: Hamburger + Title -->
-        <div style="flex: 1; display: flex; align-items: center; gap: 12px;">
-            <!-- Hamburger is now here! -->
-            <MudIconButton Icon="@Icons.Material.Filled.Menu" 
-                           Color="Color.Default" 
-                           Style="color: #e0e0e0;" 
-                           OnClick="() => _drawerOpen = !_drawerOpen" />
-                           
-            <MudText Typo="Typo.h6" Style="color: #e0e0e0; font-weight: 500; letter-spacing: 0.5px; font-size: 18px; margin: 0;">
-                PORTFOLIO
-            </MudText>
-        </div>
-
-        <!-- Center: Category Dropdown -->
-        <div style="flex: 1; display: flex; justify-content: center;">
+    <HeaderActions>
+        <div style="display: flex; align-items: center; gap: 16px;">
             <MudSelect T="string" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true" 
                        Margin="Margin.Dense" 
-                       Style="width: 100%; max-width: 400px; border-radius: 4px;">
+                       Style="width: 250px; border-radius: 4px;">
                 <MudSelectItem Value="@("All")">All</MudSelectItem>
             </MudSelect>
-        </div>
 
-        <!-- Right: Add Button -->
-        <div style="flex: 1; display: flex; justify-content: flex-end;">
             <MudButton Variant="Variant.Filled" DisableElevation="true" 
                        Style="background-color: #222; color: #ccc; border: 1px solid #333; border-radius: 4px; padding: 8px 24px; min-width: 130px; text-transform: none; font-weight: 600; font-size: 13px;">
                 +ADD ITEM
             </MudButton>
         </div>
-    </div>
+    </HeaderActions>
 
-    <MudGrid Spacing="3">
-        @foreach (var item in _items)
-        {
-            <MudItem xs="12" sm="6" md="4" lg="3">
-                <MudCard Elevation="0" Style="background-color: #141414; border-radius: 16px; padding: 20px; height: 100%; border: 1px solid #222;">
-                    
-                    <div style="width: 100%; aspect-ratio: 1 / 1; background-color: #1a1a1a; border-radius: 12px; border: 1px solid #2a2a2a; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-                        <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #333 !important;" />
-                    </div>
+    <ChildContent>
+        <MudGrid Spacing="3">
+            @foreach (var item in _items)
+            {
+                <MudItem xs="12" sm="6" md="4" lg="3">
+                    <MudCard Elevation="0" Style="background-color: #141414; border-radius: 16px; padding: 20px; height: 100%; border: 1px solid #222;">
+                        
+                        <div style="width: 100%; aspect-ratio: 1 / 1; background-color: #1a1a1a; border-radius: 12px; border: 1px solid #2a2a2a; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
+                            <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #333 !important;" />
+                        </div>
 
-                    <MudText Typo="Typo.body2" Style="color: #e0e0e0; font-weight: 600; letter-spacing: 0.5px; font-size: 12px;">
-                        @item.Title
-                    </MudText>
-                </MudCard>
-            </MudItem>
-        }
-    </MudGrid>
+                        <MudText Typo="Typo.body2" Style="color: #e0e0e0; font-weight: 600; letter-spacing: 0.5px; font-size: 12px;">
+                            @item.Title
+                        </MudText>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    </ChildContent>
     
 </Sidebar>
 
 @code {
-    private bool _drawerOpen = true;
     private List<CollectorItem> _items = new();
 
     protected override void OnInitialized()
