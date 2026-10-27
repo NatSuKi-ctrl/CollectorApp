@@ -1,17 +1,61 @@
 ﻿@using MudBlazor
 @inherits LayoutComponentBase
 
+<style>
+    .mud-nav-link.active { color: #e0e0e0 !important; background-color: #222 !important; }
+    .mud-nav-link.active .mud-icon-root { color: #e0e0e0 !important; }
+    .mud-nav-link { --mud-ripple-color: #444 !important; }
+    .mud-nav-link:focus, .mud-nav-link:active { outline: none !important; box-shadow: none !important; }
+</style>
+
 <MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
-<MudDialogProvider />
-<MudSnackbarProvider />
 @* HaoCame added dis for sidebar *@
 <MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
 
-<MudLayout Class="bg-dark-app" Style="height: 100vh; margin: 0; padding: 0;">
-    @Body
+<MudLayout Class="bg-dark-app" Style="height: 100vh;">
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="0" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #141414; border-right: 1px solid #222;">
+        
+        <div style="padding: 24px 16px 16px 16px;">
+            <div style="height: 48px; display: flex; align-items: center; justify-content: space-between;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudAvatar Color="Color.Dark" Style="width: 32px; height: 32px;">
+                        <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #666; font-size: 20px;" />
+                    </MudAvatar>
+                    <MudStack Spacing="0">
+                        <MudText Typo="Typo.body1" Style="color: #e0e0e0; font-weight: 600; font-size: 13px;">USER NAME</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #666; font-size: 10px;">EMAIL@DOMAIN.COM</MudText>
+                    </MudStack>
+                </MudStack>
+
+                <MudIconButton Icon="@Icons.Material.Filled.UnfoldMore" Size="Size.Small" Color="Color.Default" Style="color: #888;" Href="/Profile" />
+            </div>
+        </div>
+
+        <MudNavMenu Class="px-2 mt-2">
+            <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #888; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">DASHBOARD</MudNavLink>
+            <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #888; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">MARKETPLACE</MudNavLink>
+            <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #888; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">WISHLIST</MudNavLink>
+            <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset" Style="border-radius: 8px; font-size: 12px;">PORTFOLIO</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+
+    <MudMainContent Class="pa-6" Style="background-color: #0e0e0e; overflow-y: auto; position: relative;">
+        
+        <div style="position: absolute; top: 24px; left: 16px; z-index: 10;">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Default" Style="color: #e0e0e0;" OnClick="() => _drawerOpen = !_drawerOpen" />
+        </div>
+
+        <div style="padding-left: 48px;">
+            @Body
+        </div>
+    </MudMainContent>
 </MudLayout>
 
 @code {
+    private bool _drawerOpen = true;
+
     private MudTheme _collectorTheme = new MudTheme()
     {
         PaletteDark = new PaletteDark()

@@ -11,50 +11,58 @@
     .custom-category-input .mud-input-outlined-border.mud-input-focused { border-color: #555 !important; }
 </style>
 
-<Sidebar PageTitle="PORTFOLIO">
+<div style="height: 48px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 32px;">
     
-    <HeaderActions>
-        <div style="display: flex; align-items: center; gap: 16px;">
-            <MudSelect T="string" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true" 
-                       Margin="Margin.Dense" 
-                       Style="width: 250px; border-radius: 4px;">
-                <MudSelectItem Value="@("All")">All</MudSelectItem>
-            </MudSelect>
+    <div style="justify-self: start;">
+        <MudText Typo="Typo.h6" Style="color: #e0e0e0; font-weight: 500; letter-spacing: 0.5px; font-size: 18px; margin: 0;">
+            PORTFOLIO
+        </MudText>
+    </div>
 
-            <MudButton Variant="Variant.Filled" DisableElevation="true" 
-                       Style="background-color: #222; color: #ccc; border: 1px solid #333; border-radius: 4px; padding: 8px 24px; min-width: 130px; text-transform: none; font-weight: 600; font-size: 13px;">
-                +ADD ITEM
-            </MudButton>
-        </div>
-    </HeaderActions>
+    <div style="justify-self: center;">
+        @* need to hook this up to actually filter the grid yurr *@
+        <MudSelect T="string" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true" 
+                   Margin="Margin.Dense" 
+                   Style="width: 300px; border-radius: 4px;">
+            <MudSelectItem Value="@("All")">All</MudSelectItem>
+        </MudSelect>
+    </div>
 
-    <ChildContent>
-        <MudGrid Spacing="3">
-            @foreach (var item in _items)
-            {
-                <MudItem xs="12" sm="6" md="4" lg="3">
-                    <MudCard Elevation="0" Style="background-color: #141414; border-radius: 16px; padding: 20px; height: 100%; border: 1px solid #222;">
-                        
-                        <div style="width: 100%; aspect-ratio: 1 / 1; background-color: #1a1a1a; border-radius: 12px; border: 1px solid #2a2a2a; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-                            <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #333 !important;" />
-                        </div>
+    <div style="justify-self: end;">
+        @* onclick needs to open the add item modal for db insert later *@
+        <MudButton Variant="Variant.Filled" DisableElevation="true" 
+                   Style="background-color: #222; color: #ccc; border: 1px solid #333; border-radius: 4px; padding: 8px 24px; min-width: 130px; text-transform: none; font-weight: 600; font-size: 13px;">
+            +ADD ITEM
+        </MudButton>
+    </div>
+</div>
 
-                        <MudText Typo="Typo.body2" Style="color: #e0e0e0; font-weight: 600; letter-spacing: 0.5px; font-size: 12px;">
-                            @item.Title
-                        </MudText>
-                    </MudCard>
-                </MudItem>
-            }
-        </MudGrid>
-    </ChildContent>
-    
-</Sidebar>
+<MudGrid Spacing="3">
+    @foreach (var item in _items)
+    {
+        <MudItem xs="12" sm="6" md="4" lg="3">
+            <MudCard Elevation="0" Style="background-color: #141414; border-radius: 16px; padding: 20px; height: 100%; border: 1px solid #222;">
+                
+                @* placeholder image cus no upload/camera shiz yet *@
+                <div style="width: 100%; aspect-ratio: 1 / 1; background-color: #1a1a1a; border-radius: 12px; border: 1px solid #2a2a2a; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
+                    <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #333 !important;" />
+                </div>
+
+                <MudText Typo="Typo.body2" Style="color: #e0e0e0; font-weight: 600; letter-spacing: 0.5px; font-size: 12px;">
+                    @item.Title
+                </MudText>
+            </MudCard>
+        </MudItem>
+    }
+</MudGrid>
 
 @code {
+    // swap this out with the actual supabase fetch later 
     private List<CollectorItem> _items = new();
 
     protected override void OnInitialized()
     {
+        // just fake data so the page aint looking empty as hell
         for (int i = 0; i < 8; i++)
         {
             _items.Add(new CollectorItem { Title = "ITEM NAME" });
