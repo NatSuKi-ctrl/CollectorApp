@@ -2,13 +2,21 @@
 @using MudBlazor
 @using CollectorApp.Models
 @using CollectorApp.Services
+@using CollectorApp.Components.Dialogs
 @inject PortfolioService PortfolioService
+@* need this to open the popup fr *@
+@inject IDialogService DialogService
 
 <style>
     .custom-category-input .mud-input-slot { color: #e0e0e0 !important; }
     .custom-category-input .mud-input-adornment-icon { color: #e0e0e0 !important; }
     .custom-category-input .mud-input-outlined-border { border-color: #333 !important; }
     .custom-category-input .mud-input-outlined-border.mud-input-focused { border-color: #555 !important; }
+    
+    /* makes the remove button pop a bit when you hover over the card */
+    .delete-btn { opacity: 0.3; transition: all 0.2s ease; }
+    .mud-card:hover .delete-btn { opacity: 1; }
+    .delete-btn:hover { color: #EF4444 !important; background-color: rgba(239, 68, 68, 0.1) !important; }
 </style>
 
 <div style="height: 48px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 32px;">
@@ -30,7 +38,7 @@
 
     <div style="justify-self: end;">
         @* onclick needs to open the add item modal for db insert later *@
-        <MudButton Variant="Variant.Filled" DisableElevation="true" 
+        <MudButton Variant="Variant.Filled" DisableElevation="true" OnClick="@OpenAddDialog"
                    Style="background-color: #222; color: #ccc; border: 1px solid #333; border-radius: 4px; padding: 8px 24px; min-width: 130px; text-transform: none; font-weight: 600; font-size: 13px;">
             +ADD ITEM
         </MudButton>
@@ -43,14 +51,30 @@
         <MudItem xs="12" sm="6" md="4" lg="3">
             <MudCard Elevation="0" Style="background-color: #141414; border-radius: 16px; padding: 20px; height: 100%; border: 1px solid #222;">
                 
-                @* placeholder image cus no upload/camera shiz yet *@
-                <div style="width: 100%; aspect-ratio: 1 / 1; background-color: #1a1a1a; border-radius: 12px; border: 1px solid #2a2a2a; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
+                @* added position relative so the button stays inside the box *@
+                <div style="position: relative; width: 100%; aspect-ratio: 1 / 1; background-color: #1a1a1a; border-radius: 12px; border: 1px solid #2a2a2a; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
+                    
                     <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #333 !important;" />
+                    
+                    @* the remove button yurr *@
+                    <div style="position: absolute; top: 4px; right: 4px;">
+                        <MudIconButton Icon="@Icons.Material.Outlined.Close" 
+                                       Size="Size.Small" 
+                                       Class="delete-btn"
+                                       Style="color: #888;" 
+                                       OnClick="@(() => RemoveItem(item))" />
+                    </div>
                 </div>
 
-                <MudText Typo="Typo.body2" Style="color: #e0e0e0; font-weight: 600; letter-spacing: 0.5px; font-size: 12px;">
+                <MudText Typo="Typo.body2" Style="color: #e0e0e0; font-weight: 600; letter-spacing: 0.5px; font-size: 12px; margin-bottom: 8px;">
                     @item.Title
                 </MudText>
+
+                @* shows the category on the card yurr *@
+                <MudChip T="string" Size="Size.Small" Style="background-color: #222; color: #888; font-size: 10px; height: 20px;">
+                    @(string.IsNullOrEmpty(item.Category) ? "UNCATEGORIZED" : item.Category.ToUpper())
+                </MudChip>
+
             </MudCard>
         </MudItem>
     }
@@ -60,12 +84,32 @@
     // swap this out with the actual supabase fetch later 
     private List<CollectorItem> _items = new();
 
+    // left this empty so the grid starts blank yurr
     protected override void OnInitialized()
     {
-        // just fake data so the page aint looking empty as hell
-        for (int i = 0; i < 8; i++)
+    }
+
+    private async Task OpenAddDialog()
+    {
+        var options = new DialogOptions { 
+            CloseOnEscapeKey = true, 
+            MaxWidth = MaxWidth.ExtraSmall, 
+            FullWidth = true 
+        };
+        
+        var dialog = await DialogService.ShowAsync<AddItemDialog>("", options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data is CollectorItem newItem)
         {
-            _items.Add(new CollectorItem { Title = "ITEM NAME" });
+            // for now just add it to the fake list so we see it work
+            _items.Insert(0, newItem);
         }
+    }
+
+    private void RemoveItem(CollectorItem item)
+    {
+        // removes it from the UI list for now
+        _items.Remove(item);
     }
 }

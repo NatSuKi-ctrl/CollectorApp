@@ -14,7 +14,8 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout Class="bg-dark-app" Style="height: 100vh;">
+<!-- Added the background color directly here so it aint purple no more yurr -->
+<MudLayout Class="bg-dark-app" Style="height: 100vh; background-color: #0e0e0e !important;">
     <MudDrawer @bind-Open="_drawerOpen" Elevation="0" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #141414; border-right: 1px solid #222;">
         
         <div style="padding: 24px 16px 16px 16px;">
@@ -41,7 +42,7 @@
         </MudNavMenu>
     </MudDrawer>
 
-    <MudMainContent Class="pa-6" Style="background-color: #0e0e0e; overflow-y: auto; position: relative;">
+    <MudMainContent Class="pa-6" Style="background-color: #0e0e0e; overflow-y: auto; position: relative; min-height: 100vh;">
         
         <div style="position: absolute; top: 24px; left: 16px; z-index: 10;">
             <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Default" Style="color: #e0e0e0;" OnClick="() => _drawerOpen = !_drawerOpen" />
