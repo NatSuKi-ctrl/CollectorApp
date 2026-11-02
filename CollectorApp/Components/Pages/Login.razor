@@ -5,110 +5,72 @@
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<style>
-    /* blended black/dark grey bg yurr */
-    .auth-wrapper {
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: radial-gradient(circle at center, #1A1A1E 0%, #000000 100%);
-        padding: 20px;
-    }
-
-    /* dark card bg with subtle translucent glass effect */
-    .auth-card {
-        background-color: rgba(18, 18, 20, 0.95) !important;
-        backdrop-filter: blur(10px);
-        border: 1px solid #2D2D34;
-        border-radius: 16px;
-        padding: 40px;
-        width: 100%;
-        max-width: 450px;
-        box-shadow: 0 20px 50px rgba(0,0,0,0.9);
-    }
-
-    /* input stuff */
-    .custom-input .mud-input-slot { color: #F4F4F6 !important; }
-    .custom-input .mud-input-adornment-icon { color: #475569 !important; }
-    .custom-input .mud-input-outlined-border { border-color: #2D2D34 !important; }
-    .custom-input .mud-input-outlined-border.mud-input-focused { border-color: #E2B857 !important; }
-    .custom-input .mud-input { background-color: #1A1A1E !important; border-radius: 4px; }
-    
-    .field-label {
-        color: #94A3B8;
-        font-size: 12px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 6px;
-        display: block;
-    }
-</style>
-
 <div class="auth-wrapper">
     <MudPaper Class="auth-card" Elevation="0">
-        <!-- Logo & Title Header yurr -->
-        <div class="auth-brand" style="text-align: center; margin-bottom: 32px;">
-            <div class="brand-icon-box" style="color: #E2B857; margin-bottom: 12px;">
+        <!-- Brand Header -->
+        <div class="auth-brand">
+            <div class="brand-icon-box">
                 <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Large" />
             </div>
-            <h1 class="brand-title" style="color: #F4F4F6; font-weight: 700; font-size: 28px; margin: 0;">
-                Curio<span style="color: #E2B857;">Vault</span>
+            <h1 class="brand-title">
+                Curio<span>Vault</span>
             </h1>
         </div>
-        
+
         <!-- Welcome Heading -->
-        <div class="auth-subtitle" style="text-align: center; margin-bottom: 32px;">
-            <h2 style="color: #F4F4F6; font-size: 20px; font-weight: 600; margin: 0 0 8px 0;">Welcome Back</h2>
-            <p style="color: #94A3B8; font-size: 13px; margin: 0;">Track portfolio values, market prices, and manage meetup trades.</p>
+        <div class="auth-subtitle">
+            <h2>Welcome Back</h2>
+            <p>Track portfolio values, market prices, and manage meetup trades.</p>
         </div>
-        
+
         <!-- Form -->
         <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
             <DataAnnotationsValidator />
-            
-            <div class="form-group" style="margin-bottom: 16px;">
+
+            <div class="form-group">
                 <label class="field-label">Email Address</label>
-                <MudTextField @bind-Value="loginModel.Email" 
-                              Placeholder="Email" 
-                              Variant="Variant.Outlined" 
+                <MudTextField @bind-Value="loginModel.Email"
+                              Placeholder="Email"
+                              Variant="Variant.Outlined"
                               Margin="Margin.Dense"
-                              Class="custom-input" 
-                              Adornment="Adornment.Start" 
+                              Class="custom-input"
+                              Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Email" />
             </div>
-            
-            <div class="form-group" style="margin-bottom: 24px;">
+
+            <div class="form-group">
                 <label class="field-label">Password</label>
-                <MudTextField @bind-Value="loginModel.Password" 
-                              Placeholder="Password" 
-                              InputType="InputType.Password" 
-                              Variant="Variant.Outlined" 
+                <MudTextField @bind-Value="loginModel.Password"
+                              Placeholder="Password"
+                              InputType="InputType.Password"
+                              Variant="Variant.Outlined"
                               Margin="Margin.Dense"
-                              Class="custom-input" 
-                              Adornment="Adornment.Start" 
+                              Class="custom-input"
+                              Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Lock" />
             </div>
-            
-            <!-- gold button yurr -->
-            <MudButton ButtonType="ButtonType.Submit" FullWidth="true" DisableElevation="true" 
-                       Style="background-color: #E2B857; color: #000000; border-radius: 6px; padding: 12px; text-transform: none; font-weight: 700; font-size: 14px;" 
+
+            <!-- Submit Button -->
+            <MudButton ButtonType="ButtonType.Submit"
+                       FullWidth="true"
+                       DisableElevation="true"
+                       Class="glow-gold-button"
                        Disabled="_isLoading">
                 @if (_isLoading)
                 {
-                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Color="Color.Dark" />
-                    <span class="ms-2">Authenticating...</span>
+                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Color="Color.Dark" />
+                <span class="ms-2">Authenticating...</span>
                 }
                 else
                 {
-                    <span>Sign In to CurioVault</span>
+                <span>Sign In to CurioVault</span>
                 }
             </MudButton>
-            
-            <div class="auth-footer" style="text-align: center; margin-top: 24px; color: #94A3B8; font-size: 13px;">
+
+            <!-- Footer -->
+            <div class="auth-footer">
                 <span>Don't have an account?</span>
-                <MudLink Href="/Register" Style="color: #E2B857; text-decoration: none; font-weight: 600; margin-left: 4px;">Create Account</MudLink>
+                <MudLink Href="/Register">Create Account</MudLink>
             </div>
         </EditForm>
     </MudPaper>
@@ -116,29 +78,29 @@
 
 @code
 {
-    private LoginModel loginModel = new();
-    private bool _isLoading = false;
+private LoginModel loginModel = new();
+private bool _isLoading = false;
 
-    private async Task HandleLogin()
-    {
-        _isLoading = true;
-        var result = await AuthService.LoginAsync(loginModel.Email, loginModel.Password);
-        _isLoading = false;
+private async Task HandleLogin()
+{
+_isLoading = true;
+var result = await AuthService.LoginAsync(loginModel.Email, loginModel.Password);
+_isLoading = false;
 
-        if (result.Success)
-        {
-            Snackbar.Add("Login successful!", Severity.Success);
-            Nav.NavigateTo("/Portfolio"); // got lazy to do dashboard shiz just revert to dashboard
-        }
-        else
-        {
-            Snackbar.Add(result.ErrorMessage, Severity.Error);
-        }
-    }
+if (result.Success)
+{
+Snackbar.Add("Login successful!", Severity.Success);
+Nav.NavigateTo("/Portfolio");
+}
+else
+{
+Snackbar.Add(result.ErrorMessage, Severity.Error);
+}
+}
 
-    public class LoginModel
-    {
-        public string Email { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
+public class LoginModel
+{
+public string Email { get; set; } = string.Empty;
+public string Password { get; set; } = string.Empty;
+}
 }
