@@ -31,17 +31,10 @@
 
     <div style="justify-self: center;">
         @* need to hook this up to actually filter the grid yurr *@
-        <MudSelect T="string" @bind-Value="_selectedCategory" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true" 
+        <MudSelect T="string" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true" 
                    Margin="Margin.Dense" 
                    Style="width: 350px; border-radius: 4px;">
             <MudSelectItem Value="@("All")">All</MudSelectItem>
-            <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
-            <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
-            <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
-            <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
-            <MudSelectItem Value="@("VideoGames")">VideoGames</MudSelectItem>
-            <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
-            <MudSelectItem Value="@("Other")">Other</MudSelectItem>
         </MudSelect>
     </div>
 
@@ -55,7 +48,7 @@
 </div>
 
 <MudGrid Spacing="3">
-    @foreach (var item in _items.Where(i => _selectedCategory == "All" || i.Category == _selectedCategory))
+    @foreach (var item in _items)
     {
         <MudItem xs="12" sm="6" md="4" lg="3">
             <MudCard Elevation="0" Style="background-color: #121214; border-radius: 16px; padding: 20px; height: 100%; border: 1px solid #2D2D34; box-shadow: 0 4px 20px rgba(0,0,0,0.4);">
@@ -92,9 +85,6 @@
 @code {
     // swap this out with the actual supabase fetch later 
     private List<CollectorItem> _items = new();
-    
-    // tracks which category is selected yurr
-    private string _selectedCategory = "All";
 
     // left this empty so the grid starts blank yurr
     protected override void OnInitialized()
