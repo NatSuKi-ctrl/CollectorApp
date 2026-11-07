@@ -10,8 +10,11 @@
         <MudTextField @bind-Value="_newItem.Title" Label="Item Name" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4 custom-category-input" />
         
         <MudSelect T="string" @bind-Value="_newItem.Category" Label="Category" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4 custom-category-input">
-            <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
+            <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
             <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
+            <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
+            <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
+            <MudSelectItem Value="@("VideoGames")">VideoGames</MudSelectItem>
             <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
             <MudSelectItem Value="@("Other")">Other</MudSelectItem>
         </MudSelect>
