@@ -1,17 +1,20 @@
 ﻿@using MudBlazor
 @using CollectorApp.Models
 
-<MudDialog Elevation="8" Style="background-color: #141414; border: 1px solid #333; border-radius: 12px; box-shadow: 0px 10px 30px rgba(0,0,0,0.8);">
+<MudDialog Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px; box-shadow: 0px 10px 30px rgba(0,0,0,0.9);">
     <TitleContent>
-        <MudText Typo="Typo.h6" Style="color: #e0e0e0; font-weight: 600;">ADD NEW ITEM</MudText>
+        <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600;">ADD NEW ITEM</MudText>
     </TitleContent>
     
     <DialogContent>
         <MudTextField @bind-Value="_newItem.Title" Label="Item Name" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4 custom-category-input" />
         
         <MudSelect T="string" @bind-Value="_newItem.Category" Label="Category" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4 custom-category-input">
-            <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
+            <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
             <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
+            <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
+            <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
+            <MudSelectItem Value="@("VideoGames")">VideoGames</MudSelectItem>
             <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
             <MudSelectItem Value="@("Other")">Other</MudSelectItem>
         </MudSelect>
@@ -21,13 +24,12 @@
     </DialogContent>
     
     <DialogActions>
-        <MudButton OnClick="Cancel" Style="color: #888;">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">ADD ITEM</MudButton>
+        <MudButton OnClick="Cancel" Style="color: #94A3B8;">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Style="background-color: #E2B857; color: #000000; font-weight: 700;">ADD ITEM</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    // Changed to IMudDialogInstance and added = default!;
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
     
     private CollectorItem _newItem = new();
