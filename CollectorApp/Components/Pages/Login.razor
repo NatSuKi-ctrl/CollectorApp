@@ -33,6 +33,7 @@
                               Placeholder="Email"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
+                              FullWidth="true"
                               Class="custom-input"
                               Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Email" />
@@ -45,6 +46,7 @@
                               InputType="InputType.Password"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
+                              FullWidth="true"
                               Class="custom-input"
                               Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Lock" />
@@ -58,12 +60,12 @@
                        Disabled="_isLoading">
                 @if (_isLoading)
                 {
-                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Color="Color.Dark" />
-                <span class="ms-2">Authenticating...</span>
+                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Color="Color.Dark" />
+                    <span class="ms-2">Authenticating...</span>
                 }
                 else
                 {
-                <span>Sign In to CurioVault</span>
+                    <span>Sign In to CurioVault</span>
                 }
             </MudButton>
 
@@ -76,31 +78,30 @@
     </MudPaper>
 </div>
 
-@code
-{
-private LoginModel loginModel = new();
-private bool _isLoading = false;
+@code {
+    private LoginModel loginModel = new();
+    private bool _isLoading = false;
 
-private async Task HandleLogin()
-{
-_isLoading = true;
-var result = await AuthService.LoginAsync(loginModel.Email, loginModel.Password);
-_isLoading = false;
+    private async Task HandleLogin()
+    {
+        _isLoading = true;
+        var result = await AuthService.LoginAsync(loginModel.Email, loginModel.Password);
+        _isLoading = false;
 
-if (result.Success)
-{
-Snackbar.Add("Login successful!", Severity.Success);
-Nav.NavigateTo("/Portfolio");
-}
-else
-{
-Snackbar.Add(result.ErrorMessage, Severity.Error);
-}
-}
+        if (result.Success)
+        {
+            Snackbar.Add("Login successful!", Severity.Success);
+            Nav.NavigateTo("/Portfolio");
+        }
+        else
+        {
+            Snackbar.Add(result.ErrorMessage, Severity.Error);
+        }
+    }
 
-public class LoginModel
-{
-public string Email { get; set; } = string.Empty;
-public string Password { get; set; } = string.Empty;
-}
+    public class LoginModel
+    {
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
 }

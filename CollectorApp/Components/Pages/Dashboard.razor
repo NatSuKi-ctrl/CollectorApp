@@ -1,5 +1,335 @@
 ﻿@page "/Dashboard"
+@inject Supabase.Client SupabaseClient
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="dashboard-container">
+    
+    <!-- Top Header & Actions -->
+    <div class="dashboard-header">
+        <div>
+            <h1 class="dashboard-title">Collection Dashboard</h1>
+            <p class="dashboard-subtitle">Track physical collectibles, market valuations, and portfolio performance.</p>
+        </div>
+        <div class="btn-group">
+            <button @onclick="LoadDashboardData" class="btn-custom-secondary">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                Refresh
+            </button>
+            <a href="/items/new" class="btn-custom-primary">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                Add Collectible
+            </a>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div style="display: flex; align-items: center; justify-content: center; height: 24rem;">
+            <div style="width: 2.5rem; height: 2.5rem; border: 3px solid #1e293b; border-top-color: #E2B857; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+        </div>
+    }
+    else
+    {
+        <!-- Collection Summary Metric Cards -->
+        <div class="metrics-grid">
+            <!-- Total Portfolio Value -->
+            <div class="metric-card">
+                <div class="metric-title">Portfolio Net Worth</div>
+                <div class="metric-value">$@TotalPortfolioValue.ToString("N2")</div>
+                <div class="metric-footer">
+                    <span class="@(TotalProfitLoss >= 0 ? "badge-profit" : "badge-loss")">
+                        @(TotalProfitLoss >= 0 ? "+" : "")@TotalProfitLossPercentage.ToString("N2")%
+                    </span>
+                    <span>vs total purchase cost</span>
+                </div>
+            </div>
+
+            <!-- Total Purchase Cost -->
+            <div class="metric-card">
+                <div class="metric-title">Total Purchase Investment</div>
+                <div class="metric-value">$@TotalPurchaseCost.ToString("N2")</div>
+                <div class="metric-footer">Across @items.Count active collectible items</div>
+            </div>
+
+            <!-- Overall Profit / Loss -->
+            <div class="metric-card">
+                <div class="metric-title">Total Unrealized P&L</div>
+                <div class="metric-value" style="color: @(TotalProfitLoss >= 0 ? "#34d399" : "#fb7185")">
+                    @(TotalProfitLoss >= 0 ? "+$" : "-$")@Math.Abs(TotalProfitLoss).ToString("N2")
+                </div>
+                <div class="metric-footer">Calculated from latest market valuations</div>
+            </div>
+        </div>
+
+        <!-- Crypto-Style Portfolio Graph Section -->
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <h2 style="font-size: 1.125rem; font-weight: 700; color: #fff; margin: 0;">Net Worth Performance</h2>
+                    <p style="font-size: 0.75rem; color: #94A3B8; margin: 0.25rem 0 0 0;">Aggregated historical valuation based on price update logs</p>
+                </div>
+                <div class="timeframe-selector">
+                    <button @onclick="() => ChangeTimeFrame(7)" class="timeframe-btn @(selectedDays == 7 ? "active" : "")">7D</button>
+                    <button @onclick="() => ChangeTimeFrame(30)" class="timeframe-btn @(selectedDays == 30 ? "active" : "")">30D</button>
+                    <button @onclick="() => ChangeTimeFrame(90)" class="timeframe-btn @(selectedDays == 90 ? "active" : "")">90D</button>
+                    <button @onclick="() => ChangeTimeFrame(365)" class="timeframe-btn @(selectedDays == 365 ? "active" : "")">1Y</button>
+                    <button @onclick="() => ChangeTimeFrame(0)" class="timeframe-btn @(selectedDays == 0 ? "active" : "")">ALL</button>
+                </div>
+            </div>
+            
+            <div class="chart-wrapper">
+                <canvas id="portfolioChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Item Grid / List Table -->
+        <div class="table-card">
+            <div class="table-header">
+                <div>
+                    <h2 style="font-size: 1.125rem; font-weight: 700; color: #fff; margin: 0;">Your Collectibles Inventory</h2>
+                    <p style="font-size: 0.75rem; color: #94A3B8; margin: 0.25rem 0 0 0;">Authenticated items with camera capture verification</p>
+                </div>
+                <span style="font-size: 0.75rem; padding: 0.25rem 0.75rem; border-radius: 9999px; background-color: #1e293b; color: #cbd5e1; font-weight: 500; border: 1px solid #334155;">@items.Count Items</span>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="inventory-table">
+                    <thead>
+                        <tr>
+                            <th>Collectible</th>
+                            <th>Category</th>
+                            <th>Purchase Price</th>
+                            <th>Market Price</th>
+                            <th>Gain / Loss</th>
+                            <th style="text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (items.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" style="text-align: center; padding: 3rem 0; color: #64748b;">
+                                    No collectibles added yet. Click "Add Collectible" to get started.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var item in items)
+                            {
+                                var purchase = item.PurchasePrice ?? 0;
+                                var market = item.EstimatedMarketPrice ?? 0;
+                                var diff = market - purchase;
+                                var pct = purchase > 0 ? (diff / purchase) * 100 : 0;
+
+                                <tr>
+                                    <td>
+                                        <div style="display: flex; align-items: center; gap: 1rem;">
+                                            <div class="item-thumb">
+                                                @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                                {
+                                                    <img src="@item.ImageUrl" alt="@item.Title" />
+                                                }
+                                                else
+                                                {
+                                                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 0.75rem;">No Img</div>
+                                                }
+                                            </div>
+                                            <div>
+                                                <div style="font-weight: 600; color: #fff;">@item.Title</div>
+                                                <div style="font-size: 0.75rem; color: #94A3B8; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@item.Description</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span style="display: inline-flex; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 500; background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155;">
+                                            @item.Category
+                                        </span>
+                                    </td>
+                                    <td style="color: #cbd5e1;">
+                                        @(item.PurchasePrice.HasValue ? $"${item.PurchasePrice.Value:N2}" : "—")
+                                    </td>
+                                    <td style="font-weight: 500; color: #fff;">
+                                        @(item.EstimatedMarketPrice.HasValue ? $"${item.EstimatedMarketPrice.Value:N2}" : "—")
+                                    </td>
+                                    <td>
+                                        @if (item.EstimatedMarketPrice.HasValue && item.PurchasePrice.HasValue)
+                                        {
+                                            <div style="display: flex; flex-direction: column;">
+                                                <span style="font-weight: 600; color: @(diff >= 0 ? "#34d399" : "#fb7185")">
+                                                    @(diff >= 0 ? "+" : "")@($"-${Math.Abs(diff):N2}".Replace("$-", "-$"))
+                                                </span>
+                                                <span style="font-size: 0.75rem; color: @(pct >= 0 ? "#10b981" : "#f43f5e")">
+                                                    @(pct >= 0 ? "+" : "")@pct.ToString("N2")%
+                                                </span>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span style="color: #64748b;">N/A</span>
+                                        }
+                                    </td>
+                                    <td style="text-align: right;">
+                                        <a href="/items/edit/@item.Id" style="font-size: 0.75rem; font-weight: 500; color: #E2B857; background-color: rgba(226, 184, 87, 0.1); padding: 0.375rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(226, 184, 87, 0.3); text-decoration: none; transition: background 0.2s;">
+                                            Update Price
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
 
 @code {
-    
+    private bool isLoading = true;
+    private List<ItemModel> items = new();
+    private List<PriceHistoryModel> priceHistories = new();
+    private int selectedDays = 30;
+
+    private decimal TotalPortfolioValue => items.Sum(i => i.EstimatedMarketPrice ?? 0);
+    private decimal TotalPurchaseCost => items.Sum(i => i.PurchasePrice ?? 0);
+    private decimal TotalProfitLoss => TotalPortfolioValue - TotalPurchaseCost;
+    private decimal TotalProfitLossPercentage => TotalPurchaseCost > 0 ? (TotalProfitLoss / TotalPurchaseCost) * 100 : 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardData();
+    }
+
+    private async Task LoadDashboardData()
+    {
+        isLoading = true;
+        try
+        {
+            var currentUser = SupabaseClient.Auth.CurrentUser;
+            if (currentUser != null)
+            {
+                var itemsResponse = await SupabaseClient
+                    .From<ItemModel>()
+                    .Where(x => x.UserId == Guid.Parse(currentUser.Id))
+                    .Get();
+                items = itemsResponse.Models;
+
+                if (items.Any())
+                {
+                    var itemIds = items.Select(i => i.Id).ToList();
+                    var historyResponse = await SupabaseClient
+                        .From<PriceHistoryModel>()
+                        .Filter("item_id", Supabase.Postgrest.Constants.Operator.In, itemIds)
+                        .Order("recorded_at", Supabase.Postgrest.Constants.Ordering.Ascending)
+                        .Get();
+                    priceHistories = historyResponse.Models;
+                }
+                else
+                {
+                    priceHistories.Clear();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dashboard: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ChangeTimeFrame(int days)
+    {
+        selectedDays = days;
+        await InvokeAsync(StateHasChanged);
+        await RenderChart();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!isLoading)
+        {
+            await RenderChart();
+        }
+    }
+
+    private async Task RenderChart()
+    {
+        try
+        {
+            var cutoffDate = selectedDays > 0 ? DateTimeOffset.UtcNow.AddDays(-selectedDays) : DateTimeOffset.MinValue;
+            var filteredHistory = priceHistories
+                .Where(h => h.RecordedAt >= cutoffDate)
+                .OrderBy(h => h.RecordedAt)
+                .ToList();
+
+            var timeline = filteredHistory
+                .GroupBy(h => h.RecordedAt.Date)
+                .Select(g => new PortfolioDataPoint
+                {
+                    Date = g.Key,
+                    TotalValue = CalculatePortfolioValueAtDate(g.Key)
+                })
+                .OrderBy(p => p.Date)
+                .ToList();
+
+            if (!timeline.Any() && items.Any())
+            {
+                timeline.Add(new PortfolioDataPoint { Date = DateTime.Today, TotalValue = TotalPortfolioValue });
+            }
+
+            var labels = timeline.Select(p => p.Date.ToString("MMM dd")).ToArray();
+            var dataValues = timeline.Select(p => (double)p.TotalValue).ToArray();
+
+            await JS.InvokeVoidAsync("renderPortfolioChart", "portfolioChart", labels, dataValues);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error rendering chart: {ex.Message}");
+        }
+    }
+
+    private decimal CalculatePortfolioValueAtDate(DateTime targetDate)
+    {
+        decimal sum = 0;
+        foreach (var item in items)
+        {
+            var latestRecordForThisItem = priceHistories
+                .Where(h => h.ItemId == item.Id && h.RecordedAt.Date <= targetDate)
+                .OrderByDescending(h => h.RecordedAt)
+                .FirstOrDefault();
+
+            if (latestRecordForThisItem != null)
+            {
+                sum += latestRecordForThisItem.Price;
+            }
+            else
+            {
+                if (item.CreatedAt.Date <= targetDate && item.PurchasePrice.HasValue)
+                {
+                    sum += item.PurchasePrice.Value;
+                }
+            }
+        }
+        return sum;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("eval", "if(window.portfolioChartInstance) { window.portfolioChartInstance.destroy(); }");
+        }
+        catch { }
+    }
 }
+
+<style>
+@@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+</style>
