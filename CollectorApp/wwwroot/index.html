@@ -28,4 +28,14 @@
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
 </body>
 
+<script>
+    window.registerGlobalWindowResize = (dotnetHelper) => {
+        dotnetHelper.invokeMethodAsync('NotifyWindowResize', window.innerWidth, window.innerHeight);
+        
+        window.addEventListener('resize', () => {
+            dotnetHelper.invokeMethodAsync('NotifyWindowResize', window.innerWidth, window.innerHeight);      
+        });
+    };
+</script>
+
 </html>

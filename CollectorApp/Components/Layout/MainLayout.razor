@@ -1,5 +1,9 @@
-﻿@using MudBlazor
+﻿@using CollectorApp.Services
+@using MudBlazor
 @inherits LayoutComponentBase
+@inject IJSRuntime JS
+@inject WindowService WindowService
+@implements IAsyncDisposable
 
 <style>
     /* active link gets the gold accent yurr */
@@ -57,6 +61,7 @@
 
 @code {
     private bool _drawerOpen = true;
+    private DotNetObjectReference<MainLayout>? _dotNetRef;
 
     /* updated theme to match the premium dark/gold figma */
     private MudTheme _collectorTheme = new MudTheme()
@@ -84,4 +89,26 @@
             DefaultBorderRadius = "12px"
         }
     };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+
+            await JS.InvokeVoidAsync("registerGlobalWindowResize", _dotNetRef);
+        }
+    }
+
+    [JSInvokable]
+    public void NotifyWindowResize(int width, int height)
+    {
+        WindowService.UpdateDimensions(width, height);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _dotNetRef?.Dispose();
+    }
+
 }
