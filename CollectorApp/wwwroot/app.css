@@ -102,7 +102,7 @@ html, body {
 .auth-card {
     width: 100% !important;
     max-width: 440px !important;
-    background: #09090b !important; /* Dark neutral charcoal surface */
+    background: #09090b !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 16px !important;
     padding: 40px !important;
@@ -111,7 +111,6 @@ html, body {
     margin: 0 auto !important;
 }
 
-/* Brand Header */
 .auth-brand {
     display: flex;
     flex-direction: column;
@@ -181,7 +180,6 @@ html, body {
     margin-bottom: 6px;
 }
 
-/* MudTextField Overrides for True Black Mode */
 .custom-input .mud-input-control {
     margin-top: 0 !important;
 }
@@ -214,7 +212,6 @@ html, body {
     border-color: #E2B857 !important;
 }
 
-/* Gold Button */
 .glow-gold-button {
     background-color: #E2B857 !important;
     color: #000000 !important;
@@ -233,7 +230,6 @@ html, body {
     box-shadow: 0 4px 20px rgba(226, 184, 87, 0.35) !important;
 }
 
-/* Footer Links */
 .auth-footer {
     display: flex;
     justify-content: center;
@@ -296,7 +292,6 @@ html, body {
     margin-top: 0.25rem;
 }
 
-/* Action Buttons */
 .btn-group {
     display: flex;
     align-items: center;
@@ -349,7 +344,145 @@ html, body {
 }
 
 /* ==========================================
-   6. SUMMARY METRIC CARDS & TABLES
+   6. PORTFOLIO PAGE STYLES
+   ========================================== */
+.portfolio-container {
+    padding: 2rem;
+    min-height: 100vh;
+    background-color: #000000 !important;
+    color: #F4F4F6;
+}
+
+.portfolio-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.portfolio-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0;
+    letter-spacing: -0.025em;
+    border: none !important;
+}
+
+.portfolio-subtitle {
+    font-size: 0.875rem;
+    color: #94A3B8;
+    margin-top: 0.25rem;
+    margin-bottom: 0;
+}
+
+.portfolio-controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+/* Make the dropdown shorter to match dashboard buttons */
+.portfolio-controls .mud-input-control {
+    margin-top: 0 !important;
+}
+.portfolio-controls .custom-category-input .mud-input {
+    height: 36px !important; /* Matches dashboard button height */
+    min-height: 36px !important;
+}
+.portfolio-controls .custom-category-input .mud-input-slot {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+}
+
+/* Make the Add Button match the Dashboard's +ADD button exactly */
+.portfolio-add-btn {
+    height: 36px !important;
+    padding: 0 16px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-transform: uppercase !important;
+    font-weight: 600 !important;
+    font-size: 0.75rem !important;
+    letter-spacing: 0.05em !important;
+    border-radius: 0.5rem !important;
+    background-color: #E2B857 !important;
+    color: #000000 !important;
+    box-shadow: 0 4px 14px rgba(226, 184, 87, 0.3) !important;
+    border: none !important;
+    cursor: pointer !important;
+    transition: background 0.2s !important;
+}
+
+.portfolio-add-btn:hover {
+    background-color: #f0c766 !important;
+}
+
+.portfolio-card {
+    background-color: #09090b !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    border-radius: 1rem;
+    padding: 20px;
+    height: 100%;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.8);
+}
+
+.portfolio-image-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background-color: #000000;
+    border-radius: 12px;
+    border: 1px solid #1c1c21;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+}
+
+.portfolio-item-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #ffffff;
+    margin-bottom: 8px;
+}
+
+.portfolio-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 80px 20px;
+    border: 2px dashed #1c1c21;
+    border-radius: 1rem;
+    margin-top: 2rem;
+    background-color: #09090b;
+}
+
+.custom-category-input .mud-input-slot { color: #F4F4F6 !important; font-size: 0.875rem !important; }
+.custom-category-input .mud-input-adornment-icon { color: #64748B !important; }
+.custom-category-input .mud-input-outlined-border { border-color: #1c1c21 !important; }
+.custom-category-input .mud-input-outlined-border.mud-input-focused { border-color: #E2B857 !important; }
+.custom-category-input .mud-input { background-color: #000000 !important; border-radius: 8px !important; }
+
+.delete-btn {
+    opacity: 0.3;
+    transition: all 0.2s ease;
+}
+.mud-card:hover .delete-btn {
+    opacity: 1;
+}
+.delete-btn:hover {
+    color: #EF4444 !important;
+    background-color: rgba(239, 68, 68, 0.1) !important;
+}
+
+/* ==========================================
+   7. SUMMARY METRIC CARDS & TABLES
    ========================================== */
 .metrics-grid {
     display: grid;
@@ -365,7 +498,7 @@ html, body {
 }
 
 .metric-card, .chart-card, .table-card {
-    background-color: #09090b !important; /* Neutral dark charcoal */
+    background-color: #09090b !important;
     border: 1px solid rgba(255, 255, 255, 0.06) !important;
     border-radius: 1rem;
     padding: 1.5rem;
@@ -421,7 +554,7 @@ html, body {
 }
 
 /* ==========================================
-   7. CHART CONTAINER
+   8. CHART CONTAINER
    ========================================== */
 .chart-header {
     display: flex;
@@ -476,7 +609,7 @@ html, body {
 }
 
 /* ==========================================
-   8. TABLE & INVENTORY SECTION
+   9. TABLE & INVENTORY SECTION
    ========================================== */
 .table-header {
     padding: 1.5rem;
@@ -530,7 +663,7 @@ html, body {
 }
 
 /* ==========================================
-   9. ANIMATIONS
+   10. ANIMATIONS
    ========================================== */
 @keyframes spin {
     0% { transform: rotate(0deg); }
