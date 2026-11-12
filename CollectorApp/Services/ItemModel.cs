@@ -25,8 +25,17 @@ public class ItemModel : BaseModel
     [Column("purchase_price")]
     public decimal? PurchasePrice { get; set; }
 
+    [Column("asking_price")]
+    public decimal? AskingPrice { get; set; } // Marketplace seller price
+
     [Column("estimated_market_price")]
-    public decimal? EstimatedMarketPrice { get; set; }
+    public decimal? EstimatedMarketPrice { get; set; } // Automated portfolio fair market value
+
+    [Column("ebay_search_query")]
+    public string? EbaySearchQuery { get; set; } // Query used for RapidAPI background tracker
+
+    [Column("last_price_sync")]
+    public DateTimeOffset? LastPriceSync { get; set; } // Timestamp of last automated market sync
 
     [Column("status")]
     public string Status { get; set; } = "AVAILABLE";
