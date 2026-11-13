@@ -4,6 +4,8 @@
 @using CollectorApp.Services
 @using CollectorApp.Components.Dialogs
 @inject PortfolioService PortfolioService
+@inject Supabase.Client SupabaseClient
+@inject ISnackbar Snackbar
 @* need this to open the popup fr *@
 @inject IDialogService DialogService
 
@@ -36,7 +38,13 @@
         </div>
     </div>
 
-    @if (!_items.Any())
+    @if (_isLoading)
+    {
+        <div style="display: flex; justify-content: center; padding: 3rem;">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+        </div>
+    }
+    else if (!_items.Any())
     {
         <!-- Dimmed Empty State when the list is empty yurr -->
         <div class="portfolio-empty-state">
@@ -88,13 +96,28 @@
 @code {
     // swap this out with the actual supabase fetch later 
     private List<CollectorItem> _items = new();
+    private bool _isLoading = true;
     
     // tracks what category is selected yurr
     private string _selectedCategory = "All";
 
     // left this empty so the grid starts blank yurr
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        await LoadItems();
+    }
+
+    private async Task LoadItems()
+    {
+        _isLoading = true;
+        var user = SupabaseClient.Auth.CurrentUser;
+        
+        if (user != null)
+        {
+            _items = await PortfolioService.GetUserItemsAsync(user.Id);
+        }
+        
+        _isLoading = false;
     }
 
     private async Task OpenAddDialog()
@@ -110,15 +133,40 @@
 
         if (!result.Canceled && result.Data is CollectorItem newItem)
         {
-            // for now just add it to the fake list so we see it work
-            _items.Insert(0, newItem);
+            var user = SupabaseClient.Auth.CurrentUser;
+            if (user != null)
+            {
+                newItem.UserId = user.Id;
+                
+                // Call the debug method that returns the exact error
+                var (savedItem, error) = await PortfolioService.AddItemAsync(newItem);
+
+                if (savedItem != null)
+                {
+                    Snackbar.Add("Item added!", Severity.Success);
+                    await LoadItems(); 
+                }
+                else
+                {
+                    // This will show the EXACT error on screen
+                    Snackbar.Add($"Failed: {error}", Severity.Error);
+                }
+            }
         }
     }
 
-    private void RemoveItem(CollectorItem item)
+    private async Task RemoveItem(CollectorItem item)
     {
+        var success = await PortfolioService.DeleteItemAsync(item.Id);
         
-        // removes it from the UI list for now
-        _items.Remove(item);
+        if (success)
+        {
+            Snackbar.Add("Item deleted!", Severity.Success);
+            await LoadItems();
+        }
+        else
+        {
+            Snackbar.Add("Failed to delete item.", Severity.Error);
+        }
     }
 }

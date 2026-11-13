@@ -23,4 +23,38 @@ public class PortfolioService
 
         return response.Models;
     }
+
+    public async Task<(CollectorItem? Item, string? Error)> AddItemAsync(CollectorItem newItem)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(newItem.Id))
+            {
+                newItem.Id = Guid.NewGuid().ToString();
+            }
+            
+            newItem.CreatedAt = DateTime.UtcNow;
+
+            var response = await _supabase.From<CollectorItem>().Insert(newItem);
+            return (response.Models.FirstOrDefault(), null);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    public async Task<bool> DeleteItemAsync(string itemId)
+    {
+        try
+        {
+            await _supabase.From<CollectorItem>().Where(x => x.Id == itemId).Delete();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error deleting item: {ex.Message}");
+            return false;
+        }
+    }
 }
