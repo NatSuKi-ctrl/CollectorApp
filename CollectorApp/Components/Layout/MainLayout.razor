@@ -1,8 +1,10 @@
 ﻿@using CollectorApp.Services
+@using CollectorApp.Models
 @using MudBlazor
 @inherits LayoutComponentBase
 @inject IJSRuntime JS
 @inject WindowService WindowService
+@inject Supabase.Client SupabaseClient
 @implements IAsyncDisposable
 
 <style>
@@ -21,8 +23,8 @@
 
 <!-- bg switched to premium black -->
 <MudLayout Class="bg-dark-app" Style="height: 100vh; background-color: #000000 !important;">
-    <MudDrawer @bind-Open="_drawerOpen" Elevation="0" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #121214; border-right: 1px solid #2D2D34;">
-        
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #121214; border-right: 1px solid #2D2D34;">
+
         <div style="padding: 24px 16px 16px 16px;">
             <div style="height: 48px; display: flex; align-items: center; justify-content: space-between;">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
@@ -30,8 +32,8 @@
                         <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
                     </MudAvatar>
                     <MudStack Spacing="0">
-                        <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">USER NAME</MudText>
-                        <MudText Typo="Typo.caption" Style="color: #94A3B8; font-size: 10px;">EMAIL@DOMAIN.COM</MudText>
+                        <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">@_username</MudText>
+                        <MudText Typo="Typo.caption" Style="color: #94A3B8; font-size: 10px;">@_email</MudText>
                     </MudStack>
                 </MudStack>
 
@@ -48,7 +50,7 @@
     </MudDrawer>
 
     <MudMainContent Class="pa-6" Style="background-color: #000000; overflow-y: auto; position: relative; min-height: 100vh;">
-        
+
         <div style="position: absolute; top: 24px; left: 16px; z-index: 10;">
             <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Default" Style="color: #94A3B8;" OnClick="() => _drawerOpen = !_drawerOpen" />
         </div>
@@ -60,55 +62,82 @@
 </MudLayout>
 
 @code {
-    private bool _drawerOpen = true;
-    private DotNetObjectReference<MainLayout>? _dotNetRef;
+private bool _drawerOpen = true;
+private DotNetObjectReference<MainLayout>? _dotNetRef;
 
-    /* updated theme to match the premium dark/gold figma */
-    private MudTheme _collectorTheme = new MudTheme()
-    {
-        PaletteDark = new PaletteDark()
-        {
-            Primary = "#E2B857",
-            Secondary = "#E2B857",
-            Background = "#000000",
-            Surface = "#121214",
-            AppbarBackground = "#000000",
-            DrawerBackground = "#121214",
-            TextPrimary = "#F4F4F6",
-            TextSecondary = "#94A3B8",
-            LinesDefault = "#2D2D34",
-            TableLines = "#2D2D34",
-            ActionDefault = "#94A3B8",
-            ActionDisabled = "#475569",
-            Success = "#10B981",
-            Warning = "#F59E0B",
-            Error = "#EF4444"
-        },
-        LayoutProperties = new LayoutProperties()
-        {
-            DefaultBorderRadius = "12px"
-        }
-    };
+private string _username = "USER NAME";
+private string _email = "EMAIL@DOMAIN.COM";
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            _dotNetRef = DotNetObjectReference.Create(this);
+private MudTheme _collectorTheme = new MudTheme()
+{
+PaletteDark = new PaletteDark()
+{
+Primary = "#E2B857",
+Secondary = "#E2B857",
+Background = "#000000",
+Surface = "#121214",
+AppbarBackground = "#000000",
+DrawerBackground = "#121214",
+TextPrimary = "#F4F4F6",
+TextSecondary = "#94A3B8",
+LinesDefault = "#2D2D34",
+TableLines = "#2D2D34",
+ActionDefault = "#94A3B8",
+ActionDisabled = "#475569",
+Success = "#10B981",
+Warning = "#F59E0B",
+Error = "#EF4444"
+},
+LayoutProperties = new LayoutProperties()
+{
+DefaultBorderRadius = "12px"
+}
+};
 
-            await JS.InvokeVoidAsync("registerGlobalWindowResize", _dotNetRef);
-        }
-    }
+protected override async Task OnInitializedAsync()
+{
+var user = SupabaseClient.Auth.CurrentUser;
 
-    [JSInvokable]
-    public void NotifyWindowResize(int width, int height)
-    {
-        WindowService.UpdateDimensions(width, height);
-    }
+if (user != null)
+{
+_email = user.Email ?? "NO EMAIL";
 
-    public async ValueTask DisposeAsync()
-    {
-        _dotNetRef?.Dispose();
-    }
+try
+{
+var profileResponse = await SupabaseClient
+.From<UserProfile>()
+.Where(x => x.Id == user.Id)
+.Single();
 
+if (profileResponse != null && !string.IsNullOrEmpty(profileResponse.Username))
+{
+_username = profileResponse.Username;
+}
+}
+catch
+{
+_username = _email.Split('@')[0];
+}
+}
+}
+
+protected override async Task OnAfterRenderAsync(bool firstRender)
+{
+if (firstRender)
+{
+_dotNetRef = DotNetObjectReference.Create(this);
+await JS.InvokeVoidAsync("registerGlobalWindowResize", _dotNetRef);
+}
+}
+
+[JSInvokable]
+public void NotifyWindowResize(int width, int height)
+{
+WindowService.UpdateDimensions(width, height);
+}
+
+public async ValueTask DisposeAsync()
+{
+_dotNetRef?.Dispose();
+}
 }

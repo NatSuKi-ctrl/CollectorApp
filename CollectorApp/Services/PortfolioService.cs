@@ -24,23 +24,20 @@ public class PortfolioService
         return response.Models;
     }
 
-    public async Task<(CollectorItem? Item, string? Error)> AddItemAsync(CollectorItem newItem)
+    public async Task<CollectorItem?> AddItemAsync(CollectorItem newItem)
     {
         try
         {
-            if (string.IsNullOrEmpty(newItem.Id))
-            {
-                newItem.Id = Guid.NewGuid().ToString();
-            }
-            
+            // Removed the ID generation since Supabase handles it with gen_random_uuid()
             newItem.CreatedAt = DateTime.UtcNow;
 
             var response = await _supabase.From<CollectorItem>().Insert(newItem);
-            return (response.Models.FirstOrDefault(), null);
+            return response.Models.FirstOrDefault();
         }
         catch (Exception ex)
         {
-            return (null, ex.Message);
+            Console.WriteLine($"Error inserting item: {ex.Message}");
+            return null;
         }
     }
 

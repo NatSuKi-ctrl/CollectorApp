@@ -138,8 +138,7 @@
             {
                 newItem.UserId = user.Id;
                 
-                // Call the debug method that returns the exact error
-                var (savedItem, error) = await PortfolioService.AddItemAsync(newItem);
+                var savedItem = await PortfolioService.AddItemAsync(newItem);
 
                 if (savedItem != null)
                 {
@@ -148,8 +147,7 @@
                 }
                 else
                 {
-                    // This will show the EXACT error on screen
-                    Snackbar.Add($"Failed: {error}", Severity.Error);
+                    Snackbar.Add("Failed to add item.", Severity.Error);
                 }
             }
         }

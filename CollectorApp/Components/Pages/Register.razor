@@ -35,7 +35,7 @@
     .custom-input .mud-input-outlined-border { border-color: #2D2D34 !important; }
     .custom-input .mud-input-outlined-border.mud-input-focused { border-color: #E2B857 !important; }
     .custom-input .mud-input { background-color: #1A1A1E !important; border-radius: 4px; }
-    
+
     .field-label {
         color: #94A3B8;
         font-size: 12px;
@@ -72,62 +72,62 @@
             <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
                 <div class="form-group">
                     <label class="field-label">Username</label>
-                    <MudTextField @bind-Value="registerModel.Username" 
-                                  Placeholder="Username" 
-                                  Variant="Variant.Outlined" 
+                    <MudTextField @bind-Value="registerModel.Username"
+                                  Placeholder="Username"
+                                  Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Class="custom-input"
-                                  Adornment="Adornment.Start" 
+                                  Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Person" />
                 </div>
 
                 <div class="form-group">
                     <label class="field-label">Location</label>
-                    <MudTextField @bind-Value="registerModel.Location" 
+                    <MudTextField @bind-Value="registerModel.Location"
                                   Placeholder="City"
-                                  Variant="Variant.Outlined" 
+                                  Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Class="custom-input"
-                                  Adornment="Adornment.Start" 
+                                  Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Place" />
                 </div>
             </div>
 
             <div class="form-group" style="margin-bottom: 16px;">
                 <label class="field-label">Email Address</label>
-                <MudTextField @bind-Value="registerModel.Email" 
-                              Placeholder="Email" 
-                              Variant="Variant.Outlined" 
+                <MudTextField @bind-Value="registerModel.Email"
+                              Placeholder="Email"
+                              Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Class="custom-input"
-                              Adornment="Adornment.Start" 
+                              Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Email" />
             </div>
 
             <div class="form-group" style="margin-bottom: 24px;">
                 <label class="field-label">Password</label>
-                <MudTextField @bind-Value="registerModel.Password" 
-                              Placeholder="Password" 
-                              InputType="InputType.Password" 
-                              Variant="Variant.Outlined" 
+                <MudTextField @bind-Value="registerModel.Password"
+                              Placeholder="Password"
+                              InputType="InputType.Password"
+                              Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Class="custom-input"
-                              Adornment="Adornment.Start" 
+                              Adornment="Adornment.Start"
                               AdornmentIcon="@Icons.Material.Filled.Lock" />
             </div>
 
             <!-- gold button yurr -->
-            <MudButton ButtonType="ButtonType.Submit" FullWidth="true" DisableElevation="true" 
-                       Style="background-color: #E2B857; color: #000000; border-radius: 6px; padding: 12px; text-transform: none; font-weight: 700; font-size: 14px;" 
+            <MudButton ButtonType="ButtonType.Submit" FullWidth="true" DisableElevation="true"
+                       Style="background-color: #E2B857; color: #000000; border-radius: 6px; padding: 12px; text-transform: none; font-weight: 700; font-size: 14px;"
                        Disabled="_isLoading">
                 @if (_isLoading)
                 {
-                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Color="Color.Dark" />
-                    <span class="ms-2">Creating Vault...</span>
+                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Color="Color.Dark" />
+                <span class="ms-2">Creating Vault...</span>
                 }
                 else
                 {
-                    <span>Register CurioVault Account</span>
+                <span>Register CurioVault Account</span>
                 }
             </MudButton>
 
@@ -140,36 +140,37 @@
 </div>
 
 @code {
-    private RegisterModel registerModel = new();
-    private bool _isLoading = false;
+private RegisterModel registerModel = new();
+private bool _isLoading = false;
 
-    private async Task HandleRegister()
-    {
-        _isLoading = true;
-        var result = await AuthService.RegisterAsync(
-            registerModel.Email,
-            registerModel.Password,
-            registerModel.Username,
-            registerModel.Location
-        );
-        _isLoading = false;
+private async Task HandleRegister()
+{
+_isLoading = true;
+var result = await AuthService.RegisterAsync(
+registerModel.Email,
+registerModel.Password,
+registerModel.Username,
+registerModel.Location
+);
+_isLoading = false;
 
-        if (result.Success)
-        {
-            Snackbar.Add("Account creation successful! Redirecting to login...", Severity.Success);
-            Nav.NavigateTo("/");
-        }
-        else
-        {
-            Snackbar.Add(result.ErrorMessage, Severity.Error);
-        }
-    }
-    
-    public class RegisterModel
-    {
-        public string Username { get; set; } = string.Empty;
-        public string Location { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
-        public string Password { get; set; } = string.Empty;
-    }
+if (result.Success)
+{
+Snackbar.Add("Account creation successful! Redirecting to login...", Severity.Success);
+Nav.NavigateTo("/");
+}
+else
+{
+// Changed from result.ErrorMessage to a clean generic message
+Snackbar.Add("Registration failed. Please check your details and try again.", Severity.Error);
+}
+}
+
+public class RegisterModel
+{
+public string Username { get; set; } = string.Empty;
+public string Location { get; set; } = string.Empty;
+public string Email { get; set; } = string.Empty;
+public string Password { get; set; } = string.Empty;
+}
 }

@@ -95,7 +95,8 @@
         }
         else
         {
-            Snackbar.Add(result.ErrorMessage, Severity.Error);
+            // Changed from result.ErrorMessage to a clean generic message
+            Snackbar.Add("Invalid email or password. Please try again.", Severity.Error);
         }
     }
 
