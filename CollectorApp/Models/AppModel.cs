@@ -22,8 +22,9 @@ public class UserProfile : BaseModel
 [Table("items")]
 public class CollectorItem : BaseModel
 {
-    [PrimaryKey("id", true)]
-    public string Id { get; set; } = string.Empty;
+    // Changed true to false. C# will now generate the ID.
+    [PrimaryKey("id", false)]
+    public string Id { get; set; } = Guid.NewGuid().ToString();
 
     [Column("user_id")]
     public string UserId { get; set; } = string.Empty;

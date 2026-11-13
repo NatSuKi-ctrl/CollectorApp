@@ -1,5 +1,7 @@
 ﻿@using MudBlazor
 @using CollectorApp.Models
+@using Microsoft.AspNetCore.Components.Forms
+@inject IJSRuntime JS
 
 <MudDialog Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px; box-shadow: 0px 10px 30px rgba(0,0,0,0.9);">
     <TitleContent>
@@ -18,9 +20,36 @@
             <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
             <MudSelectItem Value="@("Other")">Other</MudSelectItem>
         </MudSelect>
+
+        <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-top: 16px; margin-bottom: 8px;">Item Image</MudText>
         
-        @* image url for now cus camera shiz is for later yurr *@
-        <MudTextField @bind-Value="_newItem.ImageUrl" Label="Image URL" Variant="Variant.Outlined" Margin="Margin.Dense" Class="custom-category-input" />
+        <!-- Image Preview Box -->
+        <div class="image-preview-box">
+            @if (string.IsNullOrEmpty(_previewUrl))
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.CameraAlt" Size="Size.Large" Style="color: #475569;" />
+                <div class="image-preview-text">No image selected</div>
+            }
+            else
+            {
+                <img src="@_previewUrl" alt="Preview" />
+                <div class="image-success-text">Image ready!</div>
+            }
+        </div>
+        
+        <!-- Hidden inputs -->
+        <InputFile id="file-upload" OnChange="HandleFileSelected" style="display: none;" accept="image/*" />
+
+        <!-- Action Buttons -->
+        <div class="camera-actions">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CameraAlt" OnClick="TriggerCamera" Class="btn-camera">
+                Take Photo
+            </MudButton>
+            
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Folder" OnClick="TriggerFileExplorer" Class="btn-browse">
+                Browse
+            </MudButton>
+        </div>
     </DialogContent>
     
     <DialogActions>
@@ -33,12 +62,66 @@
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
     
     private CollectorItem _newItem = new();
+    private string? _previewUrl;
+    private byte[]? _imageBytes;
+    private string? _imageExtension;
+
+    private void TriggerCamera()
+    {
+        // Forces the file upload to use the camera
+        JS.InvokeVoidAsync("eval", @"
+            var input = document.getElementById('file-upload');
+            input.setAttribute('capture', 'environment');
+            input.click();
+        ");
+    }
+
+    private void TriggerFileExplorer()
+    {
+        // Removes the camera capture so it opens the file explorer
+        JS.InvokeVoidAsync("eval", @"
+            var input = document.getElementById('file-upload');
+            input.removeAttribute('capture');
+            input.click();
+        ");
+    }
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file != null)
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            
+            _imageBytes = ms.ToArray();
+            _imageExtension = Path.GetExtension(file.Name);
+            if (string.IsNullOrEmpty(_imageExtension)) _imageExtension = ".jpg";
+
+            var base64 = Convert.ToBase64String(_imageBytes);
+            _previewUrl = $"data:{file.ContentType};base64,{base64}";
+        }
+    }
 
     private void Cancel() => MudDialog.Cancel();
 
     private void Submit()
     {
-        // later we hit supabase insert here 
-        MudDialog.Close(DialogResult.Ok(_newItem));
+        var result = new AddItemResult
+        {
+            Item = _newItem,
+            ImageBytes = _imageBytes,
+            FileExtension = _imageExtension
+        };
+        
+        MudDialog.Close(DialogResult.Ok(result));
+    }
+
+    public class AddItemResult
+    {
+        public CollectorItem Item { get; set; } = new();
+        public byte[]? ImageBytes { get; set; }
+        public string? FileExtension { get; set; }
     }
 }

@@ -65,7 +65,14 @@
                         @* added position relative so the button stays inside the box *@
                         <div class="portfolio-image-box">
                             
-                            <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #1c1c21 !important;" />
+                            @if (!string.IsNullOrEmpty(item.ImageUrl))
+                            {
+                                <img src="@item.ImageUrl" style="width: 100%; height: 100%; object-fit: cover; border-radius: 11px;" />
+                            }
+                            else
+                            {
+                                <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #1c1c21 !important;" />
+                            }
                             
                             @* the remove button yurr *@
                             <div style="position: absolute; top: 4px; right: 4px;">
@@ -131,19 +138,31 @@
         var dialog = await DialogService.ShowAsync<AddItemDialog>("", options);
         var result = await dialog.Result;
 
-        if (!result.Canceled && result.Data is CollectorItem newItem)
+        if (!result.Canceled && result.Data is AddItemDialog.AddItemResult dialogResult)
         {
             var user = SupabaseClient.Auth.CurrentUser;
             if (user != null)
             {
+                var newItem = dialogResult.Item;
                 newItem.UserId = user.Id;
-                
+
+                if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
+                {
+                    var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
+                    var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
+                    
+                    if (imageUrl != null)
+                    {
+                        newItem.ImageUrl = imageUrl; 
+                    }
+                }
+
                 var savedItem = await PortfolioService.AddItemAsync(newItem);
 
                 if (savedItem != null)
                 {
                     Snackbar.Add("Item added!", Severity.Success);
-                    await LoadItems(); 
+                    await LoadItems();
                 }
                 else
                 {

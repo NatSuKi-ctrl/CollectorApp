@@ -28,8 +28,13 @@ public class PortfolioService
     {
         try
         {
-            // Removed the ID generation since Supabase handles it with gen_random_uuid()
             newItem.CreatedAt = DateTime.UtcNow;
+            
+            // Fallback if the ID is somehow empty
+            if (string.IsNullOrEmpty(newItem.Id))
+            {
+                newItem.Id = Guid.NewGuid().ToString();
+            }
 
             var response = await _supabase.From<CollectorItem>().Insert(newItem);
             return response.Models.FirstOrDefault();
@@ -52,6 +57,25 @@ public class PortfolioService
         {
             Console.WriteLine($"Error deleting item: {ex.Message}");
             return false;
+        }
+    }
+
+    public async Task<string?> UploadImageAsync(byte[] imageBytes, string fileName)
+    {
+        try
+        {
+            var storage = _supabase.Storage;
+            var bucket = storage.From("item-images");
+            
+            await bucket.Upload(imageBytes, fileName);
+            var publicUrl = bucket.GetPublicUrl(fileName);
+            
+            return publicUrl;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error uploading image: {ex.Message}");
+            return null;
         }
     }
 }
