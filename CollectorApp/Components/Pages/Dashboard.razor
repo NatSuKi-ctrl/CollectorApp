@@ -1,6 +1,8 @@
 ﻿@page "/Dashboard"
 @inject Supabase.Client SupabaseClient
 @inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@using MudBlazor
 @implements IAsyncDisposable
 
 <div class="dashboard-container">
@@ -13,12 +15,12 @@
         </div>
         <div class="btn-group">
             <button @onclick="LoadDashboardData" class="btn-custom-secondary">
-                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                 Refresh
             </button>
-            <a href="/items/new" class="btn-custom-primary">
+            <a href="/Portfolio" class="btn-custom-primary">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                Add Collectible
+                Manage Portfolio
             </a>
         </div>
     </div>
@@ -33,32 +35,29 @@
     {
         <!-- Collection Summary Metric Cards -->
         <div class="metrics-grid">
-            <!-- Total Portfolio Value -->
             <div class="metric-card">
-                <div class="metric-title">Portfolio Net Worth</div>
+                <div class="metric-title">Portfolio Net Worth (Est. Market)</div>
                 <div class="metric-value">$@TotalPortfolioValue.ToString("N2")</div>
                 <div class="metric-footer">
                     <span class="@(TotalProfitLoss >= 0 ? "badge-profit" : "badge-loss")">
                         @(TotalProfitLoss >= 0 ? "+" : "")@TotalProfitLossPercentage.ToString("N2")%
                     </span>
-                    <span>vs total purchase cost</span>
+                    <span>vs purchase cost</span>
                 </div>
             </div>
 
-            <!-- Total Purchase Cost -->
             <div class="metric-card">
                 <div class="metric-title">Total Purchase Investment</div>
                 <div class="metric-value">$@TotalPurchaseCost.ToString("N2")</div>
-                <div class="metric-footer">Across @items.Count active collectible items</div>
+                <div class="metric-footer">Across @items.Count verified collectibles</div>
             </div>
 
-            <!-- Overall Profit / Loss -->
             <div class="metric-card">
                 <div class="metric-title">Total Unrealized P&L</div>
                 <div class="metric-value" style="color: @(TotalProfitLoss >= 0 ? "#34d399" : "#fb7185")">
                     @(TotalProfitLoss >= 0 ? "+$" : "-$")@Math.Abs(TotalProfitLoss).ToString("N2")
                 </div>
-                <div class="metric-footer">Calculated from latest market valuations</div>
+                <div class="metric-footer">Automated market comps</div>
             </div>
         </div>
 
@@ -67,7 +66,7 @@
             <div class="chart-header">
                 <div>
                     <h2 style="font-size: 1.125rem; font-weight: 700; color: #fff; margin: 0;">Net Worth Performance</h2>
-                    <p style="font-size: 0.75rem; color: #94A3B8; margin: 0.25rem 0 0 0;">Aggregated historical valuation based on price update logs</p>
+                    <p style="font-size: 0.75rem; color: #94A3B8; margin: 0.25rem 0 0 0;">Aggregated historical valuation from automated price syncs</p>
                 </div>
                 <div class="timeframe-selector">
                     <button @onclick="() => ChangeTimeFrame(7)" class="timeframe-btn @(selectedDays == 7 ? "active" : "")">7D</button>
@@ -83,12 +82,12 @@
             </div>
         </div>
 
-        <!-- Item Grid / List Table -->
+        <!-- Item Inventory Table -->
         <div class="table-card">
             <div class="table-header">
                 <div>
-                    <h2 style="font-size: 1.125rem; font-weight: 700; color: #fff; margin: 0;">Your Collectibles Inventory</h2>
-                    <p style="font-size: 0.75rem; color: #94A3B8; margin: 0.25rem 0 0 0;">Authenticated items with camera capture verification</p>
+                    <h2 style="font-size: 1.125rem; font-weight: 700; color: #fff; margin: 0;">Your Collectibles Valuation</h2>
+                    <p style="font-size: 0.75rem; color: #94A3B8; margin: 0.25rem 0 0 0;">Camera-verified items synced with eBay market comps</p>
                 </div>
                 <span style="font-size: 0.75rem; padding: 0.25rem 0.75rem; border-radius: 9999px; background-color: #1e293b; color: #cbd5e1; font-weight: 500; border: 1px solid #334155;">@items.Count Items</span>
             </div>
@@ -99,18 +98,19 @@
                         <tr>
                             <th>Collectible</th>
                             <th>Category</th>
-                            <th>Purchase Price</th>
-                            <th>Market Price</th>
+                            <th>Purchase</th>
+                            <th>Market Value</th>
+                            <th>Asking Price</th>
                             <th>Gain / Loss</th>
-                            <th style="text-align: right;">Actions</th>
+                            <th style="text-align: right;">Sync</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (items.Count == 0)
                         {
                             <tr>
-                                <td colspan="6" style="text-align: center; padding: 3rem 0; color: #64748b;">
-                                    No collectibles added yet. Click "Add Collectible" to get started.
+                                <td colspan="7" style="text-align: center; padding: 3rem 0; color: #64748b;">
+                                    No collectibles found. Head to Portfolio to capture and add your first item.
                                 </td>
                             </tr>
                         }
@@ -127,18 +127,13 @@
                                     <td>
                                         <div style="display: flex; align-items: center; gap: 1rem;">
                                             <div class="item-thumb">
-                                                @if (!string.IsNullOrEmpty(item.ImageUrl))
-                                                {
-                                                    <img src="@item.ImageUrl" alt="@item.Title" />
-                                                }
-                                                else
-                                                {
-                                                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 0.75rem;">No Img</div>
-                                                }
+                                                <img src="@item.ImageUrl" alt="@item.Title" />
                                             </div>
                                             <div>
                                                 <div style="font-weight: 600; color: #fff;">@item.Title</div>
-                                                <div style="font-size: 0.75rem; color: #94A3B8; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@item.Description</div>
+                                                <div style="font-size: 0.7rem; color: #64748B;">
+                                                    @(item.LastPriceSync.HasValue ? $"Synced {item.LastPriceSync.Value.LocalDateTime:MMM dd, HH:mm}" : "Not synced yet")
+                                                </div>
                                             </div>
                                         </div>
                                     </td>
@@ -150,8 +145,11 @@
                                     <td style="color: #cbd5e1;">
                                         @(item.PurchasePrice.HasValue ? $"${item.PurchasePrice.Value:N2}" : "—")
                                     </td>
-                                    <td style="font-weight: 500; color: #fff;">
-                                        @(item.EstimatedMarketPrice.HasValue ? $"${item.EstimatedMarketPrice.Value:N2}" : "—")
+                                    <td style="font-weight: 600; color: #10b981;">
+                                        @(item.EstimatedMarketPrice.HasValue ? $"${item.EstimatedMarketPrice.Value:N2}" : "Pending")
+                                    </td>
+                                    <td style="color: #E2B857; font-weight: 500;">
+                                        @(item.AskingPrice.HasValue ? $"${item.AskingPrice.Value:N2}" : "Not Listed")
                                     </td>
                                     <td>
                                         @if (item.EstimatedMarketPrice.HasValue && item.PurchasePrice.HasValue)
@@ -167,13 +165,16 @@
                                         }
                                         else
                                         {
-                                            <span style="color: #64748b;">N/A</span>
+                                            <span style="color: #64748b;">—</span>
                                         }
                                     </td>
                                     <td style="text-align: right;">
-                                        <a href="/items/edit/@item.Id" style="font-size: 0.75rem; font-weight: 500; color: #E2B857; background-color: rgba(226, 184, 87, 0.1); padding: 0.375rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(226, 184, 87, 0.3); text-decoration: none; transition: background 0.2s;">
-                                            Update Price
-                                        </a>
+                                        <button @onclick="() => SyncSingleItemPrice(item)" 
+                                                disabled="@(string.IsNullOrWhiteSpace(item.EbaySearchQuery) || syncingItemId == item.Id)"
+                                                class="btn-custom-secondary" 
+                                                style="padding: 0.35rem 0.65rem; font-size: 0.7rem;">
+                                            @(syncingItemId == item.Id ? "Syncing..." : "Sync Price")
+                                        </button>
                                     </td>
                                 </tr>
                             }
@@ -187,11 +188,13 @@
 
 @code {
     private bool isLoading = true;
+    private bool needsChartRender = false;
+    private Guid? syncingItemId = null;
     private List<ItemModel> items = new();
     private List<PriceHistoryModel> priceHistories = new();
     private int selectedDays = 30;
 
-    private decimal TotalPortfolioValue => items.Sum(i => i.EstimatedMarketPrice ?? 0);
+    private decimal TotalPortfolioValue => items.Sum(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0);
     private decimal TotalPurchaseCost => items.Sum(i => i.PurchasePrice ?? 0);
     private decimal TotalProfitLoss => TotalPortfolioValue - TotalPurchaseCost;
     private decimal TotalProfitLossPercentage => TotalPurchaseCost > 0 ? (TotalProfitLoss / TotalPurchaseCost) * 100 : 0;
@@ -212,12 +215,13 @@
                 var itemsResponse = await SupabaseClient
                     .From<ItemModel>()
                     .Where(x => x.UserId == Guid.Parse(currentUser.Id))
+                    .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
                     .Get();
                 items = itemsResponse.Models;
 
                 if (items.Any())
                 {
-                    var itemIds = items.Select(i => i.Id).ToList();
+                    var itemIds = items.Select(i => i.Id.ToString()).ToList();
                     var historyResponse = await SupabaseClient
                         .From<PriceHistoryModel>()
                         .Filter("item_id", Supabase.Postgrest.Constants.Operator.In, itemIds)
@@ -233,25 +237,62 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading dashboard: {ex.Message}");
+            Snackbar.Add($"Failed to load dashboard: {ex.Message}", Severity.Error);
         }
         finally
         {
             isLoading = false;
+            needsChartRender = true;
+        }
+    }
+
+    private async Task SyncSingleItemPrice(ItemModel item)
+    {
+        if (string.IsNullOrWhiteSpace(item.EbaySearchQuery))
+        {
+            Snackbar.Add("Add an eBay search query to this item first.", Severity.Warning);
+            return;
+        }
+
+        syncingItemId = item.Id;
+        try
+        {
+            // FIX: Added <string> to resolve the method overload ambiguity
+            await SupabaseClient.Functions.Invoke<string>(
+                "sync-item-price",
+                options: new Supabase.Functions.Client.InvokeFunctionOptions
+                {
+                    Body = new Dictionary<string, object>
+                    {
+                        { "item_id", item.Id.ToString() },
+                        { "ebay_search_query", item.EbaySearchQuery }
+                    }
+                });
+
+            Snackbar.Add($"Updated market value for {item.Title}!", Severity.Success);
+            await LoadDashboardData();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Sync failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            syncingItemId = null;
         }
     }
 
     private async Task ChangeTimeFrame(int days)
     {
         selectedDays = days;
-        await InvokeAsync(StateHasChanged);
         await RenderChart();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!isLoading)
+        if (!isLoading && needsChartRender)
         {
+            needsChartRender = false;
             await RenderChart();
         }
     }
@@ -288,7 +329,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error rendering chart: {ex.Message}");
+            Console.WriteLine($"Chart render error: {ex.Message}");
         }
     }
 
@@ -297,21 +338,18 @@
         decimal sum = 0;
         foreach (var item in items)
         {
-            var latestRecordForThisItem = priceHistories
+            var latestRecord = priceHistories
                 .Where(h => h.ItemId == item.Id && h.RecordedAt.Date <= targetDate)
                 .OrderByDescending(h => h.RecordedAt)
                 .FirstOrDefault();
 
-            if (latestRecordForThisItem != null)
+            if (latestRecord != null)
             {
-                sum += latestRecordForThisItem.Price;
+                sum += latestRecord.Price;
             }
-            else
+            else if (item.CreatedAt.Date <= targetDate)
             {
-                if (item.CreatedAt.Date <= targetDate && item.PurchasePrice.HasValue)
-                {
-                    sum += item.PurchasePrice.Value;
-                }
+                sum += item.EstimatedMarketPrice ?? item.PurchasePrice ?? 0;
             }
         }
         return sum;
@@ -326,10 +364,3 @@
         catch { }
     }
 }
-
-<style>
-@@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-</style>

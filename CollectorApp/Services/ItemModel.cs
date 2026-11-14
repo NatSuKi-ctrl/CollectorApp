@@ -65,3 +65,60 @@ public class PortfolioDataPoint
     public DateTime Date { get; set; }
     public decimal TotalValue { get; set; }
 }
+
+[Table("profiles")]
+public class ProfileModel : BaseModel
+{
+    [PrimaryKey("userid", false)]
+    public Guid UserId { get; set; }
+
+    [Column("username")]
+    public string Username { get; set; } = string.Empty;
+
+    [Column("email")]
+    public string Email { get; set; } = string.Empty;
+
+    [Column("location")]
+    public string? Location { get; set; }
+}
+
+[Table("trades")]
+public class TradeModel : BaseModel
+{
+    [PrimaryKey("id", false)]
+    public Guid Id { get; set; }
+
+    [Column("proposer_id")]
+    public Guid ProposerId { get; set; }
+
+    [Column("receiver_id")]
+    public Guid ReceiverId { get; set; }
+
+    [Column("meetup_location")]
+    public string? MeetupLocation { get; set; }
+
+    [Column("meetup_time")]
+    public DateTimeOffset? MeetupTime { get; set; }
+
+    [Column("status")]
+    public string Status { get; set; } = "PENDING";
+
+    [Column("created_at")]
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+[Table("trade_items")]
+public class TradeItemModel : BaseModel
+{
+    [PrimaryKey("id", false)]
+    public Guid Id { get; set; }
+
+    [Column("trade_id")]
+    public Guid TradeId { get; set; }
+
+    [Column("item_id")]
+    public Guid ItemId { get; set; }
+
+    [Column("offered_by_user_id")]
+    public Guid OfferedByUserId { get; set; }
+}
