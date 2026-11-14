@@ -1,6 +1,273 @@
 ﻿@page "/Wishlist"
-<h3>Wishlist</h3>
+@using MudBlazor
+@using Microsoft.Maui.Storage
+@using System.Text.Json
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <MudStack Spacing="4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.NoWrap">
+            <MudStack Spacing="0">
+                <MudText Typo="Typo.h4" Style="color: #F4F4F6; font-weight: 700; letter-spacing: 0.04em;">WISHLIST</MudText>
+                <MudText Typo="Typo.caption" Style="color: #94A3B8;">@WishlistItems.Count active wants</MudText>
+            </MudStack>
+
+            <MudButton Variant="Variant.Outlined"
+                       OnClick="ToggleAddForm"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       Style="border-color: #E2B857; color: #E2B857; text-transform: none; border-radius: 10px;">
+                Add item
+            </MudButton>
+        </MudStack>
+
+        @if (_showAddForm)
+        {
+            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 12px;">ADD TO WISHLIST</MudText>
+                <MudForm @ref="_addForm">
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="_newName" Label="Item name" Required="true" RequiredError="Enter an item name." Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="_newPrice" Label="Price" Required="true" RequiredError="Enter a price." Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField T="string" @bind-Value="_newDescription" Label="Description" Variant="Variant.Outlined" Lines="2" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="_newTarget" Label="Target (for example: in 2 weeks)" Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudSelect T="string" @bind-Value="_newStatus" Label="Status" Variant="Variant.Outlined">
+                                <MudSelectItem Value="@("Watching")">Watching</MudSelectItem>
+                                <MudSelectItem Value="@("Priority")">Priority</MudSelectItem>
+                                <MudSelectItem Value="@("Interested")">Interested</MudSelectItem>
+                            </MudSelect>
+                        </MudItem>
+                    </MudGrid>
+                    <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
+                        <MudButton Variant="Variant.Text" OnClick="CancelAdd" Style="color: #94A3B8; text-transform: none;">Cancel</MudButton>
+                        <MudButton Variant="Variant.Filled" OnClick="AddItem" Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700;">Save item</MudButton>
+                    </MudStack>
+                </MudForm>
+            </MudPaper>
+        }
+
+        @if (_selectedItem is not null)
+        {
+            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600;">@_selectedItem.Name</MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" Style="color: #94A3B8;" OnClick="CloseDetails" />
+                </MudStack>
+                <MudText Typo="Typo.body1" Style="color: #E2B857; font-weight: 700;">@_selectedItem.Price</MudText>
+                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 8px;">@_selectedItem.Description</MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-3">
+                    <MudChip T="string" Size="Size.Small" Color="@_selectedItem.StatusColor">@_selectedItem.Status</MudChip>
+                    <MudText Typo="Typo.caption" Style="color: #94A3B8;">@_selectedItem.Target</MudText>
+                </MudStack>
+            </MudPaper>
+        }
+
+        @if (WishlistItems.Count == 0)
+        {
+            <MudPaper Class="pa-6" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px; text-align: center;">
+                <MudText Typo="Typo.h6" Style="color: #F4F4F6;">Your wishlist is empty</MudText>
+                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">Add an item to start building your wishlist.</MudText>
+                <MudButton Variant="Variant.Outlined" OnClick="ToggleAddForm" StartIcon="@Icons.Material.Filled.Add" Style="border-color: #E2B857; color: #E2B857; text-transform: none;">Add your first item</MudButton>
+            </MudPaper>
+        }
+        else
+        {
+            <MudGrid Spacing="3">
+                @foreach (var item in WishlistItems)
+                {
+                    <MudItem xs="12" md="6" lg="4">
+                        <MudPaper Class="pa-4" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
+                            <MudStack Spacing="2">
+                                <div style="height: 160px; border-radius: 14px; background: linear-gradient(135deg, #2D2D34 0%, #1F1F24 100%); border: 1px solid #404048; display: flex; align-items: center; justify-content: center; color: #E2B857; font-size: 42px;">
+                                    @item.Icon
+                                </div>
+
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 700;">@item.Name</MudText>
+                                    <MudChip T="string" Size="Size.Small" Color="@item.StatusColor" Variant="Variant.Filled">@item.Status</MudChip>
+                                </MudStack>
+
+                                <MudText Typo="Typo.body2" Style="color: #94A3B8; min-height: 48px;">@item.Description</MudText>
+
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                    <MudText Typo="Typo.subtitle1" Style="color: #E2B857; font-weight: 700;">@item.Price</MudText>
+                                    <MudText Typo="Typo.caption" Style="color: #94A3B8;">@item.Target</MudText>
+                                </MudStack>
+
+                                <MudStack Row="true" Spacing="1">
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@(() => ViewItem(item))" Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none;">View</MudButton>
+                                    @if (_itemToComplete == item)
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => MarkDone(item))" Style="color: #10B981; text-transform: none;">Confirm done</MudButton>
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="CancelMarkDone" Style="color: #94A3B8; text-transform: none;">Cancel</MudButton>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => RequestMarkDone(item))" Style="color: #10B981; text-transform: none;">Mark done</MudButton>
+                                    }
+                                </MudStack>
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </MudStack>
+</MudContainer>
 
 @code {
-    
+    private const string WishlistStorageKey = "collectorapp-wishlist-items";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly HashSet<string> LegacySampleNames = new(StringComparer.Ordinal)
+    {
+        "Hotwheels Lamborghini Aventador J", //examples dont mind
+        "Sanrio PomPompurin",
+        "Pokemon"
+    };
+
+    private MudForm? _addForm;
+    private bool _showAddForm;
+    private string _newName = string.Empty;
+    private string _newPrice = string.Empty;
+    private string _newDescription = string.Empty;
+    private string _newTarget = string.Empty;
+    private string _newStatus = "Watching";
+    private WishlistItem? _selectedItem;
+    private WishlistItem? _itemToComplete;
+
+    private List<WishlistItem> WishlistItems { get; set; } = new();
+
+    protected override void OnInitialized()
+    {
+        var savedItems = Preferences.Default.Get(WishlistStorageKey, string.Empty);
+        if (string.IsNullOrWhiteSpace(savedItems))
+            return;
+
+        try
+        {
+            var savedWishlist = JsonSerializer.Deserialize<List<WishlistItem>>(savedItems, JsonOptions) ?? new();
+            WishlistItems = savedWishlist
+                .Where(item => !LegacySampleNames.Contains(item.Name))
+                .ToList();
+
+            if (WishlistItems.Count != savedWishlist.Count)
+                SaveItems(WishlistItems);
+        }
+        catch (JsonException)
+        {
+            WishlistItems = new();
+            Snackbar.Add("Saved wishlist data could not be read; showing an empty wishlist.", Severity.Warning);
+        }
+    }
+
+    private void ToggleAddForm()
+    {
+        _showAddForm = !_showAddForm;
+    }
+
+    private void CancelAdd()
+    {
+        _showAddForm = false;
+        ResetForm();
+    }
+
+    private async Task AddItem()
+    {
+        if (_addForm is null)
+            return;
+
+        await _addForm.ValidateAsync();
+        if (!_addForm.IsValid)
+            return;
+
+        var item = new WishlistItem
+        {
+            Name = _newName.Trim(),
+            Price = _newPrice.Trim(),
+            Description = _newDescription.Trim(),
+            Target = string.IsNullOrWhiteSpace(_newTarget) ? "No target date" : $"Target: {_newTarget.Trim()}",
+            Status = _newStatus,
+            StatusColor = _newStatus switch
+            {
+                "Priority" => Color.Success,
+                "Interested" => Color.Warning,
+                _ => Color.Info
+            },
+            Icon = "♡"
+        };
+
+        var updatedItems = new List<WishlistItem> { item };
+        updatedItems.AddRange(WishlistItems);
+        SaveItems(updatedItems);
+        WishlistItems = updatedItems;
+
+        _showAddForm = false;
+        ResetForm();
+    }
+
+    private void ResetForm()
+    {
+        _newName = string.Empty;
+        _newPrice = string.Empty;
+        _newDescription = string.Empty;
+        _newTarget = string.Empty;
+        _newStatus = "Watching";
+    }
+
+    private void ViewItem(WishlistItem item)
+    {
+        _selectedItem = item;
+    }
+
+    private void CloseDetails()
+    {
+        _selectedItem = null;
+    }
+
+    private void RequestMarkDone(WishlistItem item)
+    {
+        _itemToComplete = item;
+    }
+
+    private void CancelMarkDone()
+    {
+        _itemToComplete = null;
+    }
+
+    private void MarkDone(WishlistItem item)
+    {
+        if (!WishlistItems.Remove(item))
+            return;
+
+        SaveItems(WishlistItems);
+        if (_selectedItem == item)
+            _selectedItem = null;
+
+        _itemToComplete = null;
+        Snackbar.Add($"{item.Name} removed from your wishlist.", Severity.Success);
+    }
+
+    private static void SaveItems(List<WishlistItem> items)
+    {
+        Preferences.Default.Set(WishlistStorageKey, JsonSerializer.Serialize(items, JsonOptions));
+    }
+
+    private class WishlistItem
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Price { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string Target { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public Color StatusColor { get; set; }
+        public string Icon { get; set; } = string.Empty;
+    }
 }
