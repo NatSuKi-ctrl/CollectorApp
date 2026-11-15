@@ -1,8 +1,9 @@
 ﻿@page "/Wishlist"
 @using MudBlazor
 @using Microsoft.Maui.Storage
-@using System.Text.Json
+@using CollectorApp.Services
 @inject ISnackbar Snackbar
+@inject WishlistService WishlistStore
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
     <MudStack Spacing="4">
@@ -45,6 +46,25 @@
                                 <MudSelectItem Value="@("Interested")">Interested</MudSelectItem>
                             </MudSelect>
                         </MudItem>
+                        <MudItem xs="12">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                                @if (_pickedPreview is not null)
+                                {
+                                    <img src="@_pickedPreview" alt="Selected image"
+                                         style="width: 72px; height: 72px; object-fit: contain; background: #0b0f19; border-radius: 10px; border: 1px solid #404048;" />
+                                }
+                                <MudButton Variant="Variant.Outlined"
+                                           OnClick="PickImage"
+                                           StartIcon="@Icons.Material.Filled.Image"
+                                           Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none;">
+                                    @(_pickedPreview is null ? "Choose image" : "Change image")
+                                </MudButton>
+                                @if (_pickedPreview is not null)
+                                {
+                                    <MudButton Variant="Variant.Text" OnClick="ClearPickedImage" Style="color: #94A3B8; text-transform: none;">Remove</MudButton>
+                                }
+                            </MudStack>
+                        </MudItem>
                     </MudGrid>
                     <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
                         <MudButton Variant="Variant.Text" OnClick="CancelAdd" Style="color: #94A3B8; text-transform: none;">Cancel</MudButton>
@@ -56,13 +76,34 @@
 
         @if (_selectedItem is not null)
         {
+            var selectedSrc = WishlistStore.GetImageSrc(_selectedItem);
+
             <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
                     <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600;">@_selectedItem.Name</MudText>
                     <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" Style="color: #94A3B8;" OnClick="CloseDetails" />
                 </MudStack>
+
+                @if (!string.IsNullOrWhiteSpace(selectedSrc))
+                {
+                    <img src="@selectedSrc" alt="@_selectedItem.Name"
+                         style="width: 100%; max-height: 260px; object-fit: contain; background: #0b0f19; border-radius: 12px; margin: 12px 0;" />
+                }
+
                 <MudText Typo="Typo.body1" Style="color: #E2B857; font-weight: 700;">@_selectedItem.Price</MudText>
                 <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 8px;">@_selectedItem.Description</MudText>
+
+                @if (!string.IsNullOrWhiteSpace(_selectedItem.Category))
+                {
+                    <MudText Typo="Typo.caption" Style="color: #94A3B8; display: block; margin-top: 8px;">Category: @_selectedItem.Category</MudText>
+                }
+                @if (!string.IsNullOrWhiteSpace(_selectedItem.SellerName))
+                {
+                    <MudText Typo="Typo.caption" Style="color: #94A3B8; display: block;">
+                        Seller: @@@_selectedItem.SellerName@(string.IsNullOrWhiteSpace(_selectedItem.SellerLocation) ? "" : $" · {_selectedItem.SellerLocation}")
+                    </MudText>
+                }
+
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-3">
                     <MudChip T="string" Size="Size.Small" Color="@_selectedItem.StatusColor">@_selectedItem.Status</MudChip>
                     <MudText Typo="Typo.caption" Style="color: #94A3B8;">@_selectedItem.Target</MudText>
@@ -74,7 +115,7 @@
         {
             <MudPaper Class="pa-6" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px; text-align: center;">
                 <MudText Typo="Typo.h6" Style="color: #F4F4F6;">Your wishlist is empty</MudText>
-                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">Add an item to start building your wishlist.</MudText>
+                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">Heart an item in the Marketplace or add one yourself.</MudText>
                 <MudButton Variant="Variant.Outlined" OnClick="ToggleAddForm" StartIcon="@Icons.Material.Filled.Add" Style="border-color: #E2B857; color: #E2B857; text-transform: none;">Add your first item</MudButton>
             </MudPaper>
         }
@@ -83,17 +124,41 @@
             <MudGrid Spacing="3">
                 @foreach (var item in WishlistItems)
                 {
+                    var imageSrc = WishlistStore.GetImageSrc(item);
+
                     <MudItem xs="12" md="6" lg="4">
                         <MudPaper Class="pa-4" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
                             <MudStack Spacing="2">
-                                <div style="height: 160px; border-radius: 14px; background: linear-gradient(135deg, #2D2D34 0%, #1F1F24 100%); border: 1px solid #404048; display: flex; align-items: center; justify-content: center; color: #E2B857; font-size: 42px;">
-                                    @item.Icon
-                                </div>
+                                @if (!string.IsNullOrWhiteSpace(imageSrc))
+                                {
+                                    <div style="position: relative; height: 160px; border-radius: 14px; overflow: hidden; border: 1px solid #404048; background: #0b0f19;">
+                                        <img src="@imageSrc" alt="@item.Name" style="width: 100%; height: 100%; object-fit: contain;" />
+                                        @if (!string.IsNullOrWhiteSpace(item.Category))
+                                        {
+                                            <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(11,15,25,0.85); color: #E2B857; padding: 0.2rem 0.55rem; border-radius: 6px; font-size: 0.7rem; font-weight: 600; border: 1px solid rgba(226,184,87,0.3);">
+                                                @item.Category
+                                            </span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div style="height: 160px; border-radius: 14px; background: linear-gradient(135deg, #2D2D34 0%, #1F1F24 100%); border: 1px solid #404048; display: flex; align-items: center; justify-content: center; color: #E2B857; font-size: 42px;">
+                                        @item.Icon
+                                    </div>
+                                }
 
                                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
                                     <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 700;">@item.Name</MudText>
                                     <MudChip T="string" Size="Size.Small" Color="@item.StatusColor" Variant="Variant.Filled">@item.Status</MudChip>
                                 </MudStack>
+
+                                @if (!string.IsNullOrWhiteSpace(item.SellerName))
+                                {
+                                    <MudText Typo="Typo.caption" Style="color: #64748B;">
+                                        @@@item.SellerName@(string.IsNullOrWhiteSpace(item.SellerLocation) ? "" : $" · {item.SellerLocation}")
+                                    </MudText>
+                                }
 
                                 <MudText Typo="Typo.body2" Style="color: #94A3B8; min-height: 48px;">@item.Description</MudText>
 
@@ -124,14 +189,7 @@
 </MudContainer>
 
 @code {
-    private const string WishlistStorageKey = "collectorapp-wishlist-items";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly HashSet<string> LegacySampleNames = new(StringComparer.Ordinal)
-    {
-        "Hotwheels Lamborghini Aventador J", //examples dont mind
-        "Sanrio PomPompurin",
-        "Pokemon"
-    };
+    private const long MaxImageBytes = 5 * 1024 * 1024; // 5 MB
 
     private MudForm? _addForm;
     private bool _showAddForm;
@@ -143,29 +201,18 @@
     private WishlistItem? _selectedItem;
     private WishlistItem? _itemToComplete;
 
-    private List<WishlistItem> WishlistItems { get; set; } = new();
+    // Image picked in the add form (kept in memory until the item is saved)
+    private byte[]? _pickedBytes;
+    private string? _pickedExtension;
+    private string? _pickedPreview;
+
+    // The list lives in the shared WishlistService.
+    private IReadOnlyList<WishlistItem> WishlistItems => WishlistStore.Items;
 
     protected override void OnInitialized()
     {
-        var savedItems = Preferences.Default.Get(WishlistStorageKey, string.Empty);
-        if (string.IsNullOrWhiteSpace(savedItems))
-            return;
-
-        try
-        {
-            var savedWishlist = JsonSerializer.Deserialize<List<WishlistItem>>(savedItems, JsonOptions) ?? new();
-            WishlistItems = savedWishlist
-                .Where(item => !LegacySampleNames.Contains(item.Name))
-                .ToList();
-
-            if (WishlistItems.Count != savedWishlist.Count)
-                SaveItems(WishlistItems);
-        }
-        catch (JsonException)
-        {
-            WishlistItems = new();
+        if (WishlistStore.LoadFailed)
             Snackbar.Add("Saved wishlist data could not be read; showing an empty wishlist.", Severity.Warning);
-        }
     }
 
     private void ToggleAddForm()
@@ -179,6 +226,46 @@
         ResetForm();
     }
 
+    private async Task PickImage()
+    {
+        try
+        {
+            var file = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Choose an image",
+                FileTypes = FilePickerFileType.Images
+            });
+
+            if (file is null)
+                return;
+
+            using var stream = await file.OpenReadAsync();
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+
+            if (buffer.Length > MaxImageBytes)
+            {
+                Snackbar.Add("That image is too large. Choose one under 5 MB.", Severity.Warning);
+                return;
+            }
+
+            _pickedBytes = buffer.ToArray();
+            _pickedExtension = Path.GetExtension(file.FileName);
+            _pickedPreview = WishlistService.ToDataUri(_pickedBytes, _pickedExtension);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not load the image: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void ClearPickedImage()
+    {
+        _pickedBytes = null;
+        _pickedExtension = null;
+        _pickedPreview = null;
+    }
+
     private async Task AddItem()
     {
         if (_addForm is null)
@@ -188,26 +275,30 @@
         if (!_addForm.IsValid)
             return;
 
-        var item = new WishlistItem
+        string? localImageFile = null;
+        if (_pickedBytes is not null)
+        {
+            try
+            {
+                localImageFile = WishlistStore.SaveImage(_pickedBytes, _pickedExtension ?? ".png");
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Could not save the image: {ex.Message}", Severity.Error);
+                return;
+            }
+        }
+
+        WishlistStore.Add(new WishlistItem
         {
             Name = _newName.Trim(),
             Price = _newPrice.Trim(),
             Description = _newDescription.Trim(),
             Target = string.IsNullOrWhiteSpace(_newTarget) ? "No target date" : $"Target: {_newTarget.Trim()}",
             Status = _newStatus,
-            StatusColor = _newStatus switch
-            {
-                "Priority" => Color.Success,
-                "Interested" => Color.Warning,
-                _ => Color.Info
-            },
-            Icon = "♡"
-        };
-
-        var updatedItems = new List<WishlistItem> { item };
-        updatedItems.AddRange(WishlistItems);
-        SaveItems(updatedItems);
-        WishlistItems = updatedItems;
+            Icon = "♡",
+            LocalImageFile = localImageFile
+        });
 
         _showAddForm = false;
         ResetForm();
@@ -220,6 +311,7 @@
         _newDescription = string.Empty;
         _newTarget = string.Empty;
         _newStatus = "Watching";
+        ClearPickedImage();
     }
 
     private void ViewItem(WishlistItem item)
@@ -244,30 +336,13 @@
 
     private void MarkDone(WishlistItem item)
     {
-        if (!WishlistItems.Remove(item))
+        if (!WishlistStore.Remove(item))
             return;
 
-        SaveItems(WishlistItems);
         if (_selectedItem == item)
             _selectedItem = null;
 
         _itemToComplete = null;
         Snackbar.Add($"{item.Name} removed from your wishlist.", Severity.Success);
-    }
-
-    private static void SaveItems(List<WishlistItem> items)
-    {
-        Preferences.Default.Set(WishlistStorageKey, JsonSerializer.Serialize(items, JsonOptions));
-    }
-
-    private class WishlistItem
-    {
-        public string Name { get; set; } = string.Empty;
-        public string Price { get; set; } = string.Empty;
-        public string Description { get; set; } = string.Empty;
-        public string Target { get; set; } = string.Empty;
-        public string Status { get; set; } = string.Empty;
-        public Color StatusColor { get; set; }
-        public string Icon { get; set; } = string.Empty;
     }
 }

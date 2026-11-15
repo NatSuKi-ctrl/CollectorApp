@@ -1,7 +1,9 @@
 ﻿@page "/Marketplace"
 @using MudBlazor
+@using CollectorApp.Services @* adjust to the namespace you used in WishlistService.cs *@
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
+@inject WishlistService Wishlist
 
 <div class="dashboard-container">
     <!-- Header & Search/Filter Controls -->
@@ -62,6 +64,8 @@
             @foreach (var item in FilteredListings)
             {
                 var seller = _profilesById.GetValueOrDefault(item.UserId);
+                var isWished = Wishlist.Contains(item.Id);
+                var heartStyle = $"position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: {(isWished ? "#F43F5E" : "#F4F4F6")};";
 
                 <div class="metric-card" style="padding: 0; display: flex; flex-direction: column; overflow: hidden;">
                     <!-- Camera-Verified Photo -->
@@ -71,6 +75,12 @@
                         <span style="position: absolute; top: 0.75rem; left: 0.75rem; background: rgba(11,15,25,0.85); color: #E2B857; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.7rem; font-weight: 600; border: 1px solid rgba(226,184,87,0.3);">
                             @item.Category
                         </span>
+
+                        <!-- Wishlist heart -->
+                        <MudIconButton Icon="@(isWished ? Icons.Material.Filled.Favorite : Icons.Material.Filled.FavoriteBorder)"
+                                       Size="Size.Small"
+                                       OnClick="@(() => ToggleWishlist(item, seller))"
+                                       Style="@heartStyle" />
 
                         <span style="position: absolute; bottom: 0.75rem; left: 0.75rem; background: rgba(11,15,25,0.85); color: #34d399; padding: 0.2rem 0.55rem; border-radius: 6px; font-size: 0.68rem; font-weight: 600; border: 1px solid rgba(16,185,129,0.3);">
                             Camera Verified
@@ -234,7 +244,7 @@
             var currentUser = SupabaseClient.Auth.CurrentUser;
             Guid? currentUserId = currentUser != null ? Guid.Parse(currentUser.Id) : null;
 
-            // 1. Fetch all AVAILABLE items
+            // Fetch all AVAILABLE items
             var itemsResponse = await SupabaseClient
                 .From<ItemModel>()
                 .Where(x => x.Status == "AVAILABLE")
@@ -254,7 +264,7 @@
                 _myAvailableItems.Clear();
             }
 
-            // 2. Fetch profiles to display seller usernames & locations
+            // Fetch profiles to display seller usernames & locations
             var profilesResponse = await SupabaseClient
                 .From<ProfileModel>()
                 .Get();
@@ -269,6 +279,15 @@
         {
             _isLoading = false;
         }
+    }
+
+    // Hearts / un-hearts a listing; the wishlist page reads from the same service.
+    private void ToggleWishlist(ItemModel item, ProfileModel? seller)
+    {
+        var added = Wishlist.ToggleMarketplaceItem(item, seller?.Username, seller?.Location);
+        Snackbar.Add(
+            added ? $"{item.Title} added to your wishlist." : $"{item.Title} removed from your wishlist.",
+            added ? Severity.Success : Severity.Info);
     }
 
     private void OpenTradeModal(ItemModel item)
@@ -313,7 +332,7 @@
             var proposerId = Guid.Parse(currentUser.Id);
             var tradeId = Guid.NewGuid();
 
-            // 1. Insert the Trade record
+            // Insert the Trade record
             var newTrade = new TradeModel
             {
                 Id = tradeId,
@@ -327,7 +346,7 @@
 
             await SupabaseClient.From<TradeModel>().Insert(newTrade);
 
-            // 2. Insert the requested item into trade_items
+            // Insert the requested item into trade_items
             var tradeItemsToInsert = new List<TradeItemModel>
             {
                 new TradeItemModel
@@ -339,7 +358,7 @@
                 }
             };
 
-            // 3. Insert any items the proposer selected to offer in exchange
+            // Insert any items the proposer selected to offer in exchange
             foreach (var offerId in _selectedOfferItemIds)
             {
                 tradeItemsToInsert.Add(new TradeItemModel

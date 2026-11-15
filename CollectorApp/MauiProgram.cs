@@ -55,6 +55,7 @@ public static class MauiProgram
         builder.Services.AddScoped<CameraService>();
         builder.Services.AddScoped<PortfolioService>(); // HaoCame Added this Yurr, dis for portfolio duhhh
         builder.Services.AddSingleton<WindowService>();
+        builder.Services.AddSingleton<WishlistService>(); // for wishlist service
 
         return builder.Build();
     }
