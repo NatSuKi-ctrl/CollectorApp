@@ -17,7 +17,6 @@ public class PortfolioService
         var response = await _supabase
             .From<CollectorItem>()
             .Where(x => x.UserId == userId)
-            // HERE IS THE FIX: We use the full namespace so Rider can find it
             .Order(x => x.CreatedAt, Supabase.Postgrest.Constants.Ordering.Descending) 
             .Get();
 
@@ -26,24 +25,16 @@ public class PortfolioService
 
     public async Task<CollectorItem?> AddItemAsync(CollectorItem newItem)
     {
-        try
+        newItem.CreatedAt = DateTime.UtcNow;
+        
+        if (string.IsNullOrEmpty(newItem.Id))
         {
-            newItem.CreatedAt = DateTime.UtcNow;
-            
-            // Fallback if the ID is somehow empty
-            if (string.IsNullOrEmpty(newItem.Id))
-            {
-                newItem.Id = Guid.NewGuid().ToString();
-            }
+            newItem.Id = Guid.NewGuid().ToString();
+        }
 
-            var response = await _supabase.From<CollectorItem>().Insert(newItem);
-            return response.Models.FirstOrDefault();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error inserting item: {ex.Message}");
-            return null;
-        }
+        // Letting exceptions bubble up to portfolio.razor so the Snackbar displays the exact Supabase error
+        var response = await _supabase.From<CollectorItem>().Insert(newItem);
+        return response.Models.FirstOrDefault();
     }
 
     public async Task<bool> DeleteItemAsync(string itemId)

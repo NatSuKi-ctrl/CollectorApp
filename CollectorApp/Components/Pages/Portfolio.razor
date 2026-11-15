@@ -16,7 +16,6 @@
         </div>
         
         <div class="portfolio-controls">
-            @* need to hook this up to actually filter the grid yurr *@
             <MudSelect T="string" @bind-Value="_selectedCategory" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true" 
                        Margin="Margin.None" 
                        Style="width: 200px;">
@@ -30,7 +29,6 @@
                 <MudSelectItem Value="@("Other")">Other</MudSelectItem>
             </MudSelect>
 
-            @* onclick needs to open the add item modal for db insert later *@
             <button @onclick="OpenAddDialog" class="portfolio-add-btn">
                 +ADD ITEM
             </button>
@@ -43,9 +41,8 @@
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
         </div>
     }
-    else if (!_items.Any())
+    else if (_items == null || !_items.Any())
     {
-        <!-- Dimmed Empty State when the list is empty yurr -->
         <div class="portfolio-empty-state">
             <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Large" Style="color: #475569; font-size: 48px; margin-bottom: 16px;" />
             <div style="color: #94A3B8; font-size: 1.125rem; font-weight: 700; margin-bottom: 8px;">Nothing here yet...</div>
@@ -54,16 +51,13 @@
     }
     else
     {
-        <!-- The Grid showing the items -->
         <MudGrid Spacing="3">
-            @foreach (var item in _items.Where(i => _selectedCategory == "All" || i.Category == _selectedCategory))
+            @foreach (var item in _items.Where(i => _selectedCategory == "All" || (!string.IsNullOrEmpty(i.Category) && i.Category.Equals(_selectedCategory, StringComparison.OrdinalIgnoreCase))))
             {
                 <MudItem xs="12" sm="6" md="4" lg="3">
                     <MudCard Elevation="0" Class="portfolio-card">
                         
-                        @* added position relative so the button stays inside the box *@
                         <div class="portfolio-image-box">
-                            
                             @if (!string.IsNullOrEmpty(item.ImageUrl))
                             {
                                 <img src="@item.ImageUrl" style="width: 100%; height: 100%; object-fit: cover; border-radius: 11px;" />
@@ -73,7 +67,6 @@
                                 <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #1c1c21 !important;" />
                             }
                             
-                            @* the remove button yurr *@
                             <div style="position: absolute; top: 4px; right: 4px;">
                                 <MudIconButton Icon="@Icons.Material.Outlined.Close" 
                                                Size="Size.Small" 
@@ -87,7 +80,6 @@
                             @item.Title
                         </MudText>
 
-                        @* shows the category on the card yurr *@
                         <MudChip T="string" Size="Size.Small" Style="background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; font-size: 0.75rem; height: 24px; font-weight: 500; border-radius: 0.375rem;">
                             @(string.IsNullOrEmpty(item.Category) ? "UNCATEGORIZED" : item.Category.ToUpper())
                         </MudChip>
@@ -100,14 +92,10 @@
 </div>
 
 @code {
-    // swap this out with the actual supabase fetch later 
     private List<CollectorItem> _items = new();
     private bool _isLoading = true;
-    
-    // tracks what category is selected yurr
     private string _selectedCategory = "All";
 
-    // left this empty so the grid starts blank yurr
     protected override async Task OnInitializedAsync()
     {
         await LoadItems();
@@ -116,14 +104,25 @@
     private async Task LoadItems()
     {
         _isLoading = true;
-        var user = SupabaseClient.Auth.CurrentUser;
-        
-        if (user != null)
+        StateHasChanged();
+
+        try
         {
-            _items = await PortfolioService.GetUserItemsAsync(user.Id);
+            var user = SupabaseClient.Auth.CurrentUser;
+            if (user != null)
+            {
+                _items = await PortfolioService.GetUserItemsAsync(user.Id) ?? new List<CollectorItem>();
+            }
         }
-        
-        _isLoading = false;
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading items: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+            StateHasChanged();
+        }
     }
 
     private async Task OpenAddDialog()
@@ -137,52 +136,78 @@
         var dialog = await DialogService.ShowAsync<AddItemDialog>("", options);
         var result = await dialog.Result;
 
-        if (!result.Canceled && result.Data is AddItemDialog.AddItemResult dialogResult)
+        if (result != null && !result.Canceled && result.Data is AddItemDialog.AddItemResult dialogResult)
         {
-            var user = SupabaseClient.Auth.CurrentUser;
-            if (user != null)
+            try
             {
-                var newItem = dialogResult.Item;
-                newItem.UserId = user.Id;
-
-                if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
+                var user = SupabaseClient.Auth.CurrentUser;
+                if (user != null)
                 {
-                    var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
-                    var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
-                    
-                    if (imageUrl != null)
+                    var newItem = dialogResult.Item;
+                    newItem.UserId = user.Id;
+
+                    // Fallback category if none selected
+                    if (string.IsNullOrEmpty(newItem.Category))
                     {
-                        newItem.ImageUrl = imageUrl; 
+                        newItem.Category = "Other";
+                    }
+
+                    if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
+                    {
+                        var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
+                        var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
+                        
+                        if (!string.IsNullOrEmpty(imageUrl))
+                        {
+                            newItem.ImageUrl = imageUrl; 
+                        }
+                    }
+
+                    // Fallback placeholder image url if required by database constraints and image is empty
+                    if (string.IsNullOrEmpty(newItem.ImageUrl))
+                    {
+                        newItem.ImageUrl = string.Empty; 
+                    }
+
+                    var savedItem = await PortfolioService.AddItemAsync(newItem);
+
+                    if (savedItem != null)
+                    {
+                        Snackbar.Add("Item added!", Severity.Success);
+                        await LoadItems();
+                    }
+                    else
+                    {
+                        Snackbar.Add("Failed to add item. Check database constraints.", Severity.Error);
                     }
                 }
-
-                var savedItem = await PortfolioService.AddItemAsync(newItem);
-
-                if (savedItem != null)
-                {
-                    Snackbar.Add("Item added!", Severity.Success);
-                    await LoadItems();
-                }
-                else
-                {
-                    Snackbar.Add("Failed to add item.", Severity.Error);
-                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error saving item: {ex.Message}", Severity.Error);
             }
         }
     }
 
     private async Task RemoveItem(CollectorItem item)
     {
-        var success = await PortfolioService.DeleteItemAsync(item.Id);
-        
-        if (success)
+        try
         {
-            Snackbar.Add("Item deleted!", Severity.Success);
-            await LoadItems();
+            var success = await PortfolioService.DeleteItemAsync(item.Id);
+            
+            if (success)
+            {
+                Snackbar.Add("Item deleted!", Severity.Success);
+                await LoadItems();
+            }
+            else
+            {
+                Snackbar.Add("Failed to delete item.", Severity.Error);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            Snackbar.Add("Failed to delete item.", Severity.Error);
+            Snackbar.Add($"Error deleting item: {ex.Message}", Severity.Error);
         }
     }
 }
