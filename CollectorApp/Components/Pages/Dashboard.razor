@@ -302,13 +302,15 @@
         try
         {
             var cutoffDate = selectedDays > 0 ? DateTimeOffset.UtcNow.AddDays(-selectedDays) : DateTimeOffset.MinValue;
+            
+            // FIX: Ensure RecordedAt is not null before processing
             var filteredHistory = priceHistories
-                .Where(h => h.RecordedAt >= cutoffDate)
+                .Where(h => h.RecordedAt.HasValue && h.RecordedAt.Value >= cutoffDate)
                 .OrderBy(h => h.RecordedAt)
                 .ToList();
 
             var timeline = filteredHistory
-                .GroupBy(h => h.RecordedAt.Date)
+                .GroupBy(h => h.RecordedAt!.Value.UtcDateTime.Date)
                 .Select(g => new PortfolioDataPoint
                 {
                     Date = g.Key,
@@ -336,10 +338,12 @@
     private decimal CalculatePortfolioValueAtDate(DateTime targetDate)
     {
         decimal sum = 0;
+        var targetDateTimeOffset = new DateTimeOffset(targetDate, TimeSpan.Zero);
+
         foreach (var item in items)
         {
             var latestRecord = priceHistories
-                .Where(h => h.ItemId == item.Id && h.RecordedAt.Date <= targetDate)
+                .Where(h => h.ItemId == item.Id && h.RecordedAt.HasValue && h.RecordedAt.Value <= targetDateTimeOffset.AddDays(1))
                 .OrderByDescending(h => h.RecordedAt)
                 .FirstOrDefault();
 
@@ -347,7 +351,7 @@
             {
                 sum += latestRecord.Price;
             }
-            else if (item.CreatedAt.Date <= targetDate)
+            else if (item.CreatedAt.HasValue && item.CreatedAt.Value <= targetDateTimeOffset.AddDays(1))
             {
                 sum += item.EstimatedMarketPrice ?? item.PurchasePrice ?? 0;
             }

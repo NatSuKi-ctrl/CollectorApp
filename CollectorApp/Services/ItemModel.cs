@@ -26,22 +26,22 @@ public class ItemModel : BaseModel
     public decimal? PurchasePrice { get; set; }
 
     [Column("asking_price")]
-    public decimal? AskingPrice { get; set; } // Marketplace seller price
+    public decimal? AskingPrice { get; set; }
 
     [Column("estimated_market_price")]
-    public decimal? EstimatedMarketPrice { get; set; } // Automated portfolio fair market value
+    public decimal? EstimatedMarketPrice { get; set; }
 
     [Column("ebay_search_query")]
-    public string? EbaySearchQuery { get; set; } // Query used for RapidAPI background tracker
+    public string? EbaySearchQuery { get; set; }
 
     [Column("last_price_sync")]
-    public DateTimeOffset? LastPriceSync { get; set; } // Timestamp of last automated market sync
+    public DateTimeOffset? LastPriceSync { get; set; }
 
     [Column("status")]
     public string Status { get; set; } = "AVAILABLE";
 
-    [Column("created_at")]
-    public DateTimeOffset CreatedAt { get; set; }
+    [Column("created_at", ignoreOnInsert: true, ignoreOnUpdate: true)]
+    public DateTimeOffset? CreatedAt { get; set; }
 }
 
 [Table("price_history")]
@@ -56,8 +56,8 @@ public class PriceHistoryModel : BaseModel
     [Column("price")]
     public decimal Price { get; set; }
 
-    [Column("recorded_at")]
-    public DateTimeOffset RecordedAt { get; set; }
+    [Column("recorded_at", ignoreOnInsert: true, ignoreOnUpdate: true)]
+    public DateTimeOffset? RecordedAt { get; set; }
 }
 
 public class PortfolioDataPoint
@@ -82,10 +82,10 @@ public class ProfileModel : BaseModel
     public string? Location { get; set; }
 
     [Column("role")]
-    public string Role { get; set; } = "buyer"; // 'admin', 'seller', or 'buyer'
+    public string Role { get; set; } = "buyer";
 
-    [Column("created_at")]
-    public DateTimeOffset CreatedAt { get; set; }
+    [Column("created_at", ignoreOnInsert: true, ignoreOnUpdate: true)]
+    public DateTimeOffset? CreatedAt { get; set; }
 }
 
 [Table("trades")]
@@ -109,8 +109,8 @@ public class TradeModel : BaseModel
     [Column("status")]
     public string Status { get; set; } = "PENDING";
 
-    [Column("created_at")]
-    public DateTimeOffset CreatedAt { get; set; }
+    [Column("created_at", ignoreOnInsert: true, ignoreOnUpdate: true)]
+    public DateTimeOffset? CreatedAt { get; set; }
 }
 
 [Table("trade_items")]
