@@ -9,7 +9,7 @@ public class AuthService
         _supabaseClient = supabaseClient;
     }
 
-    public async Task<(bool Success, string ErrorMessage)> RegisterAsync(string email, string password, string username, string location)
+    public async Task<(bool Success, string ErrorMessage)> RegisterAsync(string email, string password, string username, string location, string role = "buyer")
     {
         try
         {
@@ -18,7 +18,8 @@ public class AuthService
                 Data = new Dictionary<string, object>
                 {
                     { "username", username },
-                    { "location", location }
+                    { "location", location },
+                    { "role", role } // Passes the user level to Supabase metadata
                 }
             };
 

@@ -80,6 +80,12 @@ public class ProfileModel : BaseModel
 
     [Column("location")]
     public string? Location { get; set; }
+
+    [Column("role")]
+    public string Role { get; set; } = "buyer"; // 'admin', 'seller', or 'buyer'
+
+    [Column("created_at")]
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 [Table("trades")]
