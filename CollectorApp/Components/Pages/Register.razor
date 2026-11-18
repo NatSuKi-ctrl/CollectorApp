@@ -6,66 +6,6 @@
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<style>
-    .auth-wrapper {
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: radial-gradient(circle at center, #1A1A1E 0%, #000000 100%);
-        padding: 20px;
-    }
-
-    .auth-card {
-        background-color: rgba(18, 18, 20, 0.95) !important;
-        backdrop-filter: blur(12px);
-        border: 1px solid #2D2D34;
-        border-radius: 20px;
-        padding: 40px;
-        width: 100%;
-        max-width: 540px;
-        box-shadow: 0 25px 60px rgba(0,0,0,0.95);
-    }
-
-    .custom-input .mud-input-slot { color: #F4F4F6 !important; }
-    .custom-input .mud-input-adornment-icon { color: #475569 !important; }
-    .custom-input .mud-input-outlined-border { border-color: #2D2D34 !important; }
-    .custom-input .mud-input-outlined-border.mud-input-focused { border-color: #E2B857 !important; }
-    .custom-input .mud-input { background-color: #1A1A1E !important; border-radius: 6px; }
-
-    .field-label {
-        color: #94A3B8;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.8px;
-        margin-bottom: 6px;
-        display: block;
-    }
-
-    /* Modern Role Select Cards */
-    .role-card {
-        background-color: #1A1A1E;
-        border: 1px solid #2D2D34;
-        border-radius: 10px;
-        padding: 12px 16px;
-        cursor: pointer;
-        transition: all 0.2s ease-in-out;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-
-    .role-card:hover {
-        border-color: #475569;
-    }
-
-    .role-card.selected {
-        background: rgba(226, 184, 87, 0.05);
-        border-color: #E2B857;
-    }
-</style>
-
 <div class="auth-wrapper">
     <MudPaper Class="auth-card" Elevation="0">
         <!-- Logo Header -->
