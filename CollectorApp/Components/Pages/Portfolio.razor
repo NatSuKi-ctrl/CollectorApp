@@ -14,10 +14,10 @@
             <h1 class="portfolio-title">Portfolio Collection</h1>
             <p class="portfolio-subtitle">Track your physical collectibles, market valuations, and portfolio performance.</p>
         </div>
-        
+
         <div class="portfolio-controls">
-            <MudSelect T="string" @bind-Value="_selectedCategory" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true" 
-                       Margin="Margin.None" 
+            <MudSelect T="string" @bind-Value="_selectedCategory" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true"
+                       Margin="Margin.None"
                        Style="width: 200px;">
                 <MudSelectItem Value="@("All")">All</MudSelectItem>
                 <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
@@ -56,8 +56,8 @@
             {
                 <MudItem xs="12" sm="6" md="4" lg="3">
                     <MudCard Elevation="0" Class="portfolio-card">
-                        
-                        <div class="portfolio-image-box">
+
+                        <div class="portfolio-image-box" style="position: relative;">
                             @if (!string.IsNullOrEmpty(item.ImageUrl))
                             {
                                 <img src="@item.ImageUrl" style="width: 100%; height: 100%; object-fit: cover; border-radius: 11px;" />
@@ -66,12 +66,18 @@
                             {
                                 <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #1c1c21 !important;" />
                             }
-                            
-                            <div style="position: absolute; top: 4px; right: 4px;">
-                                <MudIconButton Icon="@Icons.Material.Outlined.Close" 
-                                               Size="Size.Small" 
+
+                            <div style="position: absolute; top: 4px; right: 4px; display: flex; gap: 2px;">
+                                <MudIconButton Icon="@Icons.Material.Outlined.Sync"
+                                               Size="Size.Small"
+                                               Title="Sync eBay Market Price"
+                                               Style="color: #E2B857; background: rgba(11,15,25,0.75);"
+                                               OnClick="@(() => ManualSyncItem(item))" />
+
+                                <MudIconButton Icon="@Icons.Material.Outlined.Close"
+                                               Size="Size.Small"
                                                Class="delete-btn"
-                                               Style="color: #64748B;" 
+                                               Style="color: #64748B; background: rgba(11,15,25,0.75);"
                                                OnClick="@(() => RemoveItem(item))" />
                             </div>
                         </div>
@@ -80,9 +86,15 @@
                             @item.Title
                         </MudText>
 
-                        <MudChip T="string" Size="Size.Small" Style="background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; font-size: 0.75rem; height: 24px; font-weight: 500; border-radius: 0.375rem;">
-                            @(string.IsNullOrEmpty(item.Category) ? "UNCATEGORIZED" : item.Category.ToUpper())
-                        </MudChip>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+                            <MudChip T="string" Size="Size.Small" Style="background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; font-size: 0.7rem; height: 22px; font-weight: 500; border-radius: 0.375rem;">
+                                @(string.IsNullOrEmpty(item.Category) ? "UNCATEGORIZED" : item.Category.ToUpper())
+                            </MudChip>
+
+                            <span style="font-size: 0.8rem; font-weight: 700; color: @(item.EstimatedMarketPrice.HasValue ? "#10b981" : "#64748B");">
+                                @(item.EstimatedMarketPrice.HasValue ? $"${item.EstimatedMarketPrice.Value:N2}" : "Pending")
+                            </span>
+                        </div>
 
                     </MudCard>
                 </MudItem>
@@ -92,7 +104,7 @@
 </div>
 
 @code {
-    private List<CollectorItem> _items = new();
+    private List<ItemModel> _items = new();
     private bool _isLoading = true;
     private string _selectedCategory = "All";
 
@@ -109,9 +121,9 @@
         try
         {
             var user = SupabaseClient.Auth.CurrentUser;
-            if (user != null)
+            if (user != null && Guid.TryParse(user.Id, out var userGuid))
             {
-                _items = await PortfolioService.GetUserItemsAsync(user.Id) ?? new List<CollectorItem>();
+                _items = await PortfolioService.GetUserItemsAsync(userGuid) ?? new List<ItemModel>();
             }
         }
         catch (Exception ex)
@@ -127,12 +139,13 @@
 
     private async Task OpenAddDialog()
     {
-        var options = new DialogOptions { 
-            CloseOnEscapeKey = true, 
-            MaxWidth = MaxWidth.ExtraSmall, 
-            FullWidth = true 
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
         };
-        
+
         var dialog = await DialogService.ShowAsync<AddItemDialog>("", options);
         var result = await dialog.Result;
 
@@ -141,39 +154,65 @@
             try
             {
                 var user = SupabaseClient.Auth.CurrentUser;
-                if (user != null)
+                if (user != null && Guid.TryParse(user.Id, out var userGuid))
                 {
-                    var newItem = dialogResult.Item;
-                    newItem.UserId = user.Id;
+                    // Map dialog result properties cleanly to ItemModel
+                    var newItem = new ItemModel
+                    {
+                        Title = dialogResult.Item.Title,
+                        Description = dialogResult.Item.Description,
+                        Category = dialogResult.Item.Category,
+                        PurchasePrice = dialogResult.Item.PurchasePrice,
+                        EbaySearchQuery = dialogResult.Item.EbaySearchQuery,
+                        UserId = userGuid
+                    };
 
-                    // Fallback category if none selected
-                    if (string.IsNullOrEmpty(newItem.Category))
+                    if (string.IsNullOrWhiteSpace(newItem.Category))
                     {
                         newItem.Category = "Other";
+                    }
+
+                    if (string.IsNullOrWhiteSpace(newItem.EbaySearchQuery))
+                    {
+                        newItem.EbaySearchQuery = newItem.Title;
                     }
 
                     if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
                     {
                         var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
                         var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
-                        
+
                         if (!string.IsNullOrEmpty(imageUrl))
                         {
-                            newItem.ImageUrl = imageUrl; 
+                            newItem.ImageUrl = imageUrl;
                         }
                     }
 
-                    // Fallback placeholder image url if required by database constraints and image is empty
                     if (string.IsNullOrEmpty(newItem.ImageUrl))
                     {
-                        newItem.ImageUrl = string.Empty; 
+                        newItem.ImageUrl = string.Empty;
                     }
 
                     var savedItem = await PortfolioService.AddItemAsync(newItem);
 
                     if (savedItem != null)
                     {
-                        Snackbar.Add("Item added!", Severity.Success);
+                        Snackbar.Add("Item added! Syncing market price...", Severity.Info);
+
+                        var syncResult = await PortfolioService.SyncItemPriceAsync(
+                            savedItem.Id, 
+                            savedItem.EbaySearchQuery ?? savedItem.Title
+                        );
+
+                        if (syncResult.Success)
+                        {
+                            Snackbar.Add("Item saved and market price updated!", Severity.Success);
+                        }
+                        else
+                        {
+                            Snackbar.Add($"Item saved, but eBay sync returned: {syncResult.Message}", Severity.Warning);
+                        }
+
                         await LoadItems();
                     }
                     else
@@ -189,12 +228,29 @@
         }
     }
 
-    private async Task RemoveItem(CollectorItem item)
+    private async Task ManualSyncItem(ItemModel item)
+    {
+        var query = !string.IsNullOrWhiteSpace(item.EbaySearchQuery) ? item.EbaySearchQuery : item.Title;
+        Snackbar.Add($"Syncing price for '{query}'...", Severity.Info);
+
+        var syncResult = await PortfolioService.SyncItemPriceAsync(item.Id, query);
+        if (syncResult.Success)
+        {
+            Snackbar.Add("Market price updated!", Severity.Success);
+            await LoadItems();
+        }
+        else
+        {
+            Snackbar.Add($"Sync failed: {syncResult.Message}", Severity.Warning);
+        }
+    }
+
+    private async Task RemoveItem(ItemModel item)
     {
         try
         {
             var success = await PortfolioService.DeleteItemAsync(item.Id);
-            
+
             if (success)
             {
                 Snackbar.Add("Item deleted!", Severity.Success);

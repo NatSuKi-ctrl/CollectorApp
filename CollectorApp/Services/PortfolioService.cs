@@ -12,36 +12,38 @@ public class PortfolioService
         _supabase = supabase;
     }
 
-    public async Task<List<CollectorItem>> GetUserItemsAsync(string userId)
+    public async Task<List<ItemModel>> GetUserItemsAsync(Guid userId)
     {
         var response = await _supabase
-            .From<CollectorItem>()
+            .From<ItemModel>()
             .Where(x => x.UserId == userId)
-            .Order(x => x.CreatedAt, Supabase.Postgrest.Constants.Ordering.Descending) 
+            .Order(x => x.CreatedAt!, Supabase.Postgrest.Constants.Ordering.Descending)
             .Get();
 
         return response.Models;
     }
 
-    public async Task<CollectorItem?> AddItemAsync(CollectorItem newItem)
+    public async Task<ItemModel?> AddItemAsync(ItemModel newItem)
     {
-        newItem.CreatedAt = DateTime.UtcNow;
-        
-        if (string.IsNullOrEmpty(newItem.Id))
+        if (newItem.Id == Guid.Empty)
         {
-            newItem.Id = Guid.NewGuid().ToString();
+            newItem.Id = Guid.NewGuid();
         }
 
-        // Letting exceptions bubble up to portfolio.razor so the Snackbar displays the exact Supabase error
-        var response = await _supabase.From<CollectorItem>().Insert(newItem);
+        if (string.IsNullOrWhiteSpace(newItem.EbaySearchQuery))
+        {
+            newItem.EbaySearchQuery = newItem.Title;
+        }
+
+        var response = await _supabase.From<ItemModel>().Insert(newItem);
         return response.Models.FirstOrDefault();
     }
 
-    public async Task<bool> DeleteItemAsync(string itemId)
+    public async Task<bool> DeleteItemAsync(Guid itemId)
     {
         try
         {
-            await _supabase.From<CollectorItem>().Where(x => x.Id == itemId).Delete();
+            await _supabase.From<ItemModel>().Where(x => x.Id == itemId).Delete();
             return true;
         }
         catch (Exception ex)
@@ -57,16 +59,54 @@ public class PortfolioService
         {
             var storage = _supabase.Storage;
             var bucket = storage.From("item-images");
-            
+
             await bucket.Upload(imageBytes, fileName);
-            var publicUrl = bucket.GetPublicUrl(fileName);
-            
-            return publicUrl;
+            return bucket.GetPublicUrl(fileName);
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Error uploading image: {ex.Message}");
             return null;
+        }
+    }
+
+    public async Task<(bool Success, string Message)> SyncItemPriceAsync(Guid itemId, string searchQuery)
+    {
+        try
+        {
+            var payload = new Dictionary<string, object>
+            {
+                { "item_id", itemId.ToString() },
+                { "ebay_search_query", searchQuery }
+            };
+
+            var jsonPayload = System.Text.Json.JsonSerializer.Serialize(payload);
+            var content = new StringContent(jsonPayload, System.Text.Encoding.UTF8, "application/json");
+
+            // Get the current user's JWT access token
+            var accessToken = _supabase.Auth.CurrentSession?.AccessToken;
+
+            using var httpClient = new HttpClient();
+            
+            // Set the required Supabase publishable key and User JWT Bearer token
+            httpClient.DefaultRequestHeaders.Add("apikey", "sb_publishable_Z87cbeULQI61x-epLrdBIA_Z26sLGxp");
+            httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+
+            var functionUrl = "https://wvpeugmyentdcemmubpp.supabase.co/functions/v1/sync-item-price";
+            var httpResponse = await httpClient.PostAsync(functionUrl, content);
+            var responseString = await httpResponse.Content.ReadAsStringAsync();
+
+            if (!httpResponse.IsSuccessStatusCode || responseString.Contains("\"error\""))
+            {
+                return (false, responseString);
+            }
+
+            return (true, "Market price synced!");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Edge Function error: {ex.Message}");
+            return (false, ex.Message);
         }
     }
 }
