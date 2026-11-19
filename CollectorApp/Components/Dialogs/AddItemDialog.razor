@@ -1,11 +1,14 @@
 ﻿@using MudBlazor
 @using CollectorApp.Models
+@using CollectorApp.Services
 @using Microsoft.AspNetCore.Components.Forms
 @inject IJSRuntime JS
+@inject PortfolioService PortfolioService
+@inject ISnackbar Snackbar
 
 <MudDialog Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px; box-shadow: 0px 10px 30px rgba(0,0,0,0.9);">
     <TitleContent>
-        <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600;">ADD NEW ITEM</MudText>
+        <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600;">@(ItemToEdit != null ? "EDIT ITEM" : "ADD NEW ITEM")</MudText>
     </TitleContent>
     
     <DialogContent>
@@ -23,7 +26,6 @@
 
         <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-top: 16px; margin-bottom: 8px;">Item Image</MudText>
         
-        <!-- Image Preview Box -->
         <div class="image-preview-box">
             @if (string.IsNullOrEmpty(_previewUrl))
             {
@@ -37,38 +39,45 @@
             }
         </div>
         
-        <!-- Hidden inputs -->
         <InputFile id="file-upload" OnChange="HandleFileSelected" style="display: none;" accept="image/*" />
 
-        <!-- Action Buttons -->
         <div class="camera-actions">
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CameraAlt" OnClick="TriggerCamera" Class="btn-camera">
-                Take Photo
-            </MudButton>
-            
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Folder" OnClick="TriggerFileExplorer" Class="btn-browse">
-                Browse
-            </MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CameraAlt" OnClick="TriggerCamera" Class="btn-camera">Take Photo</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Folder" OnClick="TriggerFileExplorer" Class="btn-browse">Browse</MudButton>
         </div>
     </DialogContent>
     
     <DialogActions>
         <MudButton OnClick="Cancel" Style="color: #94A3B8;">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Style="background-color: #E2B857; color: #000000; font-weight: 700;">ADD ITEM</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Style="background-color: #E2B857; color: #000000; font-weight: 700;">
+            @(ItemToEdit != null ? "SAVE CHANGES" : "ADD ITEM")
+        </MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
-    
+    [Parameter] public CollectorItem? ItemToEdit { get; set; }
+
     private CollectorItem _newItem = new();
     private string? _previewUrl;
     private byte[]? _imageBytes;
     private string? _imageExtension;
 
+    protected override void OnInitialized()
+    {
+        if (ItemToEdit != null)
+        {
+            _newItem = ItemToEdit;
+            if (!string.IsNullOrEmpty(_newItem.ImageUrl))
+            {
+                _previewUrl = _newItem.ImageUrl;
+            }
+        }
+    }
+
     private void TriggerCamera()
     {
-        // Forces the file upload to use the camera
         JS.InvokeVoidAsync("eval", @"
             var input = document.getElementById('file-upload');
             input.setAttribute('capture', 'environment');
@@ -78,7 +87,6 @@
 
     private void TriggerFileExplorer()
     {
-        // Removes the camera capture so it opens the file explorer
         JS.InvokeVoidAsync("eval", @"
             var input = document.getElementById('file-upload');
             input.removeAttribute('capture');
@@ -108,6 +116,9 @@
 
     private void Submit()
     {
+        // Strictly enforces the Title as the search query to prevent price manipulation
+        _newItem.EbaySearchQuery = _newItem.Title;
+
         var result = new AddItemResult
         {
             Item = _newItem,

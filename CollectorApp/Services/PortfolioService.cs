@@ -30,13 +30,22 @@ public class PortfolioService
             newItem.Id = Guid.NewGuid();
         }
 
-        if (string.IsNullOrWhiteSpace(newItem.EbaySearchQuery))
-        {
-            newItem.EbaySearchQuery = newItem.Title;
-        }
-
         var response = await _supabase.From<ItemModel>().Insert(newItem);
         return response.Models.FirstOrDefault();
+    }
+
+    public async Task<ItemModel?> UpdateItemAsync(ItemModel updatedItem)
+    {
+        try
+        {
+            var response = await _supabase.From<ItemModel>().Update(updatedItem);
+            return response.Models.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error updating item: {ex.Message}");
+            return null;
+        }
     }
 
     public async Task<bool> DeleteItemAsync(Guid itemId)
@@ -83,12 +92,10 @@ public class PortfolioService
             var jsonPayload = System.Text.Json.JsonSerializer.Serialize(payload);
             var content = new StringContent(jsonPayload, System.Text.Encoding.UTF8, "application/json");
 
-            // Get the current user's JWT access token
             var accessToken = _supabase.Auth.CurrentSession?.AccessToken;
 
             using var httpClient = new HttpClient();
             
-            // Set the required Supabase publishable key and User JWT Bearer token
             httpClient.DefaultRequestHeaders.Add("apikey", "sb_publishable_Z87cbeULQI61x-epLrdBIA_Z26sLGxp");
             httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
 

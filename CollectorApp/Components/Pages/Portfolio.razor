@@ -67,18 +67,38 @@
                                 <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #1c1c21 !important;" />
                             }
 
-                            <div style="position: absolute; top: 4px; right: 4px; display: flex; gap: 2px;">
-                                <MudIconButton Icon="@Icons.Material.Outlined.Sync"
-                                               Size="Size.Small"
-                                               Title="Sync eBay Market Price"
-                                               Style="color: #E2B857; background: rgba(11,15,25,0.75);"
-                                               OnClick="@(() => ManualSyncItem(item))" />
+                            <div style="position: absolute; top: 4px; right: 4px;">
+                                <MudMenu Icon="@Icons.Material.Filled.MoreVert" 
+                                         Size="Size.Small"
+                                         AnchorOrigin="Origin.BottomRight" 
+                                         TransformOrigin="Origin.TopRight"
+                                         Style="color: #F4F4F6; background: rgba(11,15,25,0.75); border-radius: 4px;">
+                                    
+                                    <MudMenuItem OnClick="@(() => OpenEditDialog(item))" Icon="@Icons.Material.Outlined.Edit">
+                                        Edit Item
+                                    </MudMenuItem>
+                                    
+                                    <MudMenuItem OnClick="@(() => ManualSyncItem(item))" Icon="@Icons.Material.Outlined.Sync">
+                                        Sync Price
+                                    </MudMenuItem>
 
-                                <MudIconButton Icon="@Icons.Material.Outlined.Close"
-                                               Size="Size.Small"
-                                               Class="delete-btn"
-                                               Style="color: #64748B; background: rgba(11,15,25,0.75);"
-                                               OnClick="@(() => RemoveItem(item))" />
+                                    @if (item.Status == "AVAILABLE")
+                                    {
+                                        <MudMenuItem OnClick="@(() => ToggleMarketplaceStatus(item, "DRAFT"))" Icon="@Icons.Material.Outlined.VisibilityOff">
+                                            Remove from Marketplace
+                                        </MudMenuItem>
+                                    }
+                                    else
+                                    {
+                                        <MudMenuItem OnClick="@(() => ToggleMarketplaceStatus(item, "AVAILABLE"))" Icon="@Icons.Material.Outlined.Storefront">
+                                            List on Marketplace
+                                        </MudMenuItem>
+                                    }
+
+                                    <MudMenuItem OnClick="@(() => RemoveItem(item))" Icon="@Icons.Material.Outlined.Delete" Style="color: #EF4444;">
+                                        Delete
+                                    </MudMenuItem>
+                                </MudMenu>
                             </div>
                         </div>
 
@@ -139,13 +159,7 @@
 
     private async Task OpenAddDialog()
     {
-        var options = new DialogOptions
-        {
-            CloseOnEscapeKey = true,
-            MaxWidth = MaxWidth.ExtraSmall,
-            FullWidth = true
-        };
-
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
         var dialog = await DialogService.ShowAsync<AddItemDialog>("", options);
         var result = await dialog.Result;
 
@@ -156,63 +170,35 @@
                 var user = SupabaseClient.Auth.CurrentUser;
                 if (user != null && Guid.TryParse(user.Id, out var userGuid))
                 {
-                    // Map dialog result properties cleanly to ItemModel
                     var newItem = new ItemModel
                     {
+                        Id = Guid.NewGuid(),
                         Title = dialogResult.Item.Title,
                         Description = dialogResult.Item.Description,
                         Category = dialogResult.Item.Category,
                         PurchasePrice = dialogResult.Item.PurchasePrice,
-                        EbaySearchQuery = dialogResult.Item.EbaySearchQuery,
-                        UserId = userGuid
+                        EbaySearchQuery = dialogResult.Item.Title,
+                        UserId = userGuid,
+                        Status = "DRAFT" // Draft by default
                     };
 
-                    if (string.IsNullOrWhiteSpace(newItem.Category))
-                    {
-                        newItem.Category = "Other";
-                    }
-
-                    if (string.IsNullOrWhiteSpace(newItem.EbaySearchQuery))
-                    {
-                        newItem.EbaySearchQuery = newItem.Title;
-                    }
+                    if (string.IsNullOrWhiteSpace(newItem.Category)) newItem.Category = "Other";
 
                     if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
                     {
                         var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
                         var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
-
-                        if (!string.IsNullOrEmpty(imageUrl))
-                        {
-                            newItem.ImageUrl = imageUrl;
-                        }
+                        if (!string.IsNullOrEmpty(imageUrl)) newItem.ImageUrl = imageUrl;
                     }
 
-                    if (string.IsNullOrEmpty(newItem.ImageUrl))
-                    {
-                        newItem.ImageUrl = string.Empty;
-                    }
+                    if (string.IsNullOrEmpty(newItem.ImageUrl)) newItem.ImageUrl = string.Empty;
 
                     var savedItem = await PortfolioService.AddItemAsync(newItem);
 
                     if (savedItem != null)
                     {
                         Snackbar.Add("Item added! Syncing market price...", Severity.Info);
-
-                        var syncResult = await PortfolioService.SyncItemPriceAsync(
-                            savedItem.Id, 
-                            savedItem.EbaySearchQuery ?? savedItem.Title
-                        );
-
-                        if (syncResult.Success)
-                        {
-                            Snackbar.Add("Item saved and market price updated!", Severity.Success);
-                        }
-                        else
-                        {
-                            Snackbar.Add($"Item saved, but eBay sync returned: {syncResult.Message}", Severity.Warning);
-                        }
-
+                        await PortfolioService.SyncItemPriceAsync(savedItem.Id, savedItem.Title);
                         await LoadItems();
                     }
                     else
@@ -228,12 +214,53 @@
         }
     }
 
+    private async Task OpenEditDialog(ItemModel itemToEdit)
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
+        var parameters = new DialogParameters { ["ItemToEdit"] = itemToEdit };
+        var dialog = await DialogService.ShowAsync<AddItemDialog>("Edit Item", parameters, options);
+        var result = await dialog.Result;
+
+        if (result != null && !result.Canceled && result.Data is AddItemDialog.AddItemResult dialogResult)
+        {
+            try
+            {
+                itemToEdit.Title = dialogResult.Item.Title;
+                itemToEdit.Description = dialogResult.Item.Description;
+                itemToEdit.Category = dialogResult.Item.Category;
+                itemToEdit.PurchasePrice = dialogResult.Item.PurchasePrice;
+                itemToEdit.EbaySearchQuery = dialogResult.Item.Title;
+
+                if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
+                {
+                    var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
+                    var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
+                    if (!string.IsNullOrEmpty(imageUrl)) itemToEdit.ImageUrl = imageUrl;
+                }
+
+                var updatedItem = await PortfolioService.UpdateItemAsync(itemToEdit);
+
+                if (updatedItem != null)
+                {
+                    Snackbar.Add("Item updated successfully!", Severity.Success);
+                    await LoadItems();
+                }
+                else
+                {
+                    Snackbar.Add("Failed to update item.", Severity.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error updating item: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
     private async Task ManualSyncItem(ItemModel item)
     {
-        var query = !string.IsNullOrWhiteSpace(item.EbaySearchQuery) ? item.EbaySearchQuery : item.Title;
-        Snackbar.Add($"Syncing price for '{query}'...", Severity.Info);
-
-        var syncResult = await PortfolioService.SyncItemPriceAsync(item.Id, query);
+        Snackbar.Add($"Syncing price for '{item.Title}'...", Severity.Info);
+        var syncResult = await PortfolioService.SyncItemPriceAsync(item.Id, item.Title);
         if (syncResult.Success)
         {
             Snackbar.Add("Market price updated!", Severity.Success);
@@ -245,12 +272,38 @@
         }
     }
 
+    private async Task ToggleMarketplaceStatus(ItemModel item, string newStatus)
+    {
+        try
+        {
+            item.Status = newStatus;
+            var updatedItem = await PortfolioService.UpdateItemAsync(item);
+
+            if (updatedItem != null)
+            {
+                if (newStatus == "AVAILABLE")
+                    Snackbar.Add($"{item.Title} is now listed on the Marketplace!", Severity.Success);
+                else
+                    Snackbar.Add($"{item.Title} has been hidden from the Marketplace.", Severity.Info);
+                
+                await LoadItems();
+            }
+            else
+            {
+                Snackbar.Add("Failed to update marketplace status.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating status: {ex.Message}", Severity.Error);
+        }
+    }
+
     private async Task RemoveItem(ItemModel item)
     {
         try
         {
             var success = await PortfolioService.DeleteItemAsync(item.Id);
-
             if (success)
             {
                 Snackbar.Add("Item deleted!", Severity.Success);
