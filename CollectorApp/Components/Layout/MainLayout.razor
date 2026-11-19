@@ -13,7 +13,89 @@
     .mud-nav-link.active .mud-icon-root { color: #E2B857 !important; }
     .mud-nav-link { --mud-ripple-color: #E2B857 !important; }
     .mud-nav-link:focus, .mud-nav-link:active { outline: none !important; box-shadow: none !important; }
+
+    /* Native Windows Caption Controls */
+    .window-controls {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: stretch;
+        height: 32px;
+        background: transparent;
+    }
+
+    .win-caption-btn {
+        width: 46px;
+        height: 32px;
+        border: none;
+        background: transparent;
+        color: #E2E8F0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        outline: none;
+        padding: 0;
+        transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .win-caption-btn:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+        color: #FFFFFF;
+    }
+
+    .win-caption-btn:active {
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .win-caption-close:hover {
+        background-color: #E81123;
+        color: #FFFFFF;
+    }
+
+    .win-caption-close:active {
+        background-color: #F1707A;
+        color: #000000;
+    }
+
+    /* Minimize & Close Transition Wrapper */
+    .window-anim-wrapper {
+        height: 100vh;
+        width: 100%;
+        background-color: #000000;
+        transform-origin: bottom center;
+        transition: transform 0.16s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.16s ease;
+    }
+
+    .window-anim-wrapper.minimizing {
+        opacity: 0;
+        transform: scale(0.95) translateY(18px);
+    }
+
+    .window-anim-wrapper.closing {
+        opacity: 0;
+        transform: scale(0.96);
+    }
 </style>
+
+@if (WindowService.IsWindows)
+{
+    <div class="window-controls">
+        <button type="button" class="win-caption-btn" title="Minimize" @onclick="HandleMinimize">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d="M0 5H10" stroke="currentColor" stroke-width="1" />
+            </svg>
+        </button>
+
+        <button type="button" class="win-caption-btn win-caption-close" title="Close" @onclick="HandleClose">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d="M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5" stroke="currentColor" stroke-width="1" />
+            </svg>
+        </button>
+    </div>
+}
 
 <MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
 @* HaoCame added dis for sidebar *@
@@ -21,123 +103,152 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<!-- bg switched to premium black -->
-<MudLayout Class="bg-dark-app" Style="height: 100vh; background-color: #000000 !important;">
-    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #121214; border-right: 1px solid #2D2D34;">
+<div class="window-anim-wrapper @_windowAnimClass">
+    <!-- bg switched to premium black -->
+    <MudLayout Class="bg-dark-app" Style="height: 100vh; background-color: #000000 !important;">
+        <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #121214; border-right: 1px solid #2D2D34;">
 
-        <div style="padding: 24px 16px 16px 16px;">
-            <div style="height: 48px; display: flex; align-items: center; justify-content: space-between;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudAvatar Color="Color.Dark" Style="width: 32px; height: 32px; background-color: #1A1A1E; border: 1px solid #2D2D34;">
-                        <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
-                    </MudAvatar>
-                    <MudStack Spacing="0">
-                        <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">@_username</MudText>
-                        <MudText Typo="Typo.caption" Style="color: #94A3B8; font-size: 10px;">@_email</MudText>
+            <div style="padding: 24px 16px 16px 16px;">
+                <div style="height: 48px; display: flex; align-items: center; justify-content: space-between;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudAvatar Color="Color.Dark" Style="width: 32px; height: 32px; background-color: #1A1A1E; border: 1px solid #2D2D34;">
+                            <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
+                        </MudAvatar>
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">@_username</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #94A3B8; font-size: 10px;">@_email</MudText>
+                        </MudStack>
                     </MudStack>
-                </MudStack>
 
-                <MudIconButton Icon="@Icons.Material.Filled.UnfoldMore" Size="Size.Small" Color="Color.Default" Style="color: #94A3B8;" Href="/Profile" />
+                    <MudIconButton Icon="@Icons.Material.Filled.UnfoldMore" Size="Size.Small" Color="Color.Default" Style="color: #94A3B8;" Href="/Profile" />
+                </div>
             </div>
-        </div>
 
-        <MudNavMenu Class="px-2 mt-2">
-            <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">DASHBOARD</MudNavLink>
-            <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">MARKETPLACE</MudNavLink>
-            <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">WISHLIST</MudNavLink>
-            <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset" Style="border-radius: 8px; font-size: 12px;">PORTFOLIO</MudNavLink>
-        </MudNavMenu>
-    </MudDrawer>
+            <MudNavMenu Class="px-2 mt-2">
+                <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">DASHBOARD</MudNavLink>
+                <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">MARKETPLACE</MudNavLink>
+                <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">WISHLIST</MudNavLink>
+                <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset" Style="border-radius: 8px; font-size: 12px;">PORTFOLIO</MudNavLink>
+            </MudNavMenu>
+        </MudDrawer>
 
-    <MudMainContent Class="pa-6" Style="background-color: #000000; overflow-y: auto; position: relative; min-height: 100vh;">
+        <MudMainContent Class="pa-6" Style="background-color: #000000; overflow-y: auto; position: relative; min-height: 100vh;">
 
-        <div style="position: absolute; top: 24px; left: 16px; z-index: 10;">
-            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Default" Style="color: #94A3B8;" OnClick="() => _drawerOpen = !_drawerOpen" />
-        </div>
+            <div style="position: absolute; top: 24px; left: 16px; z-index: 10;">
+                <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Default" Style="color: #94A3B8;" OnClick="() => _drawerOpen = !_drawerOpen" />
+            </div>
 
-        <div style="padding-left: 48px;">
-            @Body
-        </div>
-    </MudMainContent>
-</MudLayout>
+            <div style="@($"padding-left: 48px; {(WindowService.IsWindows ? "padding-top: 24px;" : "")}")">
+                @Body
+            </div>
+        </MudMainContent>
+    </MudLayout>
+</div>
 
 @code {
-private bool _drawerOpen = true;
-private DotNetObjectReference<MainLayout>? _dotNetRef;
+    private bool _drawerOpen = true;
+    private DotNetObjectReference<MainLayout>? _dotNetRef;
+    private string _windowAnimClass = string.Empty;
 
-private string _username = "USER NAME";
-private string _email = "EMAIL@DOMAIN.COM";
+    private string _username = "USER NAME";
+    private string _email = "EMAIL@DOMAIN.COM";
 
-private MudTheme _collectorTheme = new MudTheme()
-{
-PaletteDark = new PaletteDark()
-{
-Primary = "#E2B857",
-Secondary = "#E2B857",
-Background = "#000000",
-Surface = "#121214",
-AppbarBackground = "#000000",
-DrawerBackground = "#121214",
-TextPrimary = "#F4F4F6",
-TextSecondary = "#94A3B8",
-LinesDefault = "#2D2D34",
-TableLines = "#2D2D34",
-ActionDefault = "#94A3B8",
-ActionDisabled = "#475569",
-Success = "#10B981",
-Warning = "#F59E0B",
-Error = "#EF4444"
-},
-LayoutProperties = new LayoutProperties()
-{
-DefaultBorderRadius = "12px"
-}
-};
+    private MudTheme _collectorTheme = new MudTheme()
+    {
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#E2B857",
+            Secondary = "#E2B857",
+            Background = "#000000",
+            Surface = "#121214",
+            AppbarBackground = "#000000",
+            DrawerBackground = "#121214",
+            TextPrimary = "#F4F4F6",
+            TextSecondary = "#94A3B8",
+            LinesDefault = "#2D2D34",
+            TableLines = "#2D2D34",
+            ActionDefault = "#94A3B8",
+            ActionDisabled = "#475569",
+            Success = "#10B981",
+            Warning = "#F59E0B",
+            Error = "#EF4444"
+        },
+        LayoutProperties = new LayoutProperties()
+        {
+            DefaultBorderRadius = "12px"
+        }
+    };
 
-protected override async Task OnInitializedAsync()
-{
-var user = SupabaseClient.Auth.CurrentUser;
+    protected override async Task OnInitializedAsync()
+    {
+        WindowService.OnWindowRestored += ResetWindowAnimation;
 
-if (user != null)
-{
-_email = user.Email ?? "NO EMAIL";
+        var user = SupabaseClient.Auth.CurrentUser;
 
-try
-{
-var profileResponse = await SupabaseClient
-.From<UserProfile>()
-.Where(x => x.Id == user.Id)
-.Single();
+        if (user != null)
+        {
+            _email = user.Email ?? "NO EMAIL";
 
-if (profileResponse != null && !string.IsNullOrEmpty(profileResponse.Username))
-{
-_username = profileResponse.Username;
-}
-}
-catch
-{
-_username = _email.Split('@')[0];
-}
-}
-}
+            try
+            {
+                var profileResponse = await SupabaseClient
+                    .From<UserProfile>()
+                    .Where(x => x.Id == user.Id)
+                    .Single();
 
-protected override async Task OnAfterRenderAsync(bool firstRender)
-{
-if (firstRender)
-{
-_dotNetRef = DotNetObjectReference.Create(this);
-await JS.InvokeVoidAsync("registerGlobalWindowResize", _dotNetRef);
-}
-}
+                if (profileResponse != null && !string.IsNullOrEmpty(profileResponse.Username))
+                {
+                    _username = profileResponse.Username;
+                }
+            }
+            catch
+            {
+                _username = _email.Split('@')[0];
+            }
+        }
+    }
 
-[JSInvokable]
-public void NotifyWindowResize(int width, int height)
-{
-WindowService.UpdateDimensions(width, height);
-}
+    private async Task HandleMinimize()
+    {
+        _windowAnimClass = "minimizing";
+        StateHasChanged();
+        await WindowService.MinimizeWindowAsync();
+    }
 
-public async ValueTask DisposeAsync()
-{
-_dotNetRef?.Dispose();
-}
+    private async Task HandleClose()
+    {
+        _windowAnimClass = "closing";
+        StateHasChanged();
+        await WindowService.CloseWindowAsync();
+    }
+
+    private void ResetWindowAnimation()
+    {
+        if (!string.IsNullOrEmpty(_windowAnimClass))
+        {
+            _windowAnimClass = string.Empty;
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("registerGlobalWindowResize", _dotNetRef);
+        }
+    }
+
+    [JSInvokable]
+    public void NotifyWindowResize(int width, int height)
+    {
+        WindowService.UpdateDimensions(width, height);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        WindowService.OnWindowRestored -= ResetWindowAnimation;
+        _dotNetRef?.Dispose();
+    }
 }

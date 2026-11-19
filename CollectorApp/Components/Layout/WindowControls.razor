@@ -1,0 +1,92 @@
+﻿@using MudBlazor
+@using CollectorApp.Services
+@inject WindowService WindowService
+
+<style>
+    .window-controls {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: stretch;
+        height: 32px;
+        background: transparent;
+    }
+
+    .win-caption-btn {
+        width: 46px;
+        height: 32px;
+        border: none;
+        background: transparent;
+        color: #E2E8F0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        outline: none;
+        padding: 0;
+        transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .win-caption-btn:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+        color: #FFFFFF;
+    }
+
+    .win-caption-btn:active {
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .win-caption-close:hover {
+        background-color: #E81123;
+        color: #FFFFFF;
+    }
+
+    .win-caption-close:active {
+        background-color: #F1707A;
+        color: #000000;
+    }
+</style>
+
+@if (WindowService.IsWindows)
+{
+    <div class="window-controls">
+        <button type="button" class="win-caption-btn" title="Minimize" @onclick="HandleMinimize">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d="M0 5H10" stroke="currentColor" stroke-width="1" />
+            </svg>
+        </button>
+
+        <button type="button" class="win-caption-btn win-caption-close" title="Close" @onclick="HandleClose">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <path d="M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5" stroke="currentColor" stroke-width="1" />
+            </svg>
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback OnMinimizing { get; set; }
+    [Parameter] public EventCallback OnClosing { get; set; }
+
+    private async Task HandleMinimize()
+    {
+        if (OnMinimizing.HasDelegate)
+        {
+            await OnMinimizing.InvokeAsync();
+        }
+
+        await WindowService.MinimizeWindowAsync();
+    }
+
+    private async Task HandleClose()
+    {
+        if (OnClosing.HasDelegate)
+        {
+            await OnClosing.InvokeAsync();
+        }
+
+        await WindowService.CloseWindowAsync();
+    }
+}

@@ -1,5 +1,92 @@
-﻿@using MudBlazor
+﻿@using CollectorApp.Services
+@using MudBlazor
 @inherits LayoutComponentBase
+@inject WindowService WindowService
+@implements IDisposable
+
+<style>
+    /* Native Windows Caption Controls */
+    .window-controls {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: stretch;
+        height: 32px;
+        background: transparent;
+    }
+
+    .win-caption-btn {
+        width: 46px;
+        height: 32px;
+        border: none;
+        background: transparent;
+        color: #E2E8F0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        outline: none;
+        padding: 0;
+        transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .win-caption-btn:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+        color: #FFFFFF;
+    }
+
+    .win-caption-btn:active {
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .win-caption-close:hover {
+        background-color: #E81123;
+        color: #FFFFFF;
+    }
+
+    .win-caption-close:active {
+        background-color: #F1707A;
+        color: #000000;
+    }
+
+    /* Minimize & Close Transition Wrapper */
+    .window-anim-wrapper {
+        height: 100vh;
+        width: 100%;
+        background-color: #000000;
+        transform-origin: bottom center;
+        transition: transform 0.16s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.16s ease;
+    }
+
+    .window-anim-wrapper.minimizing {
+        opacity: 0;
+        transform: scale(0.95) translateY(18px);
+    }
+
+    .window-anim-wrapper.closing {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+</style>
+
+@if (WindowService.IsWindows)
+{
+<div class="window-controls">
+    <button type="button" class="win-caption-btn" title="Minimize" @onclick="HandleMinimize">
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+            <path d="M0 5H10" stroke="currentColor" stroke-width="1" />
+        </svg>
+    </button>
+
+    <button type="button" class="win-caption-btn win-caption-close" title="Close" @onclick="HandleClose">
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+            <path d="M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5" stroke="currentColor" stroke-width="1" />
+        </svg>
+    </button>
+</div>
+}
 
 <MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
 <MudDialogProvider />
@@ -7,34 +94,71 @@
 @* HaoCame added dis for sidebar *@
 <MudPopoverProvider />
 
-<MudLayout Class="bg-dark-app" Style="height: 100vh; margin: 0; padding: 0;">
-    @Body
-</MudLayout>
+<div class="window-anim-wrapper @_windowAnimClass">
+    <MudLayout Class="bg-dark-app" Style="height: 100vh; margin: 0; padding: 0;">
+        @Body
+    </MudLayout>
+</div>
 
 @code {
-    private MudTheme _collectorTheme = new MudTheme()
-    {
-        PaletteDark = new PaletteDark()
-        {
-            Primary = "#8B5CF6",
-            Secondary = "#10B981",
-            Background = "#0C0D12",
-            Surface = "#161822",
-            AppbarBackground = "#0C0D12",
-            DrawerBackground = "#11131A",
-            TextPrimary = "#F9FAFB",
-            TextSecondary = "#9CA3AF",
-            LinesDefault = "rgba(255, 255, 255, 0.08)",
-            TableLines = "rgba(255, 255, 255, 0.05)",
-            ActionDefault = "#9CA3AF",
-            ActionDisabled = "#4B5563",
-            Success = "#10B981",
-            Warning = "#F59E0B",
-            Error = "#EF4444"
-        },
-        LayoutProperties = new LayoutProperties()
-        {
-            DefaultBorderRadius = "12px"
-        }
-    };
+private string _windowAnimClass = string.Empty;
+
+private MudTheme _collectorTheme = new MudTheme()
+{
+PaletteDark = new PaletteDark()
+{
+Primary = "#8B5CF6",
+Secondary = "#10B981",
+Background = "#0C0D12",
+Surface = "#161822",
+AppbarBackground = "#0C0D12",
+DrawerBackground = "#11131A",
+TextPrimary = "#F9FAFB",
+TextSecondary = "#9CA3AF",
+LinesDefault = "rgba(255, 255, 255, 0.08)",
+TableLines = "rgba(255, 255, 255, 0.05)",
+ActionDefault = "#9CA3AF",
+ActionDisabled = "#4B5563",
+Success = "#10B981",
+Warning = "#F59E0B",
+Error = "#EF4444"
+},
+LayoutProperties = new LayoutProperties()
+{
+DefaultBorderRadius = "12px"
+}
+};
+
+protected override void OnInitialized()
+{
+WindowService.OnWindowRestored += ResetWindowAnimation;
+}
+
+private async Task HandleMinimize()
+{
+_windowAnimClass = "minimizing";
+StateHasChanged();
+await WindowService.MinimizeWindowAsync();
+}
+
+private async Task HandleClose()
+{
+_windowAnimClass = "closing";
+StateHasChanged();
+await WindowService.CloseWindowAsync();
+}
+
+private void ResetWindowAnimation()
+{
+if (!string.IsNullOrEmpty(_windowAnimClass))
+{
+_windowAnimClass = string.Empty;
+InvokeAsync(StateHasChanged);
+}
+}
+
+public void Dispose()
+{
+WindowService.OnWindowRestored -= ResetWindowAnimation;
+}
 }

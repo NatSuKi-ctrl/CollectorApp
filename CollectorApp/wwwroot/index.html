@@ -107,9 +107,8 @@
     <span class="dismiss">🗙</span>
 </div>
 
-<script src="_framework/blazor.webview.js" autostart="false"></script>
+<script src="_framework/blazor.webview.js"></script>
 <script src="_content/MudBlazor/MudBlazor.min.js"></script>
-</body>
 
 <script>
     window.registerGlobalWindowResize = (dotnetHelper) => {
@@ -121,4 +120,36 @@
     };
 </script>
 
+<script>
+    window.addEventListener("wheel", function (e) {
+        if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    window.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && (
+            e.key === "+" || e.key === "-" || e.key === "=" || e.key === "0" ||
+            e.code === "NumpadAdd" || e.code === "NumpadSubtract" || e.code === "Numpad0"
+        )) {
+            e.preventDefault();
+        }
+    });
+
+    // Prevent iOS/touch double-tap and pinch zoom fallback
+    let lastTouchEnd = 0;
+    document.addEventListener("touchend", function (e) {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 300) {
+            e.preventDefault();
+        }
+        lastTouchEnd = now;
+    }, { passive: false });
+
+    document.addEventListener("gesturestart", function (e) {
+        e.preventDefault();
+    });
+</script>
+
+</body>
 </html>
