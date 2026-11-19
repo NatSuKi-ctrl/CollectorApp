@@ -5,6 +5,9 @@
 @inject IJSRuntime JS
 @inject WindowService WindowService
 @inject Supabase.Client SupabaseClient
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
 @implements IAsyncDisposable
 
 <style>
@@ -13,6 +16,40 @@
     .mud-nav-link.active .mud-icon-root { color: #E2B857 !important; }
     .mud-nav-link { --mud-ripple-color: #E2B857 !important; }
     .mud-nav-link:focus, .mud-nav-link:active { outline: none !important; box-shadow: none !important; }
+
+    /* Sidebar Logout Button (Dashboard Theme Match) */
+    .logout-btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid #2D2D34;
+        background-color: #121214;
+        color: #94A3B8;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .logout-btn:hover {
+        color: #E2B857;
+        background-color: #1A1A1E;
+        border-color: #E2B857;
+    }
+
+    .logout-btn:active {
+        background-color: #1A1A1E;
+        transform: scale(0.99);
+    }
+
+    .logout-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
 
     /* Native Windows Caption Controls */
     .window-controls {
@@ -107,29 +144,39 @@
     <!-- bg switched to premium black -->
     <MudLayout Class="bg-dark-app" Style="height: 100vh; background-color: #000000 !important;">
         <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #121214; border-right: 1px solid #2D2D34;">
+            <div style="display: flex; flex-direction: column; height: 100%;">
+                <div>
+                    <div style="padding: 24px 16px 16px 16px;">
+                        <div style="height: 48px; display: flex; align-items: center; justify-content: space-between;">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudAvatar Color="Color.Dark" Style="width: 32px; height: 32px; background-color: #1A1A1E; border: 1px solid #2D2D34;">
+                                    <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
+                                </MudAvatar>
+                                <MudStack Spacing="0">
+                                    <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">@_username</MudText>
+                                    <MudText Typo="Typo.caption" Style="color: #94A3B8; font-size: 10px;">@_email</MudText>
+                                </MudStack>
+                            </MudStack>
 
-            <div style="padding: 24px 16px 16px 16px;">
-                <div style="height: 48px; display: flex; align-items: center; justify-content: space-between;">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                        <MudAvatar Color="Color.Dark" Style="width: 32px; height: 32px; background-color: #1A1A1E; border: 1px solid #2D2D34;">
-                            <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
-                        </MudAvatar>
-                        <MudStack Spacing="0">
-                            <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">@_username</MudText>
-                            <MudText Typo="Typo.caption" Style="color: #94A3B8; font-size: 10px;">@_email</MudText>
-                        </MudStack>
-                    </MudStack>
+                            <MudIconButton Icon="@Icons.Material.Filled.UnfoldMore" Size="Size.Small" Color="Color.Default" Style="color: #94A3B8;" Href="/Profile" />
+                        </div>
+                    </div>
 
-                    <MudIconButton Icon="@Icons.Material.Filled.UnfoldMore" Size="Size.Small" Color="Color.Default" Style="color: #94A3B8;" Href="/Profile" />
+                    <MudNavMenu Class="px-2 mt-2">
+                        <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">DASHBOARD</MudNavLink>
+                        <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">MARKETPLACE</MudNavLink>
+                        <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">WISHLIST</MudNavLink>
+                        <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset" Style="border-radius: 8px; font-size: 12px;">PORTFOLIO</MudNavLink>
+                    </MudNavMenu>
+                </div>
+
+                <div style="margin-top: auto; padding: 12px;">
+                    <button type="button" class="logout-btn" disabled="@_isLoggingOut" @onclick="HandleLogout">
+                        <MudIcon Icon="@Icons.Material.Outlined.Logout" Style="font-size: 18px;" />
+                        <span>@(_isLoggingOut ? "LOGGING OUT..." : "LOG OUT")</span>
+                    </button>
                 </div>
             </div>
-
-            <MudNavMenu Class="px-2 mt-2">
-                <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">DASHBOARD</MudNavLink>
-                <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">MARKETPLACE</MudNavLink>
-                <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">WISHLIST</MudNavLink>
-                <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset" Style="border-radius: 8px; font-size: 12px;">PORTFOLIO</MudNavLink>
-            </MudNavMenu>
         </MudDrawer>
 
         <MudMainContent Class="pa-6" Style="background-color: #000000; overflow-y: auto; position: relative; min-height: 100vh;">
@@ -147,6 +194,7 @@
 
 @code {
     private bool _drawerOpen = true;
+    private bool _isLoggingOut = false;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
     private string _windowAnimClass = string.Empty;
 
@@ -205,6 +253,27 @@
             {
                 _username = _email.Split('@')[0];
             }
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        if (_isLoggingOut)
+            return;
+
+        _isLoggingOut = true;
+        StateHasChanged();
+
+        try
+        {
+            await AuthService.SignOutAsync();
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            _isLoggingOut = false;
+            Snackbar.Add($"Failed to log out: {ex.Message}", Severity.Error);
+            StateHasChanged();
         }
     }
 

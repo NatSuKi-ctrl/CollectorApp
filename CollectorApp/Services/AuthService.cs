@@ -1,5 +1,7 @@
 ﻿using Supabase.Gotrue;
 
+namespace CollectorApp.Services;
+
 public class AuthService
 {
     private readonly Supabase.Client _supabaseClient;
@@ -19,7 +21,7 @@ public class AuthService
                 {
                     { "username", username },
                     { "location", location },
-                    { "role", role } // Passes the user level to Supabase metadata
+                    { "role", role }
                 }
             };
 
