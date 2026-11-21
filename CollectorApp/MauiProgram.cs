@@ -22,8 +22,21 @@ public static class MauiProgram
 #if WINDOWS
     private static bool _titleBarConfigured = false;
 
+    private const int GWL_STYLE = -16;
+    private const int GWL_EXSTYLE = -20;
+
+    private const long WS_BORDER = 0x00800000L;
+    private const long WS_DLGFRAME = 0x00400000L;
+    private const long WS_EX_WINDOWEDGE = 0x00000100L;
+    private const long WS_EX_CLIENTEDGE = 0x00000200L;
+
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOZORDER = 0x0004;
+    private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_FRAMECHANGED = 0x0020;
+
     private const int DWMWA_BORDER_COLOR = 34;
-    private const uint DWMWA_COLOR_NONE = 0xFFFFFFFE;
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(
@@ -32,21 +45,50 @@ public static class MauiProgram
         ref uint attrValue,
         int attrSize);
 
-    private static void ApplyDarkWindowBorder(IntPtr hWnd)
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd,
+        IntPtr hWndInsertAfter,
+        int X,
+        int Y,
+        int cx,
+        int cy,
+        uint uFlags);
+
+    private static void RemoveWhiteWindowBorder(IntPtr hWnd)
     {
         try
         {
-            // Option A: Hide the DWM window border completely
-            uint none = DWMWA_COLOR_NONE;
-            _ = DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref none, sizeof(uint));
+            long style = GetWindowLongPtr(hWnd, GWL_STYLE).ToInt64();
+            style &= ~(WS_BORDER | WS_DLGFRAME);
+            SetWindowLongPtr(hWnd, GWL_STYLE, new IntPtr(style));
 
-            // Option B (fallback if needed): Dark #0A0A0A in COLORREF (0x00BBGGRR)
-            // uint darkColorRef = 0x000A0A0A;
-            // _ = DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref darkColorRef, sizeof(uint));
+            long exStyle = GetWindowLongPtr(hWnd, GWL_EXSTYLE).ToInt64();
+            exStyle &= ~(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE);
+            SetWindowLongPtr(hWnd, GWL_EXSTYLE, new IntPtr(exStyle));
+
+            SetWindowPos(
+                hWnd,
+                IntPtr.Zero,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
+            // COLORREF format: 0x00BBGGRR for #0A0A0A
+            uint darkColorRef = 0x000A0A0A;
+            _ = DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref darkColorRef, sizeof(uint));
         }
         catch
         {
-            // Ignore on older Windows versions that don't support DWMWA_BORDER_COLOR
+            // Ignore on unsupported OS versions
         }
     }
 #endif
@@ -142,8 +184,6 @@ public static class MauiProgram
         _titleBarConfigured = true;
 
         IntPtr hWnd = WindowNative.GetWindowHandle(nativeWindow);
-        ApplyDarkWindowBorder(hWnd);
-
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
         AppWindow appWindow = AppWindow.GetFromWindowId(windowId);
 
@@ -186,6 +226,8 @@ public static class MauiProgram
                 workArea.Height
             ));
         }
+
+        RemoveWhiteWindowBorder(hWnd);
     }
 #endif
 }
