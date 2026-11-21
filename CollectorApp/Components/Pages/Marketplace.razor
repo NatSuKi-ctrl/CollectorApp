@@ -1,6 +1,6 @@
 ﻿@page "/Marketplace"
 @using MudBlazor
-@using CollectorApp.Services @* adjust to the namespace you used in WishlistService.cs *@
+@using CollectorApp.Services
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
 @inject WishlistService Wishlist
@@ -29,16 +29,29 @@
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
                        Class="custom-input"
-                       Style="width: 180px; background-color: #111827;">
+                       Style="width: 190px; background-color: #111827;">
                 <MudSelectItem Value="@("All")">All Categories</MudSelectItem>
                 <MudSelectItem Value="@("Trading Cards")">Trading Cards</MudSelectItem>
+                <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
                 <MudSelectItem Value="@("Gundam / Model Kits")">Gundam / Model Kits</MudSelectItem>
                 <MudSelectItem Value="@("Watches")">Watches</MudSelectItem>
                 <MudSelectItem Value="@("Action Figures")">Action Figures</MudSelectItem>
+                <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
+                <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
+                <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
+                <MudSelectItem Value="@("VideoGames")">VideoGames</MudSelectItem>
+                <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
                 <MudSelectItem Value="@("Other")">Other</MudSelectItem>
             </MudSelect>
 
-            <button @onclick="LoadMarketplace" class="btn-custom-secondary">
+            <button type="button"
+                    @onclick="ToggleIncludeOwnListings"
+                    class="btn-custom-secondary"
+                    style="@(_includeOwnListings ? "border-color: #E2B857; color: #E2B857;" : "")">
+                @(_includeOwnListings ? "Showing Own Items" : "Hide Own Items")
+            </button>
+
+            <button type="button" @onclick="LoadMarketplace" class="btn-custom-secondary">
                 Refresh
             </button>
         </div>
@@ -54,7 +67,9 @@
     {
         <div class="metric-card" style="text-align: center; padding: 4rem 2rem;">
             <div style="color: #94A3B8; font-size: 1.125rem; font-weight: 700; margin-bottom: 8px;">No marketplace listings found</div>
-            <div style="color: #64748b; font-size: 0.875rem;">Try clearing your search filters or check back later for new listings.</div>
+            <div style="color: #64748b; font-size: 0.875rem;">
+                Try clearing your search filters, enabling "Showing Own Items" to see your listed items, or mark an item as Available in Portfolio.
+            </div>
         </div>
     }
     else
@@ -65,15 +80,25 @@
             {
                 var seller = _profilesById.GetValueOrDefault(item.UserId);
                 var isWished = Wishlist.Contains(item.Id);
+                var isOwnItem = _currentUserId.HasValue && item.UserId == _currentUserId.Value;
                 var heartStyle = $"position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: {(isWished ? "#F43F5E" : "#F4F4F6")};";
 
                 <div class="metric-card" style="padding: 0; display: flex; flex-direction: column; overflow: hidden;">
                     <!-- Camera-Verified Photo -->
                     <div style="position: relative; height: 210px; background: #0b0f19;">
-                        <img src="@item.ImageUrl" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover;" />
+                        @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                        {
+                            <img src="@item.ImageUrl" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+                                <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #334155;" />
+                            </div>
+                        }
 
                         <span style="position: absolute; top: 0.75rem; left: 0.75rem; background: rgba(11,15,25,0.85); color: #E2B857; padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.7rem; font-weight: 600; border: 1px solid rgba(226,184,87,0.3);">
-                            @item.Category
+                            @(string.IsNullOrWhiteSpace(item.Category) ? "Other" : item.Category)
                         </span>
 
                         <!-- Wishlist heart -->
@@ -92,7 +117,7 @@
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
                                 <span style="font-size: 0.75rem; color: #94A3B8; font-weight: 600;">
-                                    @@@(seller?.Username ?? "Collector")
+                                    @@@(seller?.Username ?? "Collector") @(isOwnItem ? "(You)" : "")
                                 </span>
                                 @if (!string.IsNullOrWhiteSpace(seller?.Location))
                                 {
@@ -125,11 +150,24 @@
                                 </div>
                             </div>
 
-                            <button @onclick="() => OpenTradeModal(item)"
-                                    class="btn-custom-primary"
-                                    style="width: 100%; justify-content: center; border: none;">
-                                Propose Meetup / Trade
-                            </button>
+                            @if (isOwnItem)
+                            {
+                                <button type="button"
+                                        class="btn-custom-secondary"
+                                        style="width: 100%; justify-content: center; opacity: 0.75; cursor: default;"
+                                        disabled>
+                                    Your Listing
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        @onclick="() => OpenTradeModal(item)"
+                                        class="btn-custom-primary"
+                                        style="width: 100%; justify-content: center; border: none;">
+                                    Propose Meetup / Trade
+                                </button>
+                            }
                         </div>
                     </div>
                 </div>
@@ -210,10 +248,12 @@
 
 @code {
     private bool _isLoading = true;
+    private bool _includeOwnListings = true;
     private string _searchQuery = string.Empty;
     private string _selectedCategory = "All";
 
-    private List<ItemModel> _marketplaceItems = new();
+    private Guid? _currentUserId;
+    private List<ItemModel> _allAvailableItems = new();
     private List<ItemModel> _myAvailableItems = new();
     private Dictionary<Guid, ProfileModel> _profilesById = new();
 
@@ -225,8 +265,11 @@
     private string _meetupLocation = string.Empty;
     private DateTime _meetupDateTime = DateTime.Now.AddDays(1);
 
-    private IEnumerable<ItemModel> FilteredListings => _marketplaceItems
-        .Where(i => _selectedCategory == "All" || i.Category == _selectedCategory)
+    private IEnumerable<ItemModel> FilteredListings => _allAvailableItems
+        .Where(i => _includeOwnListings || !_currentUserId.HasValue || i.UserId != _currentUserId.Value)
+        .Where(i => _selectedCategory == "All" ||
+                    (!string.IsNullOrWhiteSpace(i.Category) &&
+                     i.Category.Equals(_selectedCategory, StringComparison.OrdinalIgnoreCase)))
         .Where(i => string.IsNullOrWhiteSpace(_searchQuery)
                  || i.Title.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
                  || (i.Description?.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ?? false));
@@ -236,13 +279,20 @@
         await LoadMarketplace();
     }
 
+    private void ToggleIncludeOwnListings()
+    {
+        _includeOwnListings = !_includeOwnListings;
+    }
+
     private async Task LoadMarketplace()
     {
         _isLoading = true;
         try
         {
             var currentUser = SupabaseClient.Auth.CurrentUser;
-            Guid? currentUserId = currentUser != null ? Guid.Parse(currentUser.Id) : null;
+            _currentUserId = currentUser != null && Guid.TryParse(currentUser.Id, out var parsedId)
+                ? parsedId
+                : null;
 
             // Fetch all AVAILABLE items
             var itemsResponse = await SupabaseClient
@@ -251,18 +301,11 @@
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
                 .Get();
 
-            var allAvailable = itemsResponse.Models;
+            _allAvailableItems = itemsResponse.Models;
 
-            if (currentUserId.HasValue)
-            {
-                _marketplaceItems = allAvailable.Where(i => i.UserId != currentUserId.Value).ToList();
-                _myAvailableItems = allAvailable.Where(i => i.UserId == currentUserId.Value).ToList();
-            }
-            else
-            {
-                _marketplaceItems = allAvailable;
-                _myAvailableItems.Clear();
-            }
+            _myAvailableItems = _currentUserId.HasValue
+                ? _allAvailableItems.Where(i => i.UserId == _currentUserId.Value).ToList()
+                : new List<ItemModel>();
 
             // Fetch profiles to display seller usernames & locations
             var profilesResponse = await SupabaseClient
@@ -281,7 +324,6 @@
         }
     }
 
-    // Hearts / un-hearts a listing; the wishlist page reads from the same service.
     private void ToggleWishlist(ItemModel item, ProfileModel? seller)
     {
         var added = Wishlist.ToggleMarketplaceItem(item, seller?.Username, seller?.Location);
@@ -324,15 +366,13 @@
         }
 
         var currentUser = SupabaseClient.Auth.CurrentUser;
-        if (currentUser == null) return;
+        if (currentUser == null || !Guid.TryParse(currentUser.Id, out var proposerId)) return;
 
         _isSubmittingTrade = true;
         try
         {
-            var proposerId = Guid.Parse(currentUser.Id);
             var tradeId = Guid.NewGuid();
 
-            // Insert the Trade record
             var newTrade = new TradeModel
             {
                 Id = tradeId,
@@ -346,7 +386,6 @@
 
             await SupabaseClient.From<TradeModel>().Insert(newTrade);
 
-            // Insert the requested item into trade_items
             var tradeItemsToInsert = new List<TradeItemModel>
             {
                 new TradeItemModel
@@ -358,7 +397,6 @@
                 }
             };
 
-            // Insert any items the proposer selected to offer in exchange
             foreach (var offerId in _selectedOfferItemIds)
             {
                 tradeItemsToInsert.Add(new TradeItemModel

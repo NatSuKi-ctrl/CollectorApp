@@ -38,13 +38,27 @@ public class PortfolioService
     {
         try
         {
-            var response = await _supabase.From<ItemModel>().Update(updatedItem);
+            var response = await _supabase
+                .From<ItemModel>()
+                .Where(x => x.Id == updatedItem.Id)
+                .Set(x => x.Title, updatedItem.Title)
+                .Set(x => x.Description, updatedItem.Description)
+                .Set(x => x.Category, updatedItem.Category)
+                .Set(x => x.ImageUrl, updatedItem.ImageUrl)
+                .Set(x => x.PurchasePrice, updatedItem.PurchasePrice)
+                .Set(x => x.AskingPrice, updatedItem.AskingPrice)
+                .Set(x => x.EstimatedMarketPrice, updatedItem.EstimatedMarketPrice)
+                .Set(x => x.EbaySearchQuery, updatedItem.EbaySearchQuery)
+                .Set(x => x.LastPriceSync, updatedItem.LastPriceSync)
+                .Set(x => x.Status, updatedItem.Status)
+                .Update();
+
             return response.Models.FirstOrDefault();
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error updating item: {ex.Message}");
-            return null;
+            System.Diagnostics.Debug.WriteLine($"Error updating item: {ex.Message}");
+            throw;
         }
     }
 
@@ -57,7 +71,7 @@ public class PortfolioService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error deleting item: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Error deleting item: {ex.Message}");
             return false;
         }
     }
@@ -74,7 +88,7 @@ public class PortfolioService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error uploading image: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Error uploading image: {ex.Message}");
             return null;
         }
     }
@@ -95,7 +109,7 @@ public class PortfolioService
             var accessToken = _supabase.Auth.CurrentSession?.AccessToken;
 
             using var httpClient = new HttpClient();
-            
+
             httpClient.DefaultRequestHeaders.Add("apikey", "sb_publishable_Z87cbeULQI61x-epLrdBIA_Z26sLGxp");
             httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
 
@@ -112,7 +126,7 @@ public class PortfolioService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Edge Function error: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Edge Function error: {ex.Message}");
             return (false, ex.Message);
         }
     }

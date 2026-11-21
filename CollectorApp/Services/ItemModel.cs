@@ -69,7 +69,7 @@ public class PortfolioDataPoint
 [Table("profiles")]
 public class ProfileModel : BaseModel
 {
-    [PrimaryKey("userid", false)]
+    [PrimaryKey("user_id", false)]
     public Guid UserId { get; set; }
 
     [Column("username")]
@@ -83,6 +83,12 @@ public class ProfileModel : BaseModel
 
     [Column("role")]
     public string Role { get; set; } = "buyer";
+
+    [Column("bio")]
+    public string? Bio { get; set; }
+
+    [Column("favorite_categories")]
+    public string[] FavoriteCategories { get; set; } = Array.Empty<string>();
 
     [Column("created_at", ignoreOnInsert: true, ignoreOnUpdate: true)]
     public DateTimeOffset? CreatedAt { get; set; }
@@ -127,4 +133,47 @@ public class TradeItemModel : BaseModel
 
     [Column("offered_by_user_id")]
     public Guid OfferedByUserId { get; set; }
+}
+
+public class ProfileService
+{
+    private readonly Supabase.Client _supabase;
+
+    public ProfileService(Supabase.Client supabase)
+    {
+        _supabase = supabase;
+    }
+
+    public async Task<ProfileModel?> GetCurrentProfileAsync()
+    {
+        var userIdStr = _supabase.Auth.CurrentSession?.User?.Id ?? _supabase.Auth.CurrentUser?.Id;
+        if (!Guid.TryParse(userIdStr, out var userId))
+            return null;
+
+        var response = await _supabase
+            .From<ProfileModel>()
+            .Where(p => p.UserId == userId)
+            .Single();
+
+        return response;
+    }
+
+    public async Task<ProfileModel?> UpdateProfileAsync(
+        Guid userId,
+        string username,
+        string? location,
+        string? bio,
+        string[] favoriteCategories)
+    {
+        var updated = await _supabase
+            .From<ProfileModel>()
+            .Where(p => p.UserId == userId)
+            .Set(p => p.Username, username)
+            .Set(p => p.Location, location)
+            .Set(p => p.Bio, bio)
+            .Set(p => p.FavoriteCategories, favoriteCategories)
+            .Update();
+
+        return updated.Models.FirstOrDefault();
+    }
 }
