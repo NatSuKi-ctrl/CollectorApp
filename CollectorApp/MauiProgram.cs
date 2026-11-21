@@ -8,8 +8,10 @@ using MudBlazor.Services;
 using Supabase;
 
 #if WINDOWS
+using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Windows.Graphics;
 using WinRT.Interop;
 #endif
 
@@ -19,6 +21,34 @@ public static class MauiProgram
 {
 #if WINDOWS
     private static bool _titleBarConfigured = false;
+
+    private const int DWMWA_BORDER_COLOR = 34;
+    private const uint DWMWA_COLOR_NONE = 0xFFFFFFFE;
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd,
+        int attr,
+        ref uint attrValue,
+        int attrSize);
+
+    private static void ApplyDarkWindowBorder(IntPtr hWnd)
+    {
+        try
+        {
+            // Option A: Hide the DWM window border completely
+            uint none = DWMWA_COLOR_NONE;
+            _ = DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref none, sizeof(uint));
+
+            // Option B (fallback if needed): Dark #0A0A0A in COLORREF (0x00BBGGRR)
+            // uint darkColorRef = 0x000A0A0A;
+            // _ = DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref darkColorRef, sizeof(uint));
+        }
+        catch
+        {
+            // Ignore on older Windows versions that don't support DWMWA_BORDER_COLOR
+        }
+    }
 #endif
 
     public static MauiApp CreateMauiApp()
@@ -112,19 +142,49 @@ public static class MauiProgram
         _titleBarConfigured = true;
 
         IntPtr hWnd = WindowNative.GetWindowHandle(nativeWindow);
+        ApplyDarkWindowBorder(hWnd);
+
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
         AppWindow appWindow = AppWindow.GetFromWindowId(windowId);
+
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            var titleBar = appWindow.TitleBar;
+            titleBar.ExtendsContentIntoTitleBar = true;
+            titleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
+
+            var darkBg = Windows.UI.Color.FromArgb(255, 10, 10, 10);
+            var lightFg = Windows.UI.Color.FromArgb(255, 255, 255, 255);
+            var hoverBg = Windows.UI.Color.FromArgb(255, 35, 35, 35);
+
+            titleBar.BackgroundColor = darkBg;
+            titleBar.InactiveBackgroundColor = darkBg;
+            titleBar.ButtonBackgroundColor = darkBg;
+            titleBar.ButtonInactiveBackgroundColor = darkBg;
+            titleBar.ButtonHoverBackgroundColor = hoverBg;
+
+            titleBar.ForegroundColor = lightFg;
+            titleBar.ButtonForegroundColor = lightFg;
+            titleBar.ButtonInactiveForegroundColor = lightFg;
+            titleBar.ButtonHoverForegroundColor = lightFg;
+        }
 
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.SetBorderAndTitleBar(false, false);
-            presenter.Maximize();
-        }
+            presenter.IsResizable = false;
+            presenter.IsMaximizable = false;
+            presenter.IsMinimizable = true;
 
-        if (AppWindowTitleBar.IsCustomizationSupported())
-        {
-            appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
-            appWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
+            var displayArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary);
+            var workArea = displayArea.WorkArea;
+
+            appWindow.MoveAndResize(new RectInt32(
+                workArea.X,
+                workArea.Y,
+                workArea.Width,
+                workArea.Height
+            ));
         }
     }
 #endif
