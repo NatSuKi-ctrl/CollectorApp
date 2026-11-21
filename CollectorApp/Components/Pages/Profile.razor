@@ -1,14 +1,170 @@
 ﻿@page "/Profile"
 @using MudBlazor
+@inject ISnackbar Snackbar
 
 <Sidebar PageTitle="PROFILE">
-    
+
     <HeaderActions>
-        <!-- for buttons and the likes -->
+        @if (!_isEditing)
+        {
+            <MudButton Variant="Variant.Filled"
+                       StartIcon="@Icons.Material.Filled.Edit"
+                       OnClick="StartEdit"
+                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px;">
+                Edit profile
+            </MudButton>
+        }
     </HeaderActions>
 
     <ChildContent>
-        <!-- put yo info here cuddi -->
+        <MudStack Spacing="4">
+
+            <!-- Profile header card -->
+            <MudPaper Class="pa-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
+                    <MudAvatar Style="width: 88px; height: 88px; font-size: 2.2rem; font-weight: 700; background-color: #E2B857; color: #000000;">
+                        @_username[0].ToString().ToUpperInvariant()
+                    </MudAvatar>
+
+                    <MudStack Spacing="1">
+                        <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700;">@_username</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #94A3B8;">@_email</MudText>
+
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                            <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857;" />
+                            <MudText Typo="Typo.body2" Style="color: #94A3B8;">@_location</MudText>
+                        </MudStack>
+
+                        <MudText Typo="Typo.caption" Style="color: #64748B;">Member since November 2026</MudText>
+                    </MudStack>
+                </MudStack>
+
+                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 16px;">@_bio</MudText>
+
+                <MudStack Row="true" Spacing="1" Class="mt-3" Style="flex-wrap: wrap;">
+                    @foreach (var tag in _favoriteCategories)
+                    {
+                        <MudChip T="string" Size="Size.Small"
+                                 Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 500;">
+                            @tag
+                        </MudChip>
+                    }
+                </MudStack>
+            </MudPaper>
+
+            <!-- Edit form (changes stay on this page only for now) -->
+            @if (_isEditing)
+            {
+                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
+                    <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 12px;">EDIT PROFILE</MudText>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="_editUsername" Label="Username" Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="_editLocation" Label="Location" Variant="Variant.Outlined" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField T="string" @bind-Value="_editBio" Label="Bio" Variant="Variant.Outlined" Lines="3" />
+                        </MudItem>
+                    </MudGrid>
+                    <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
+                        <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none;">Cancel</MudButton>
+                        <MudButton Variant="Variant.Filled" OnClick="SaveEdit" Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700;">Save changes</MudButton>
+                    </MudStack>
+                </MudPaper>
+            }
+
+            <!-- Collection stats -->
+            <MudGrid Spacing="3">
+                @foreach (var stat in _stats)
+                {
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                            <MudText Typo="Typo.caption" Style="color: #64748B; text-transform: uppercase;">@stat.Label</MudText>
+                            <MudText Typo="Typo.h5" Style="color: #E2B857; font-weight: 700;">@stat.Value</MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+
+            <!-- Recent activity -->
+            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 8px;">RECENT ACTIVITY</MudText>
+                @foreach (var activity in _recentActivity)
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
+                              Style="padding: 10px 0; border-top: 1px solid #1e293b;">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@activity.Icon" Size="Size.Small" Style="color: #E2B857;" />
+                            <MudText Typo="Typo.body2" Style="color: #F4F4F6;">@activity.Text</MudText>
+                        </MudStack>
+                        <MudText Typo="Typo.caption" Style="color: #64748B;">@activity.When</MudText>
+                    </MudStack>
+                }
+            </MudPaper>
+
+        </MudStack>
     </ChildContent>
 
 </Sidebar>
+
+@code {
+    // ---------- Sample data (replace with real data later) ----------
+    private string _username = "dmpflxmail";
+    private string _email = "dmpflxmail@gmail.com";
+    private string _location = "Metro Manila";
+    private string _bio = "Collector of trading cards, figures and plushies. Always up for a safe public-meetup trade.";
+
+    private readonly string[] _favoriteCategories = { "Cards", "Figures", "Plushies" };
+
+    private readonly (string Label, string Value)[] _stats =
+    {
+        ("Items in vault", "24"),
+        ("Est. total value", "$1,284.50"),
+        ("Listed on marketplace", "6"),
+        ("Wishlist", "5")
+    };
+
+    private readonly (string Icon, string Text, string When)[] _recentActivity =
+    {
+        (Icons.Material.Filled.AddCircle, "Added \"Charizard Holo\" to your vault", "2 hours ago"),
+        (Icons.Material.Filled.Favorite, "Added \"Sanrio Pompompurin\" to your wishlist", "Yesterday"),
+        (Icons.Material.Filled.SwapHoriz, "Sent a meetup trade proposal", "3 days ago"),
+        (Icons.Material.Filled.Sell, "Listed \"Gundam RX-78-2\" on the marketplace", "Last week")
+    };
+
+    // ---------- Edit (in memory only) ----------
+    private bool _isEditing;
+    private string _editUsername = string.Empty;
+    private string _editLocation = string.Empty;
+    private string _editBio = string.Empty;
+
+    private void StartEdit()
+    {
+        _editUsername = _username;
+        _editLocation = _location;
+        _editBio = _bio;
+        _isEditing = true;
+    }
+
+    private void CancelEdit()
+    {
+        _isEditing = false;
+    }
+
+    private void SaveEdit()
+    {
+        if (string.IsNullOrWhiteSpace(_editUsername))
+        {
+            Snackbar.Add("Username can't be empty.", Severity.Warning);
+            return;
+        }
+
+        _username = _editUsername.Trim();
+        _location = _editLocation.Trim();
+        _bio = _editBio.Trim();
+        _isEditing = false;
+        Snackbar.Add("Profile updated (sample only, not saved to the database yet).", Severity.Info);
+    }
+}

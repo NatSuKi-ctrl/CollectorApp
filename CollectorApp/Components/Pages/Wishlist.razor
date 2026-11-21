@@ -174,10 +174,19 @@
                         @_selectedItem.Name
                     </MudText>
 
-                    <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                   Color="Color.Default"
-                                   Style="color: #94A3B8;"
-                                   OnClick="CloseDetails" />
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+                        @if (_selectedItem.MarketplaceItemId.HasValue)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Favorite"
+                                           Style="color: #F43F5E;"
+                                           OnClick="@(() => Unlike(_selectedItem))" />
+                        }
+
+                        <MudIconButton Icon="@Icons.Material.Filled.Close"
+                                       Color="Color.Default"
+                                       Style="color: #94A3B8;"
+                                       OnClick="CloseDetails" />
+                    </MudStack>
                 </MudStack>
 
                 @if (!string.IsNullOrWhiteSpace(selectedSrc))
@@ -283,12 +292,28 @@
                                                 @item.Category
                                             </span>
                                         }
+
+                                        @if (item.MarketplaceItemId.HasValue)
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.Favorite"
+                                                           Size="Size.Small"
+                                                           OnClick="@(() => Unlike(item))"
+                                                           Style="position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: #F43F5E;" />
+                                        }
                                     </div>
                                 }
                                 else
                                 {
-                                    <div style="height: 160px; border-radius: 14px; background: linear-gradient(135deg, #2D2D34 0%, #1F1F24 100%); border: 1px solid #404048; display: flex; align-items: center; justify-content: center; color: #E2B857; font-size: 42px;">
+                                    <div style="position: relative; height: 160px; border-radius: 14px; background: linear-gradient(135deg, #2D2D34 0%, #1F1F24 100%); border: 1px solid #404048; display: flex; align-items: center; justify-content: center; color: #E2B857; font-size: 42px;">
                                         @item.Icon
+
+                                        @if (item.MarketplaceItemId.HasValue)
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.Favorite"
+                                                           Size="Size.Small"
+                                                           OnClick="@(() => Unlike(item))"
+                                                           Style="position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: #F43F5E;" />
+                                        }
                                     </div>
                                 }
 
@@ -534,6 +559,23 @@
     private void CancelMarkDone()
     {
         _itemToComplete = null;
+    }
+
+    // Un-heart a marketplace item from the wishlist (same effect as un-hearting it in the Marketplace).
+    private void Unlike(WishlistItem item)
+    {
+        if (!WishlistStore.Remove(item))
+            return;
+
+        if (_selectedItem == item)
+            _selectedItem = null;
+
+        if (_itemToComplete == item)
+            _itemToComplete = null;
+
+        Snackbar.Add(
+            $"{item.Name} removed from your wishlist.",
+            Severity.Info);
     }
 
     private void MarkDone(WishlistItem item)
