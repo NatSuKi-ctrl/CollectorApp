@@ -1,9 +1,11 @@
+#pragma warning disable CS8603 // Supabase .Set(...) calls trigger harmless null warnings
+
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
 namespace CollectorApp.Services;
 
-// ---------- What the page receives ----------
+// ---------- What the pages receive ----------
 
 public class ProfileData
 {
@@ -27,9 +29,9 @@ public class ProfileStats
     public List<RecentItem> Recent { get; set; } = new();
 }
 
-// ---------- Database rows (private to this service, so they don't clash with your other models) ----------
+// ---------- Database rows (kept in this file so they don't clash with your other models) ----------
 
-// Used for reading profiles.
+// Used for reading and updating profiles.
 [Table("profiles")]
 public class ProfileRecord : BaseModel
 {
@@ -106,12 +108,17 @@ public class ProfileService
 
     private readonly Supabase.Client _supabase;
 
+    /// Raised after the profile name or photo changes, so the sidebar can refresh.
+    public event Action? ProfileChanged;
+
     public ProfileService(Supabase.Client supabase)
     {
         _supabase = supabase;
     }
 
     public bool IsSignedIn => _supabase.Auth.CurrentUser?.Id is not null;
+
+    // ---------- Profile ----------
 
     /// Loads the signed-in user's profile. Creates the row if it's missing,
     /// which is what causes the items_user_id_fkey error when it doesn't exist.
@@ -163,9 +170,11 @@ public class ProfileService
             if (response.Models.Count == 0)
                 return (false, "Your profile row wasn't found, or you don't have permission to change it.");
 
+            RaiseProfileChanged();
             return (true, null);
         }
-        catch (Exception ex) when (ex.Message.Contains("23505") || ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
+        catch (Exception ex) when (ex.Message.Contains("23505") ||
+                                   ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
         {
             return (false, "That username is already taken.");
         }
@@ -205,9 +214,14 @@ public class ProfileService
 
             var saved = await SetAvatarUrlAsync(userId, url);
             if (!saved)
+            {
+                // Don't leave an unused file behind.
+                await DeleteStoredAvatarAsync(url);
                 return (false, null, "Your photo uploaded, but your profile couldn't be updated.");
+            }
 
             await DeleteStoredAvatarAsync(oldUrl);
+            RaiseProfileChanged();
             return (true, url, null);
         }
         catch (Exception ex)
@@ -234,6 +248,7 @@ public class ProfileService
                 return (false, "Your profile couldn't be updated.");
 
             await DeleteStoredAvatarAsync(oldUrl);
+            RaiseProfileChanged();
             return (true, null);
         }
         catch (Exception ex)
@@ -294,7 +309,7 @@ public class ProfileService
         return response.Models.Count > 0;
     }
 
-    // Best effort: if the old file can't be deleted, nothing breaks.
+    // Best effort: if a file can't be deleted, nothing breaks.
     private async Task DeleteStoredAvatarAsync(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -319,14 +334,6 @@ public class ProfileService
             // Ignore, leftover files are harmless.
         }
     }
-
-    private static string ContentTypeFor(string extension) => extension switch
-    {
-        ".jpg" or ".jpeg" => "image/jpeg",
-        ".webp" => "image/webp",
-        ".gif" => "image/gif",
-        _ => "image/png"
-    };
 
     private async Task<ProfileRecord?> CreateMissingAsync(Guid userId, string? email)
     {
@@ -357,4 +364,25 @@ public class ProfileService
 
         return await FindAsync(userId);
     }
+
+    // A listener that throws shouldn't make a successful save look like a failure.
+    private void RaiseProfileChanged()
+    {
+        try
+        {
+            ProfileChanged?.Invoke();
+        }
+        catch
+        {
+            // Ignore listener errors.
+        }
+    }
+
+    private static string ContentTypeFor(string extension) => extension switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".webp" => "image/webp",
+        ".gif" => "image/gif",
+        _ => "image/png"
+    };
 }

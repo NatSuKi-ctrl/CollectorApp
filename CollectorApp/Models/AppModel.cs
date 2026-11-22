@@ -6,7 +6,7 @@ namespace CollectorApp.Models;
 [Table("profiles")]
 public class UserProfile : BaseModel
 {
-    [PrimaryKey("id", false)]
+    [PrimaryKey("user_id", false)]
     public string Id { get; set; } = string.Empty;
 
     [Column("username")]

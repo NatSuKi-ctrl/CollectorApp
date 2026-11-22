@@ -6,21 +6,27 @@
 @inject WishlistService WishlistStore
 @inject ISnackbar Snackbar
 
-<Sidebar PageTitle="PROFILE">
+<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+    <MudStack Spacing="4">
 
-    <HeaderActions>
-        @if (_profile is not null && !_isEditing)
-        {
-            <MudButton Variant="Variant.Filled"
-                       StartIcon="@Icons.Material.Filled.Edit"
-                       OnClick="StartEdit"
-                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px; margin: 8px 24px 8px 0;">
-                Edit profile
-            </MudButton>
-        }
-    </HeaderActions>
+        <!-- Page header -->
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.NoWrap">
+            <MudStack Spacing="0">
+                <MudText Typo="Typo.h4" Style="color: #F4F4F6; font-weight: 700; letter-spacing: 0.04em;">PROFILE</MudText>
+                <MudText Typo="Typo.caption" Style="color: #94A3B8;">Your collector profile</MudText>
+            </MudStack>
 
-    <ChildContent>
+            @if (_profile is not null && !_isEditing)
+            {
+                <MudButton Variant="Variant.Filled"
+                           StartIcon="@Icons.Material.Filled.Edit"
+                           OnClick="StartEdit"
+                           Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px;">
+                    Edit profile
+                </MudButton>
+            }
+        </MudStack>
+
         @if (_isLoading)
         {
             <div style="display: flex; justify-content: center; padding: 4rem;">
@@ -37,173 +43,169 @@
         }
         else
         {
-            <MudStack Spacing="4">
+            <!-- Profile header card -->
+            <MudPaper Class="pa-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
+                    <MudAvatar Style="width: 96px; height: 96px; font-size: 2.2rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857;">
+                        @if (!string.IsNullOrWhiteSpace(_profile.AvatarUrl))
+                        {
+                            <img src="@_profile.AvatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            @Initial
+                        }
+                    </MudAvatar>
 
-                <!-- Profile header card -->
-                <MudPaper Class="pa-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
-                        <MudAvatar Style="width: 96px; height: 96px; font-size: 2.2rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857;">
-                            @if (!string.IsNullOrWhiteSpace(_profile.AvatarUrl))
-                            {
-                                <img src="@_profile.AvatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
-                            }
-                            else
-                            {
-                                @Initial
-                            }
-                        </MudAvatar>
+                    <MudStack Spacing="1">
+                        <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700;">@_profile.Username</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #94A3B8;">@_profile.Email</MudText>
 
-                        <MudStack Spacing="1">
-                            <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700;">@_profile.Username</MudText>
-                            <MudText Typo="Typo.body2" Style="color: #94A3B8;">@_profile.Email</MudText>
-
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857;" />
-                                <MudText Typo="Typo.body2" Style="color: #94A3B8;">
-                                    @(string.IsNullOrWhiteSpace(_profile.Location) ? "No location set" : _profile.Location)
-                                </MudText>
-                            </MudStack>
-
-                            @if (_profile.MemberSince.HasValue)
-                            {
-                                <MudText Typo="Typo.caption" Style="color: #64748B;">Member since @_profile.MemberSince.Value.ToString("MMMM yyyy")</MudText>
-                            }
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                            <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857;" />
+                            <MudText Typo="Typo.body2" Style="color: #94A3B8;">
+                                @(string.IsNullOrWhiteSpace(_profile.Location) ? "No location set" : _profile.Location)
+                            </MudText>
                         </MudStack>
+
+                        @if (_profile.MemberSince.HasValue)
+                        {
+                            <MudText Typo="Typo.caption" Style="color: #64748B;">Member since @_profile.MemberSince.Value.ToString("MMMM yyyy")</MudText>
+                        }
                     </MudStack>
+                </MudStack>
 
-                    @if (!string.IsNullOrWhiteSpace(_profile.Bio))
-                    {
-                        <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 16px;">@_profile.Bio</MudText>
-                    }
-
-                    @if (_profile.FavoriteCategories.Count > 0)
-                    {
-                        <MudStack Row="true" Spacing="1" Class="mt-3" Style="flex-wrap: wrap;">
-                            @foreach (var tag in _profile.FavoriteCategories)
-                            {
-                                <MudChip T="string" Size="Size.Small"
-                                         Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 500;">
-                                    @tag
-                                </MudChip>
-                            }
-                        </MudStack>
-                    }
-                </MudPaper>
-
-                <!-- Edit form -->
-                @if (_isEditing)
+                @if (!string.IsNullOrWhiteSpace(_profile.Bio))
                 {
-                    <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
-                        <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 12px;">EDIT PROFILE</MudText>
-                        <MudForm @ref="_form">
-                            <MudGrid Spacing="2">
-
-                                <!-- Profile photo -->
-                                <MudItem xs="12">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                                        <MudAvatar Style="width: 72px; height: 72px; font-size: 1.6rem; font-weight: 700; background-color: #E2B857; color: #000000;">
-                                            @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
-                                            {
-                                                <img src="@EditAvatarSrc" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
-                                            }
-                                            else
-                                            {
-                                                @Initial
-                                            }
-                                        </MudAvatar>
-
-                                        <MudButton Variant="Variant.Outlined"
-                                                   StartIcon="@Icons.Material.Filled.Image"
-                                                   OnClick="PickPhoto"
-                                                   Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none;">
-                                            @(string.IsNullOrWhiteSpace(EditAvatarSrc) ? "Choose photo" : "Change photo")
-                                        </MudButton>
-
-                                        @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
-                                        {
-                                            <MudButton Variant="Variant.Text" OnClick="RemovePhoto" Style="color: #94A3B8; text-transform: none;">Remove</MudButton>
-                                        }
-                                    </MudStack>
-                                </MudItem>
-
-                                <MudItem xs="12" sm="6">
-                                    <MudTextField T="string" @bind-Value="_editUsername" Label="Username"
-                                                  Required="true" RequiredError="Enter a username."
-                                                  MaxLength="50" Variant="Variant.Outlined" />
-                                </MudItem>
-                                <MudItem xs="12" sm="6">
-                                    <MudTextField T="string" @bind-Value="_editLocation" Label="Location"
-                                                  HelperText="Shown on your marketplace listings."
-                                                  MaxLength="100" Variant="Variant.Outlined" />
-                                </MudItem>
-                                <MudItem xs="12">
-                                    <MudTextField T="string" @bind-Value="_editBio" Label="Bio"
-                                                  Lines="3" MaxLength="300" Variant="Variant.Outlined" />
-                                </MudItem>
-                                <MudItem xs="12">
-                                    <MudSelect T="string" Label="Favorite categories" MultiSelection="true"
-                                               @bind-SelectedValues="_editFavorites"
-                                               Variant="Variant.Outlined">
-                                        @foreach (var category in _allCategories)
-                                        {
-                                            <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
-                                        }
-                                    </MudSelect>
-                                </MudItem>
-                            </MudGrid>
-                            <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
-                                <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none;">Cancel</MudButton>
-                                <MudButton Variant="Variant.Filled" OnClick="SaveProfile" Disabled="@_isSaving"
-                                           Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700;">
-                                    @(_isSaving ? "Saving..." : "Save changes")
-                                </MudButton>
-                            </MudStack>
-                        </MudForm>
-                    </MudPaper>
+                    <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 16px;">@_profile.Bio</MudText>
                 }
 
-                <!-- Collection stats -->
-                <MudGrid Spacing="3">
-                    @foreach (var stat in Stats)
-                    {
-                        <MudItem xs="12" sm="6" md="3">
-                            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                                <MudText Typo="Typo.caption" Style="color: #64748B; text-transform: uppercase;">@stat.Label</MudText>
-                                <MudText Typo="Typo.h5" Style="color: #E2B857; font-weight: 700;">@stat.Value</MudText>
-                            </MudPaper>
-                        </MudItem>
-                    }
-                </MudGrid>
-
-                <!-- Recent activity -->
-                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                    <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 8px;">RECENT ACTIVITY</MudText>
-
-                    @if (_stats.Recent.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Style="color: #64748B;">Nothing yet. Add an item in your Portfolio to see it here.</MudText>
-                    }
-                    else
-                    {
-                        @foreach (var recent in _stats.Recent)
+                @if (_profile.FavoriteCategories.Count > 0)
+                {
+                    <MudStack Row="true" Spacing="1" Class="mt-3" Style="flex-wrap: wrap;">
+                        @foreach (var tag in _profile.FavoriteCategories)
                         {
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
-                                      Style="padding: 10px 0; border-top: 1px solid #1e293b;">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                    <MudIcon Icon="@Icons.Material.Filled.AddCircle" Size="Size.Small" Style="color: #E2B857;" />
-                                    <MudText Typo="Typo.body2" Style="color: #F4F4F6;">Added "@recent.Title" to your vault</MudText>
-                                </MudStack>
-                                <MudText Typo="Typo.caption" Style="color: #64748B;">@TimeAgo(recent.AddedAt)</MudText>
-                            </MudStack>
+                            <MudChip T="string" Size="Size.Small"
+                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 500;">
+                                @tag
+                            </MudChip>
                         }
-                    }
+                    </MudStack>
+                }
+            </MudPaper>
+
+            <!-- Edit form -->
+            @if (_isEditing)
+            {
+                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
+                    <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 12px;">EDIT PROFILE</MudText>
+                    <MudForm @ref="_form">
+                        <MudGrid Spacing="2">
+
+                            <!-- Profile photo -->
+                            <MudItem xs="12">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                                    <MudAvatar Style="width: 72px; height: 72px; font-size: 1.6rem; font-weight: 700; background-color: #E2B857; color: #000000;">
+                                        @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
+                                        {
+                                            <img src="@EditAvatarSrc" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
+                                        }
+                                        else
+                                        {
+                                            @Initial
+                                        }
+                                    </MudAvatar>
+
+                                    <MudButton Variant="Variant.Outlined"
+                                               StartIcon="@Icons.Material.Filled.Image"
+                                               OnClick="PickPhoto"
+                                               Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none;">
+                                        @(string.IsNullOrWhiteSpace(EditAvatarSrc) ? "Choose photo" : "Change photo")
+                                    </MudButton>
+
+                                    @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
+                                    {
+                                        <MudButton Variant="Variant.Text" OnClick="RemovePhoto" Style="color: #94A3B8; text-transform: none;">Remove</MudButton>
+                                    }
+                                </MudStack>
+                            </MudItem>
+
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" @bind-Value="_editUsername" Label="Username"
+                                              Required="true" RequiredError="Enter a username."
+                                              MaxLength="50" Variant="Variant.Outlined" />
+                            </MudItem>
+                            <MudItem xs="12" sm="6">
+                                <MudTextField T="string" @bind-Value="_editLocation" Label="Location"
+                                              HelperText="Shown on your marketplace listings."
+                                              MaxLength="100" Variant="Variant.Outlined" />
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudTextField T="string" @bind-Value="_editBio" Label="Bio"
+                                              Lines="3" MaxLength="300" Variant="Variant.Outlined" />
+                            </MudItem>
+                            <MudItem xs="12">
+                                <MudSelect T="string" Label="Favorite categories" MultiSelection="true"
+                                           @bind-SelectedValues="_editFavorites"
+                                           Variant="Variant.Outlined">
+                                    @foreach (var category in _allCategories)
+                                    {
+                                        <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                        </MudGrid>
+                        <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
+                            <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none;">Cancel</MudButton>
+                            <MudButton Variant="Variant.Filled" OnClick="SaveProfile" Disabled="@_isSaving"
+                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700;">
+                                @(_isSaving ? "Saving..." : "Save changes")
+                            </MudButton>
+                        </MudStack>
+                    </MudForm>
                 </MudPaper>
+            }
 
-            </MudStack>
+            <!-- Collection stats -->
+            <MudGrid Spacing="3">
+                @foreach (var stat in Stats)
+                {
+                    <MudItem xs="12" sm="6" md="3">
+                        <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                            <MudText Typo="Typo.caption" Style="color: #64748B; text-transform: uppercase;">@stat.Label</MudText>
+                            <MudText Typo="Typo.h5" Style="color: #E2B857; font-weight: 700;">@stat.Value</MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+
+            <!-- Recent activity -->
+            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 8px;">RECENT ACTIVITY</MudText>
+
+                @if (_stats.Recent.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Style="color: #64748B;">Nothing yet. Add an item in your Portfolio to see it here.</MudText>
+                }
+                else
+                {
+                    @foreach (var recent in _stats.Recent)
+                    {
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
+                                  Style="padding: 10px 0; border-top: 1px solid #1e293b;">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudIcon Icon="@Icons.Material.Filled.AddCircle" Size="Size.Small" Style="color: #E2B857;" />
+                                <MudText Typo="Typo.body2" Style="color: #F4F4F6;">Added "@recent.Title" to your vault</MudText>
+                            </MudStack>
+                            <MudText Typo="Typo.caption" Style="color: #64748B;">@TimeAgo(recent.AddedAt)</MudText>
+                        </MudStack>
+                    }
+                }
+            </MudPaper>
         }
-    </ChildContent>
 
-</Sidebar>
+    </MudStack>
+</MudContainer>
 
 @code {
     private const long MaxPhotoBytes = 5 * 1024 * 1024; // 5 MB

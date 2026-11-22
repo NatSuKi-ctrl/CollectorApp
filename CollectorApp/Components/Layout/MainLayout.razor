@@ -6,6 +6,7 @@
 @inject WindowService WindowService
 @inject Supabase.Client SupabaseClient
 @inject AuthService AuthService
+@inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @implements IAsyncDisposable
@@ -150,7 +151,14 @@
                         <div style="height: 48px; display: flex; align-items: center; justify-content: space-between;">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                                 <MudAvatar Color="Color.Dark" Style="width: 32px; height: 32px; background-color: #1A1A1E; border: 1px solid #2D2D34;">
-                                    <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
+                                    @if (!string.IsNullOrWhiteSpace(_avatarUrl))
+                                    {
+                                        <img src="@_avatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
+                                    }
+                                    else
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
+                                    }
                                 </MudAvatar>
                                 <MudStack Spacing="0">
                                     <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">@_username</MudText>
@@ -186,7 +194,17 @@
             </div>
 
             <div style="@($"padding-left: 48px; {(WindowService.IsWindows ? "padding-top: 24px;" : "")}")">
-                @Body
+                <ErrorBoundary @ref="_errorBoundary">
+                    <ChildContent>
+                        @Body
+                    </ChildContent>
+                    <ErrorContent Context="pageError">
+                        <div style="padding: 24px; color: #FCA5A5; font-family: monospace; white-space: pre-wrap;">
+                            <div style="font-weight: 700; margin-bottom: 8px;">This page crashed:</div>
+                            @pageError.ToString()
+                        </div>
+                    </ErrorContent>
+                </ErrorBoundary>
             </div>
         </MudMainContent>
     </MudLayout>
@@ -197,9 +215,14 @@
     private bool _isLoggingOut = false;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
     private string _windowAnimClass = string.Empty;
+    private ErrorBoundary? _errorBoundary;
+
+    // Looked up safely: if it isn't registered, the sidebar just shows the email name.
+    private ProfileService? _profileService;
 
     private string _username = "USER NAME";
     private string _email = "EMAIL@DOMAIN.COM";
+    private string _avatarUrl = string.Empty;
 
     private MudTheme _collectorTheme = new MudTheme()
     {
@@ -231,29 +254,56 @@
     {
         WindowService.OnWindowRestored += ResetWindowAnimation;
 
+        _profileService = Services.GetService(typeof(ProfileService)) as ProfileService;
+        if (_profileService != null)
+            _profileService.ProfileChanged += OnProfileChanged;
+
+        await LoadSidebarProfileAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Clears a previous page crash when you navigate somewhere else.
+        _errorBoundary?.Recover();
+    }
+
+    private async Task LoadSidebarProfileAsync()
+    {
         var user = SupabaseClient.Auth.CurrentUser;
+        if (user == null)
+            return;
 
-        if (user != null)
+        _email = user.Email ?? "NO EMAIL";
+        _username = _email.Split('@')[0];
+
+        if (_profileService == null)
+            return;
+
+        try
         {
-            _email = user.Email ?? "NO EMAIL";
-
-            try
+            var profile = await _profileService.GetMyProfileAsync();
+            if (profile != null)
             {
-                var profileResponse = await SupabaseClient
-                    .From<UserProfile>()
-                    .Where(x => x.Id == user.Id)
-                    .Single();
+                if (!string.IsNullOrWhiteSpace(profile.Username))
+                    _username = profile.Username;
 
-                if (profileResponse != null && !string.IsNullOrEmpty(profileResponse.Username))
-                {
-                    _username = profileResponse.Username;
-                }
-            }
-            catch
-            {
-                _username = _email.Split('@')[0];
+                _avatarUrl = profile.AvatarUrl;
             }
         }
+        catch
+        {
+            // Keep the email-based fallback name.
+        }
+    }
+
+    // Refreshes the sidebar name and photo after you edit your profile.
+    private void OnProfileChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadSidebarProfileAsync();
+            StateHasChanged();
+        });
     }
 
     private async Task HandleLogout()
@@ -318,6 +368,10 @@
     public async ValueTask DisposeAsync()
     {
         WindowService.OnWindowRestored -= ResetWindowAnimation;
+
+        if (_profileService != null)
+            _profileService.ProfileChanged -= OnProfileChanged;
+
         _dotNetRef?.Dispose();
     }
 }
