@@ -162,6 +162,7 @@ public static class MauiProgram
         builder.Services.AddScoped<PortfolioService>();
         builder.Services.AddSingleton<WindowService>();
         builder.Services.AddSingleton<WishlistService>();
+        builder.Services.AddScoped<ProfileService>();
 
         return builder.Build();
     }
