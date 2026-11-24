@@ -5,101 +5,258 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>CollectorApp</title>
     <base href="/" />
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="CollectorApp.styles.css" />
-    <link rel="icon" href="data:,">
     <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
 
-    <!-- 1. Load Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: #000000;
+            color: #F4F4F6;
+            font-family: 'Roboto', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
 
-    <!-- 2. Chart.js JS Interop Wrapper -->
+        .status-bar-safe-area {
+            height: env(safe-area-inset-top);
+            width: 100%;
+            background-color: #000000;
+        }
+
+        .vault-splash {
+            min-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            width: 100%;
+            padding: 24px env(safe-area-inset-right) 24px env(safe-area-inset-left);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background-color: #000000;
+            text-align: center;
+        }
+
+        .vault-splash-brand {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: #F4F4F6;
+        }
+
+        .vault-splash-brand span {
+            color: #E2B857;
+        }
+
+        .vault-spinner {
+            width: 34px;
+            height: 34px;
+            border: 3px solid #2D2D34;
+            border-top-color: #E2B857;
+            border-radius: 50%;
+            animation: vaultSpin 0.8s linear infinite;
+        }
+
+        .vault-splash-text {
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #94A3B8;
+        }
+
+        @keyframes vaultSpin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+
     <script>
-        window.renderPortfolioChart = (canvasId, labels, data) => {
-            const canvasElement = document.getElementById(canvasId);
-            if (!canvasElement) return;
-            const ctx = canvasElement.getContext('2d');
+        window.vaultCharts = window.vaultCharts || {};
 
-            if (window.portfolioChartInstance) {
-                window.portfolioChartInstance.destroy();
+        const vaultCrosshairPlugin = {
+            id: "vaultCrosshairPlugin",
+            afterDatasetsDraw(chart) {
+                const active = chart.getActiveElements();
+                if (!active || !active.length) return;
+
+                const { ctx, chartArea } = chart;
+                const pt = active[0].element;
+                const x = pt.x;
+                const y = pt.y;
+                const dirs = chart.config._directions || [];
+                const dir = dirs[active[0].index] || "flat";
+
+                const accent = dir === "down" ? "#EF4444" : (dir === "up" ? "#10B981" : "#E2B857");
+                const glow = dir === "down"
+                    ? "rgba(239, 68, 68, 0.35)"
+                    : (dir === "up" ? "rgba(16, 185, 129, 0.35)" : "rgba(226, 184, 87, 0.35)");
+
+                ctx.save();
+
+                ctx.setLineDash([4, 4]);
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+
+                ctx.beginPath();
+                ctx.moveTo(x, chartArea.top);
+                ctx.lineTo(x, chartArea.bottom);
+                ctx.moveTo(chartArea.left, y);
+                ctx.lineTo(chartArea.right, y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.beginPath();
+                ctx.arc(x, y, 14, 0, Math.PI * 2);
+                ctx.fillStyle = glow;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = accent;
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        };
+
+        window.vaultCharts.renderPriceHistory = function (canvasId, labels, marketValues, directions, subtitles) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || typeof Chart === "undefined") return;
+
+            if (window.vaultCharts[canvasId]) {
+                window.vaultCharts[canvasId].destroy();
             }
 
-            window.portfolioChartInstance = new Chart(ctx, {
-                type: 'line',
+            const ctx = canvas.getContext("2d");
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.parentElement ? canvas.parentElement.clientHeight : 250);
+            gradient.addColorStop(0, "rgba(226, 184, 87, 0.24)");
+            gradient.addColorStop(0.75, "rgba(226, 184, 87, 0.04)");
+            gradient.addColorStop(1, "rgba(226, 184, 87, 0.0)");
+
+            const dirList = directions || [];
+            const pointColors = dirList.map(d => d === "down" ? "#EF4444" : (d === "up" ? "#10B981" : "#E2B857"));
+            const pointRadii = dirList.map(d => d === "down" || d === "up" ? 4.5 : 3);
+
+            window.vaultCharts[canvasId] = new Chart(ctx, {
+                type: "line",
+                plugins: [vaultCrosshairPlugin],
                 data: {
                     labels: labels,
                     datasets: [{
-                        label: 'Portfolio Value ($)',
-                        data: data,
-                        borderColor: '#10b981', // Emerald 500
-                        backgroundColor: (context) => {
-                            const chart = context.chart;
-                            const {ctx, chartArea} = chart;
-                            if (!chartArea) return null;
-                            const gradient = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
-                            gradient.addColorStop(0, 'rgba(16, 185, 129, 0.0)');
-                            gradient.addColorStop(1, 'rgba(16, 185, 129, 0.35)');
-                            return gradient;
-                        },
-                        borderWidth: 2,
-                        fill: true,
-                        tension: 0.3,
-                        pointRadius: 0,
+                        label: "Portfolio Value",
+                        data: marketValues,
+                        borderColor: "#E2B857",
+                        backgroundColor: gradient,
+                        pointBackgroundColor: pointColors,
+                        pointBorderColor: "#121214",
+                        pointBorderWidth: 1.5,
+                        pointRadius: pointRadii,
                         pointHoverRadius: 6,
-                        pointHoverBackgroundColor: '#10b981'
+                        borderWidth: 2,
+                        tension: 0.28,
+                        fill: true
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    animation: { duration: 250 },
+                    interaction: {
+                        mode: "index",
+                        intersect: false
+                    },
                     plugins: {
                         legend: { display: false },
                         tooltip: {
-                            mode: 'index',
-                            intersect: false,
-                            backgroundColor: '#1e293b',
-                            titleColor: '#f8fafc',
-                            bodyColor: '#cbd5e1',
-                            borderColor: '#334155',
+                            enabled: true,
+                            displayColors: false,
+                            backgroundColor: "rgba(18, 18, 20, 0.95)",
+                            titleColor: "#F4F4F6",
+                            bodyColor: "#94A3B8",
+                            borderColor: "#2D2D34",
                             borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 10,
+                            titleFont: { size: 14, weight: "700" },
+                            bodyFont: { size: 11 },
                             callbacks: {
-                                label: function(context) {
-                                    return ` Net Worth: $${context.parsed.y.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                                title: function (items) {
+                                    if (!items.length) return "";
+                                    const val = Number(items[0].parsed.y || 0);
+                                    return "$" + val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                },
+                                label: function (item) {
+                                    const idx = item.dataIndex;
+                                    const dateStr = item.label || "";
+                                    const sub = (subtitles && subtitles[idx]) ? ` · ${subtitles[idx]}` : "";
+                                    const d = dirList[idx] || "flat";
+                                    const trendLabel = d === "up" ? " · Went Up" : (d === "down" ? " · Went Down" : " · Unchanged");
+                                    return `${dateStr}${sub}${trendLabel}`;
                                 }
                             }
                         }
                     },
                     scales: {
                         x: {
-                            grid: { display: false, drawBorder: false },
-                            ticks: { color: '#64748b', font: { size: 11 } }
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: {
+                                color: "#64748B",
+                                font: { size: 11 },
+                                maxTicksLimit: 7
+                            }
                         },
                         y: {
-                            grid: { color: 'rgba(51, 65, 85, 0.4)', drawBorder: false },
+                            position: "left",
+                            border: { display: false },
+                            grid: {
+                                color: "rgba(45, 45, 52, 0.45)",
+                                tickBorderDash: [3, 3]
+                            },
                             ticks: {
-                                color: '#64748b',
+                                color: "#64748B",
                                 font: { size: 11 },
-                                callback: value => '$' + value.toLocaleString()
+                                maxTicksLimit: 5,
+                                callback: function (val) {
+                                    const n = Number(val);
+                                    if (Math.abs(n) >= 1000) {
+                                        return "$" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+                                    }
+                                    return "$" + n.toFixed(0);
+                                }
                             }
                         }
-                    },
-                    interaction: {
-                        mode: 'nearest',
-                        axis: 'x',
-                        intersect: false
                     }
                 }
             });
+
+            window.vaultCharts[canvasId].config._directions = dirList;
+        };
+
+        window.renderPortfolioChart = function (canvasId, labels, data) {
+            const dirs = (data || []).map(() => "flat");
+            const subs = (labels || []).map(() => "");
+            window.vaultCharts.renderPriceHistory(canvasId, labels, data, dirs, subs);
         };
     </script>
 </head>
 
 <body>
-
 <div class="status-bar-safe-area"></div>
 
-<div id="app">Loading...</div>
+<div id="app">
+    <div class="vault-splash">
+        <div class="vault-splash-brand">Curio<span>Vault</span></div>
+        <div class="vault-spinner"></div>
+        <div class="vault-splash-text">Initializing Vault...</div>
+    </div>
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
@@ -111,16 +268,12 @@
 <script src="_content/MudBlazor/MudBlazor.min.js"></script>
 
 <script>
-    window.registerGlobalWindowResize = (dotnetHelper) => {
-        dotnetHelper.invokeMethodAsync('NotifyWindowResize', window.innerWidth, window.innerHeight);
-
-        window.addEventListener('resize', () => {
-            dotnetHelper.invokeMethodAsync('NotifyWindowResize', window.innerWidth, window.innerHeight);
-        });
+    window.registerGlobalWindowResize = function (dotnetHelper) {
+        const report = () => dotnetHelper.invokeMethodAsync("NotifyWindowResize", window.innerWidth, window.innerHeight);
+        report();
+        window.addEventListener("resize", report);
     };
-</script>
 
-<script>
     window.addEventListener("wheel", function (e) {
         if (e.ctrlKey || e.metaKey) {
             e.preventDefault();
@@ -136,7 +289,6 @@
         }
     });
 
-    // Prevent iOS/touch double-tap and pinch zoom fallback
     let lastTouchEnd = 0;
     document.addEventListener("touchend", function (e) {
         const now = Date.now();
@@ -150,6 +302,5 @@
         e.preventDefault();
     });
 </script>
-
 </body>
 </html>

@@ -1,9 +1,12 @@
 ﻿@page "/Marketplace"
 @using MudBlazor
+@using CollectorApp.Models
 @using CollectorApp.Services
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
+@inject PortfolioService PortfolioService
+@inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject WishlistService Wishlist
 
@@ -12,7 +15,7 @@
     <div class="dashboard-header">
         <div>
             <h1 class="dashboard-title">Collector Marketplace</h1>
-            <p class="dashboard-subtitle">Browse camera-verified collectibles from local collectors and propose meetup trades.</p>
+            <p class="dashboard-subtitle">Browse camera-verified collectibles from local collectors and propose meetup trades or cash purchases.</p>
         </div>
 
         <div class="btn-group" style="flex-wrap: wrap;">
@@ -51,6 +54,10 @@
                     class="btn-custom-secondary"
                     style="@(_includeOwnListings ? "border-color: #E2B857; color: #E2B857;" : "")">
                 @(_includeOwnListings ? "Showing Own Items" : "Hide Own Items")
+            </button>
+
+            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="btn-custom-secondary">
+                Trade Proposals
             </button>
 
             <button type="button" @onclick="LoadMarketplace" class="btn-custom-secondary">
@@ -178,46 +185,92 @@
     }
 </div>
 
-<!-- Propose Trade / Meetup Modal -->
+<!-- Propose Trade / Cash Meetup Modal -->
 @if (_showTradeModal && _targetItem != null)
 {
     <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 1rem;">
         <div class="auth-card" style="max-width: 500px; max-height: 90vh; overflow-y: auto; padding: 28px !important;">
-            <h2 style="margin: 0 0 0.5rem 0; color: #fff; font-size: 1.25rem;">Propose Meetup Trade</h2>
+            <h2 style="margin: 0 0 0.5rem 0; color: #fff; font-size: 1.25rem;">Propose Meetup</h2>
             <p style="font-size: 0.8rem; color: #94A3B8; margin: 0 0 1.25rem 0;">
                 Requesting <strong style="color: #E2B857;">@_targetItem.Title</strong>
                 @(_targetItem.AskingPrice.HasValue ? $"(${_targetItem.AskingPrice.Value:N2})" : "")
             </p>
 
-            <!-- Select Items to Offer in Exchange -->
+            <!-- Proposal Type Choice: Trade with Portfolio Item OR Buy with Cash -->
             <div class="form-group">
-                <label class="field-label">Select Your Items to Offer (Optional for Cash Buy)</label>
-                @if (!_myAvailableItems.Any())
-                {
-                    <div style="font-size: 0.8rem; color: #64748B; padding: 0.75rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b;">
-                        You have no available items in your vault to trade. You can still propose a cash meetup below.
-                    </div>
-                }
-                else
-                {
-                    <div style="max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b;">
-                        @foreach (var myItem in _myAvailableItems)
-                        {
-                            var isSelected = _selectedOfferItemIds.Contains(myItem.Id);
-                            <div @onclick="() => ToggleOfferItem(myItem.Id)"
-                                 style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem; border-radius: 6px; cursor: pointer; background: @(isSelected ? "rgba(226,184,87,0.15)" : "#111827"); border: 1px solid @(isSelected ? "#E2B857" : "#1e293b");">
-                                <div style="display: flex; align-items: center; gap: 0.6rem;">
-                                    <img src="@myItem.ImageUrl" style="width: 32px; height: 32px; border-radius: 4px; object-fit: cover;" />
-                                    <span style="font-size: 0.8rem; color: #fff; font-weight: 500;">@myItem.Title</span>
-                                </div>
-                                <span style="font-size: 0.75rem; color: #10b981;">
-                                    @(myItem.EstimatedMarketPrice.HasValue ? $"${myItem.EstimatedMarketPrice.Value:N2}" : "")
-                                </span>
-                            </div>
-                        }
-                    </div>
-                }
+                <label class="field-label">How do you want to propose?</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button type="button"
+                            @onclick="@(() => SelectProposalMode("TRADE"))"
+                            class="@(_proposalMode == "TRADE" ? "btn-custom-primary" : "btn-custom-secondary")"
+                            style="justify-content: center; border: none;">
+                        Trade Portfolio Item
+                    </button>
+                    <button type="button"
+                            @onclick="@(() => SelectProposalMode("CASH"))"
+                            class="@(_proposalMode == "CASH" ? "btn-custom-primary" : "btn-custom-secondary")"
+                            style="justify-content: center; border: none;">
+                        Buy with Cash
+                    </button>
+                </div>
             </div>
+
+            @if (_proposalMode == "TRADE")
+            {
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <label class="field-label" style="margin: 0;">
+                            @(_allowMultipleOfferItems ? "Select Item(s) from Your Portfolio *" : "Select 1 Item from Your Portfolio *")
+                        </label>
+
+                        <button type="button"
+                                @onclick="ToggleMultipleOfferMode"
+                                class="btn-custom-secondary"
+                                style="padding: 3px 9px; font-size: 0.72rem; @(_allowMultipleOfferItems ? "border-color: #E2B857; color: #E2B857;" : "")">
+                            @(_allowMultipleOfferItems ? "Multiple: ON" : "Single Only")
+                        </button>
+                    </div>
+
+                    @if (!_myPortfolioItems.Any())
+                    {
+                        <div style="font-size: 0.8rem; color: #64748B; padding: 0.75rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b;">
+                            Your Portfolio is empty. Add an item in Portfolio first, or switch to <strong>Buy with Cash</strong>.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="max-height: 165px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b;">
+                            @foreach (var myItem in _myPortfolioItems)
+                            {
+                                var isSelected = _selectedOfferItemIds.Contains(myItem.Id);
+                                <div @onclick="() => ToggleOfferItem(myItem.Id)"
+                                     style="display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0.65rem; border-radius: 6px; cursor: pointer; background: @(isSelected ? "rgba(226,184,87,0.15)" : "#111827"); border: 1px solid @(isSelected ? "#E2B857" : "#1e293b");">
+                                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                                        @if (!string.IsNullOrWhiteSpace(myItem.ImageUrl))
+                                        {
+                                            <img src="@myItem.ImageUrl" style="width: 34px; height: 34px; border-radius: 4px; object-fit: cover;" />
+                                        }
+                                        <div>
+                                            <div style="font-size: 0.82rem; color: #fff; font-weight: 600;">@myItem.Title</div>
+                                            <div style="font-size: 0.68rem; color: #94A3B8;">@myItem.Category · @myItem.Status</div>
+                                        </div>
+                                    </div>
+                                    <span style="font-size: 0.78rem; color: #10b981; font-weight: 700;">
+                                        @(myItem.EstimatedMarketPrice.HasValue ? $"${myItem.EstimatedMarketPrice.Value:N2}" : "")
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div style="font-size: 0.8rem; color: #94A3B8; padding: 0.75rem 1rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 1rem;">
+                    Cash purchase meetup selected
+                    @(_targetItem.AskingPrice.HasValue ? $" — Asking price: ${_targetItem.AskingPrice.Value:N2}" : " — Open to offers").
+                </div>
+            }
 
             <div class="form-group">
                 <label class="field-label">Proposed Meetup Location *</label>
@@ -241,7 +294,7 @@
                     Cancel
                 </button>
                 <button type="button" @onclick="SubmitTradeProposal" disabled="@_isSubmittingTrade" class="btn-custom-primary" style="flex: 1; justify-content: center; border: none;">
-                    @(_isSubmittingTrade ? "Sending..." : "Send Proposal")
+                    @(_isSubmittingTrade ? "Sending..." : (_proposalMode == "CASH" ? "Send Cash Offer" : "Send Trade Offer"))
                 </button>
             </div>
         </div>
@@ -273,12 +326,14 @@
 
     private Guid? _currentUserId;
     private List<ItemModel> _allAvailableItems = new();
-    private List<ItemModel> _myAvailableItems = new();
+    private List<ItemModel> _myPortfolioItems = new();
     private Dictionary<Guid, PublicSellerProfileModel> _profilesById = new();
 
-    // Trade Modal State
+    // Trade / Cash Modal State
     private bool _showTradeModal = false;
     private bool _isSubmittingTrade = false;
+    private bool _allowMultipleOfferItems = false;
+    private string _proposalMode = "TRADE"; // "TRADE" or "CASH"
     private ItemModel? _targetItem;
     private HashSet<Guid> _selectedOfferItemIds = new();
     private string _meetupLocation = string.Empty;
@@ -303,6 +358,28 @@
         _includeOwnListings = !_includeOwnListings;
     }
 
+    private void SelectProposalMode(string mode)
+    {
+        _proposalMode = mode;
+        if (mode == "CASH")
+        {
+            _selectedOfferItemIds.Clear();
+            _allowMultipleOfferItems = false;
+        }
+    }
+
+    private void ToggleMultipleOfferMode()
+    {
+        _allowMultipleOfferItems = !_allowMultipleOfferItems;
+
+        if (!_allowMultipleOfferItems && _selectedOfferItemIds.Count > 1)
+        {
+            var firstId = _selectedOfferItemIds.First();
+            _selectedOfferItemIds.Clear();
+            _selectedOfferItemIds.Add(firstId);
+        }
+    }
+
     private async Task LoadMarketplace()
     {
         _isLoading = true;
@@ -321,9 +398,17 @@
 
             _allAvailableItems = itemsResponse.Models;
 
-            _myAvailableItems = _currentUserId.HasValue
-                ? _allAvailableItems.Where(i => i.UserId == _currentUserId.Value).ToList()
-                : new List<ItemModel>();
+            if (_currentUserId.HasValue)
+            {
+                var portfolioItems = await PortfolioService.GetUserItemsAsync(_currentUserId.Value);
+                _myPortfolioItems = portfolioItems
+                    .Where(i => i.Id != _targetItem?.Id && !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+            else
+            {
+                _myPortfolioItems = new List<ItemModel>();
+            }
 
             var profilesResponse = await SupabaseClient
                 .From<PublicSellerProfileModel>()
@@ -349,32 +434,63 @@
             added ? Severity.Success : Severity.Info);
     }
 
-    private void OpenTradeModal(ItemModel item)
+    private async Task OpenTradeModal(ItemModel item)
     {
         if (SupabaseClient.Auth.CurrentUser == null)
         {
-            Snackbar.Add("Please sign in to propose a meetup trade.", Severity.Warning);
+            Snackbar.Add("Please sign in to propose a meetup trade or cash purchase.", Severity.Warning);
             return;
         }
 
         _targetItem = item;
         _selectedOfferItemIds.Clear();
+        _allowMultipleOfferItems = false;
         _meetupLocation = string.Empty;
         _meetupDateTime = DateTime.Now.AddDays(1);
+
+        if (_currentUserId.HasValue)
+        {
+            var portfolioItems = await PortfolioService.GetUserItemsAsync(_currentUserId.Value);
+            _myPortfolioItems = portfolioItems
+                .Where(i => i.Id != item.Id && !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        _proposalMode = _myPortfolioItems.Any() ? "TRADE" : "CASH";
         _showTradeModal = true;
     }
 
     private void ToggleOfferItem(Guid itemId)
     {
-        if (!_selectedOfferItemIds.Add(itemId))
+        if (_allowMultipleOfferItems)
         {
-            _selectedOfferItemIds.Remove(itemId);
+            if (!_selectedOfferItemIds.Add(itemId))
+            {
+                _selectedOfferItemIds.Remove(itemId);
+            }
+            return;
+        }
+
+        if (_selectedOfferItemIds.Contains(itemId))
+        {
+            _selectedOfferItemIds.Clear();
+        }
+        else
+        {
+            _selectedOfferItemIds.Clear();
+            _selectedOfferItemIds.Add(itemId);
         }
     }
 
     private async Task SubmitTradeProposal()
     {
         if (_targetItem == null) return;
+
+        if (_proposalMode == "TRADE" && !_selectedOfferItemIds.Any())
+        {
+            Snackbar.Add("Select at least one item from your portfolio, or switch to Buy with Cash.", Severity.Warning);
+            return;
+        }
 
         if (string.IsNullOrWhiteSpace(_meetupLocation))
         {
@@ -393,16 +509,26 @@
         _isSubmittingTrade = true;
         try
         {
+            var offeredArray = _proposalMode == "CASH"
+                ? Array.Empty<Guid>()
+                : _selectedOfferItemIds.ToArray();
+
+            var localMeetup = DateTime.SpecifyKind(_meetupDateTime, DateTimeKind.Local);
+            var utcMeetup = new DateTimeOffset(localMeetup.ToUniversalTime(), TimeSpan.Zero);
+
             await SupabaseClient.Rpc("propose_trade", new Dictionary<string, object>
             {
                 ["p_target_item"] = _targetItem.Id,
-                ["p_offered_items"] = _selectedOfferItemIds.ToArray(),
+                ["p_offered_items"] = offeredArray,
                 ["p_meetup_location"] = _meetupLocation.Trim(),
-                ["p_meetup_time"] = new DateTimeOffset(_meetupDateTime.ToUniversalTime(), TimeSpan.Zero)
+                ["p_meetup_time"] = utcMeetup
             });
 
-            Snackbar.Add("Meetup trade proposal sent!", Severity.Success);
+            Snackbar.Add(
+                _proposalMode == "CASH" ? "Cash meetup proposal sent!" : "Trade meetup proposal sent!",
+                Severity.Success);
             _showTradeModal = false;
+            await LoadMarketplace();
         }
         catch (Exception ex)
         {

@@ -187,6 +187,10 @@
                     <MudNavMenu Class="px-2 mt-2">
                         <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">DASHBOARD</MudNavLink>
                         <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">MARKETPLACE</MudNavLink>
+                        @if (SupabaseClient.Auth.CurrentUser != null)
+                        {
+                            <MudNavLink Href="/Trades" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.SwapHoriz" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">TRADE PROPOSALS</MudNavLink>
+                        }
                         <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">WISHLIST</MudNavLink>
 
                         @if (SupabaseClient.Auth.CurrentUser != null)

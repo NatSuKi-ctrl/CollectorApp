@@ -1,0 +1,445 @@
+﻿@page "/Trades"
+@using MudBlazor
+@using CollectorApp.Models
+@using CollectorApp.Services
+@using Supabase.Postgrest.Attributes
+@using Supabase.Postgrest.Models
+@inject Supabase.Client SupabaseClient
+@inject ProfileService ProfileService
+@inject ISnackbar Snackbar
+
+<div class="dashboard-container">
+    <div class="dashboard-header">
+        <div>
+            <h1 class="dashboard-title">Trade Proposals</h1>
+            <p class="dashboard-subtitle">
+                @(_canReceiveProposals
+                    ? "Review incoming meetup offers on your listings and track proposals you've sent."
+                    : "Track trade and cash meetup proposals you've sent.")
+            </p>
+        </div>
+
+        <div class="btn-group">
+            <button type="button" @onclick="LoadTradesAsync" class="btn-custom-secondary" disabled="@_isLoading">
+                Refresh
+            </button>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div style="display: flex; justify-content: center; padding: 4rem;">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+        </div>
+    }
+    else if (!_canReceiveProposals)
+    {
+        <!-- Buyer View: Sent Proposals Only -->
+        <div style="margin-bottom: 12px; color: #E2B857; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">
+            Sent Proposals (@_outgoingTrades.Count)
+        </div>
+
+        @if (!_outgoingTrades.Any())
+        {
+            <div class="metric-card" style="text-align: center; padding: 3.5rem 2rem;">
+                <MudIcon Icon="@Icons.Material.Outlined.Storefront" Size="Size.Large" Style="color: #475569; font-size: 44px; margin-bottom: 12px;" />
+                <div style="color: #94A3B8; font-size: 1.05rem; font-weight: 700;">No sent proposals</div>
+                <div style="color: #64748B; font-size: 0.85rem; margin-top: 6px;">
+                    Browse the Marketplace and click "Propose Meetup / Trade" on any listing to send a trade or cash offer.
+                </div>
+            </div>
+        }
+        else
+        {
+            <MudGrid Spacing="3">
+                @foreach (var trade in _outgoingTrades)
+                {
+                    <MudItem xs="12" md="6">
+                        @RenderTradeCard(trade, isIncoming: false)
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    }
+    else
+    {
+        <!-- Seller / Admin View: Incoming + Sent Proposals -->
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-4"
+                 Style="background-color: transparent;">
+            <MudTabPanel Text="@($"Incoming Proposals ({_incomingTrades.Count})")" Icon="@Icons.Material.Outlined.MoveToInbox">
+                @if (!_incomingTrades.Any())
+                {
+                    <div class="metric-card" style="text-align: center; padding: 3.5rem 2rem;">
+                        <MudIcon Icon="@Icons.Material.Outlined.SwapHoriz" Size="Size.Large" Style="color: #475569; font-size: 44px; margin-bottom: 12px;" />
+                        <div style="color: #94A3B8; font-size: 1.05rem; font-weight: 700;">No incoming trade proposals yet</div>
+                        <div style="color: #64748B; font-size: 0.85rem; margin-top: 6px;">
+                            When buyers propose a trade or cash meetup on your listed items, they will appear here.
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <MudGrid Spacing="3">
+                        @foreach (var trade in _incomingTrades)
+                        {
+                            <MudItem xs="12" md="6">
+                                @RenderTradeCard(trade, isIncoming: true)
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
+            </MudTabPanel>
+
+            <MudTabPanel Text="@($"Sent Proposals ({_outgoingTrades.Count})")" Icon="@Icons.Material.Outlined.Outbox">
+                @if (!_outgoingTrades.Any())
+                {
+                    <div class="metric-card" style="text-align: center; padding: 3.5rem 2rem;">
+                        <MudIcon Icon="@Icons.Material.Outlined.Storefront" Size="Size.Large" Style="color: #475569; font-size: 44px; margin-bottom: 12px;" />
+                        <div style="color: #94A3B8; font-size: 1.05rem; font-weight: 700;">No sent proposals</div>
+                        <div style="color: #64748B; font-size: 0.85rem; margin-top: 6px;">
+                            Browse the Marketplace and click "Propose Meetup / Trade" on any listing to send an offer.
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <MudGrid Spacing="3">
+                        @foreach (var trade in _outgoingTrades)
+                        {
+                            <MudItem xs="12" md="6">
+                                @RenderTradeCard(trade, isIncoming: false)
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    [Table("public_profiles")]
+    public sealed class TradeUserProfile : BaseModel
+    {
+        [PrimaryKey("user_id", false)]
+        [Column("user_id")]
+        public Guid UserId { get; set; }
+
+        [Column("username")]
+        public string Username { get; set; } = string.Empty;
+
+        [Column("location")]
+        public string? Location { get; set; }
+    }
+
+    private sealed class TradeViewModel
+    {
+        public TradeModel Trade { get; set; } = new();
+        public List<ItemModel> RequestedItems { get; set; } = new();
+        public List<ItemModel> OfferedItems { get; set; } = new();
+        public string CounterpartyName { get; set; } = "Collector";
+    }
+
+    private bool _isLoading = true;
+    private bool _canReceiveProposals = false;
+    private Guid? _busyTradeId;
+
+    private List<TradeViewModel> _incomingTrades = new();
+    private List<TradeViewModel> _outgoingTrades = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshRoleAsync();
+        await LoadTradesAsync();
+    }
+
+    private async Task RefreshRoleAsync()
+    {
+        if (ProfileService.IsSignedIn)
+        {
+            var profile = await ProfileService.GetMyProfileAsync();
+            if (profile != null)
+            {
+                var role = string.IsNullOrWhiteSpace(profile.Role)
+                    ? "buyer"
+                    : profile.Role.Trim().ToLowerInvariant();
+                _canReceiveProposals = role is "seller" or "admin";
+                return;
+            }
+        }
+
+        _canReceiveProposals = ProfileService.CanListItems;
+    }
+
+    private async Task LoadTradesAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var user = SupabaseClient.Auth.CurrentUser;
+            if (user == null || !Guid.TryParse(user.Id, out var uid))
+            {
+                _incomingTrades.Clear();
+                _outgoingTrades.Clear();
+                return;
+            }
+
+            var tradesRes = await SupabaseClient
+                .From<TradeModel>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+
+            var trades = tradesRes.Models
+                .Where(t => t.ReceiverId == uid || t.ProposerId == uid)
+                .ToList();
+
+            if (!trades.Any())
+            {
+                _incomingTrades.Clear();
+                _outgoingTrades.Clear();
+                return;
+            }
+
+            var tradeItemsRes = await SupabaseClient.From<TradeItemModel>().Get();
+            var itemsRes = await SupabaseClient.From<ItemModel>().Get();
+            var profilesRes = await SupabaseClient.From<TradeUserProfile>().Get();
+
+            var itemsById = itemsRes.Models.ToDictionary(i => i.Id, i => i);
+            var profilesById = profilesRes.Models.ToDictionary(p => p.UserId, p => p);
+            var tradeItemsByTrade = tradeItemsRes.Models
+                .GroupBy(ti => ti.TradeId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var incoming = new List<TradeViewModel>();
+            var outgoing = new List<TradeViewModel>();
+
+            foreach (var trade in trades)
+            {
+                var links = tradeItemsByTrade.GetValueOrDefault(trade.Id) ?? new List<TradeItemModel>();
+
+                var requested = links
+                    .Where(l => l.OfferedByUserId == trade.ReceiverId && itemsById.ContainsKey(l.ItemId))
+                    .Select(l => itemsById[l.ItemId])
+                    .ToList();
+
+                var offered = links
+                    .Where(l => l.OfferedByUserId == trade.ProposerId && itemsById.ContainsKey(l.ItemId))
+                    .Select(l => itemsById[l.ItemId])
+                    .ToList();
+
+                var isIncoming = trade.ReceiverId == uid;
+                var otherUserId = isIncoming ? trade.ProposerId : trade.ReceiverId;
+                var counterparty = profilesById.GetValueOrDefault(otherUserId)?.Username ?? "Collector";
+
+                var vm = new TradeViewModel
+                {
+                    Trade = trade,
+                    RequestedItems = requested,
+                    OfferedItems = offered,
+                    CounterpartyName = counterparty
+                };
+
+                if (isIncoming)
+                    incoming.Add(vm);
+                else
+                    outgoing.Add(vm);
+            }
+
+            _incomingTrades = _canReceiveProposals ? incoming : new List<TradeViewModel>();
+            _outgoingTrades = outgoing;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading trades: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task RespondToTradeAsync(Guid tradeId, string action)
+    {
+        if (_busyTradeId.HasValue)
+            return;
+
+        _busyTradeId = tradeId;
+        try
+        {
+            await SupabaseClient.Rpc("respond_to_trade", new Dictionary<string, object>
+            {
+                ["p_trade"] = tradeId,
+                ["p_action"] = action
+            });
+
+            var message = action switch
+            {
+                "ACCEPT" => "Trade accepted! Coordinate your meetup details.",
+                "DECLINE" => "Trade proposal declined.",
+                "CANCEL" => "Trade proposal cancelled.",
+                "COMPLETE" => "Trade marked as completed!",
+                _ => "Trade updated."
+            };
+
+            Snackbar.Add(message, action is "ACCEPT" or "COMPLETE" ? Severity.Success : Severity.Info);
+            await LoadTradesAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Action failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busyTradeId = null;
+        }
+    }
+
+    private RenderFragment RenderTradeCard(TradeViewModel vm, bool isIncoming) => __builder =>
+    {
+        var status = (vm.Trade.Status ?? "PENDING").ToUpperInvariant();
+        var isBusy = _busyTradeId == vm.Trade.Id;
+
+        var badgeColor = status switch
+        {
+            "ACCEPTED" => "#10B981",
+            "COMPLETED" => "#38BDF8",
+            "DECLINED" or "CANCELLED" => "#EF4444",
+            _ => "#E2B857"
+        };
+
+        <div class="metric-card" style="padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;">
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                    <div>
+                        <span style="font-size: 0.72rem; color: #64748B; text-transform: uppercase;">
+                            @(isIncoming ? "Proposal From" : "Sent To")
+                        </span>
+                        <div style="color: #F4F4F6; font-weight: 700; font-size: 0.95rem;">
+                            @@@vm.CounterpartyName
+                        </div>
+                    </div>
+
+                    <span style="padding: 3px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; color: @badgeColor; border: 1px solid @badgeColor; background: rgba(15, 23, 42, 0.7);">
+                        @status
+                    </span>
+                </div>
+
+                <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px; padding: 0.75rem; margin-bottom: 0.9rem;">
+                    <div style="display: flex; align-items: center; gap: 6px; color: #F4F4F6; font-size: 0.82rem; font-weight: 600;">
+                        <MudIcon Icon="@Icons.Material.Filled.Place" Size="Size.Small" Style="color: #E2B857;" />
+                        <span>@(string.IsNullOrWhiteSpace(vm.Trade.MeetupLocation) ? "No location specified" : vm.Trade.MeetupLocation)</span>
+                    </div>
+                    @if (vm.Trade.MeetupTime.HasValue)
+                    {
+                        <div style="display: flex; align-items: center; gap: 6px; color: #94A3B8; font-size: 0.78rem; margin-top: 4px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Style="color: #94A3B8;" />
+                            <span>@vm.Trade.MeetupTime.Value.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt")</span>
+                        </div>
+                    }
+                </div>
+
+                <div style="margin-bottom: 0.75rem;">
+                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; margin-bottom: 4px;">
+                        @(isIncoming ? "Your Listing Requested" : "Listing Requested")
+                    </div>
+                    @foreach (var item in vm.RequestedItems)
+                    {
+                        <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; background: #121214; border: 1px solid #2D2D34; border-radius: 8px; margin-bottom: 4px;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                {
+                                    <img src="@item.ImageUrl" style="width: 34px; height: 34px; border-radius: 6px; object-fit: cover;" />
+                                }
+                                <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600;">@item.Title</span>
+                            </div>
+                            <span style="color: #E2B857; font-size: 0.78rem; font-weight: 700;">
+                                @(item.AskingPrice.HasValue ? $"${item.AskingPrice.Value:N2}" : "Offer")
+                            </span>
+                        </div>
+                    }
+                </div>
+
+                <div>
+                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; margin-bottom: 4px;">
+                        @(isIncoming ? "Buyer's Offer" : "Your Offer")
+                    </div>
+                    @if (!vm.OfferedItems.Any())
+                    {
+                        <div style="font-size: 0.8rem; color: #94A3B8; padding: 8px 10px; background: #121214; border: 1px dashed #2D2D34; border-radius: 8px;">
+                            Cash / Direct Purchase Meetup
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var offer in vm.OfferedItems)
+                        {
+                            <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; background: #121214; border: 1px solid #2D2D34; border-radius: 8px; margin-bottom: 4px;">
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    @if (!string.IsNullOrWhiteSpace(offer.ImageUrl))
+                                    {
+                                        <img src="@offer.ImageUrl" style="width: 34px; height: 34px; border-radius: 6px; object-fit: cover;" />
+                                    }
+                                    <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600;">@offer.Title</span>
+                                </div>
+                                <span style="color: #10B981; font-size: 0.78rem; font-weight: 700;">
+                                    @(offer.EstimatedMarketPrice.HasValue ? $"${offer.EstimatedMarketPrice.Value:N2}" : "")
+                                </span>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            @if (isIncoming && _canReceiveProposals && status == "PENDING")
+            {
+                <div style="display: flex; gap: 0.6rem; padding-top: 0.5rem; border-top: 1px solid #1E293B;">
+                    <button type="button"
+                            disabled="@isBusy"
+                            @onclick="@(() => RespondToTradeAsync(vm.Trade.Id, "DECLINE"))"
+                            class="btn-custom-secondary"
+                            style="flex: 1; justify-content: center; border-color: #EF4444; color: #EF4444;">
+                        Decline
+                    </button>
+                    <button type="button"
+                            disabled="@isBusy"
+                            @onclick="@(() => RespondToTradeAsync(vm.Trade.Id, "ACCEPT"))"
+                            class="btn-custom-primary"
+                            style="flex: 1; justify-content: center; border: none;">
+                        @(isBusy ? "Updating..." : "Accept Proposal")
+                    </button>
+                </div>
+            }
+            else if (_canReceiveProposals && status == "ACCEPTED")
+            {
+                <div style="display: flex; gap: 0.6rem; padding-top: 0.5rem; border-top: 1px solid #1E293B;">
+                    <button type="button"
+                            disabled="@isBusy"
+                            @onclick="@(() => RespondToTradeAsync(vm.Trade.Id, "CANCEL"))"
+                            class="btn-custom-secondary"
+                            style="flex: 1; justify-content: center;">
+                        Cancel Meetup
+                    </button>
+                    <button type="button"
+                            disabled="@isBusy"
+                            @onclick="@(() => RespondToTradeAsync(vm.Trade.Id, "COMPLETE"))"
+                            class="btn-custom-primary"
+                            style="flex: 1; justify-content: center; border: none;">
+                        @(isBusy ? "Updating..." : "Complete Meetup")
+                    </button>
+                </div>
+            }
+            else if (!isIncoming && status == "PENDING")
+            {
+                <div style="padding-top: 0.5rem; border-top: 1px solid #1E293B;">
+                    <button type="button"
+                            disabled="@isBusy"
+                            @onclick="@(() => RespondToTradeAsync(vm.Trade.Id, "CANCEL"))"
+                            class="btn-custom-secondary"
+                            style="width: 100%; justify-content: center;">
+                        @(isBusy ? "Cancelling..." : "Cancel Proposal")
+                    </button>
+                </div>
+            }
+        </div>
+    };
+}

@@ -163,6 +163,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<WindowService>();
         builder.Services.AddSingleton<WishlistService>();
         builder.Services.AddScoped<CollectorApp.Services.ProfileService>();
+        builder.Services.AddSingleton<CurrencyService>();
+        builder.Services.AddSingleton<PriceAutoRefreshService>();
 
         return builder.Build();
     }
