@@ -11,17 +11,22 @@ public class AuthService
         _supabaseClient = supabaseClient;
     }
 
-    public async Task<(bool Success, string ErrorMessage)> RegisterAsync(string email, string password, string username, string location, string role = "buyer")
+    public async Task<(bool Success, string ErrorMessage)> RegisterAsync(
+        string email, string password, string username, string location, string role = "buyer")
     {
         try
         {
+            var safeRole = string.Equals(role?.Trim(), "seller", StringComparison.OrdinalIgnoreCase)
+                ? "seller"
+                : "buyer";
+
             var options = new SignUpOptions
             {
                 Data = new Dictionary<string, object>
                 {
-                    { "username", username },
-                    { "location", location },
-                    { "role", role }
+                    { "username", username.Trim() },
+                    { "location", location.Trim() },
+                    { "role", safeRole }
                 }
             };
 

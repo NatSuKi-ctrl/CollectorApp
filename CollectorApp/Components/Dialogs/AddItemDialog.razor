@@ -74,6 +74,10 @@
                 _previewUrl = _newItem.ImageUrl;
             }
         }
+        else if (string.IsNullOrWhiteSpace(_newItem.Category))
+        {
+            _newItem.Category = "Other";
+        }
     }
 
     private void TriggerCamera()
@@ -116,8 +120,17 @@
 
     private void Submit()
     {
+        if (string.IsNullOrWhiteSpace(_newItem.Title))
+        {
+            Snackbar.Add("Please enter an item name.", Severity.Warning);
+            return;
+        }
+
         // Strictly enforces the Title as the search query to prevent price manipulation
+        _newItem.Title = _newItem.Title.Trim();
         _newItem.EbaySearchQuery = _newItem.Title;
+        if (string.IsNullOrWhiteSpace(_newItem.Category))
+            _newItem.Category = "Other";
 
         var result = new AddItemResult
         {

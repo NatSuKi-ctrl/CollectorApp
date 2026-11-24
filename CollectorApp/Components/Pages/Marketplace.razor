@@ -1,6 +1,8 @@
 ﻿@page "/Marketplace"
 @using MudBlazor
 @using CollectorApp.Services
+@using Supabase.Postgrest.Attributes
+@using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
 @inject WishlistService Wishlist
@@ -247,6 +249,23 @@
 }
 
 @code {
+    [Table("public_profiles")]
+    public sealed class PublicSellerProfileModel : BaseModel
+    {
+        [PrimaryKey("user_id", false)]
+        [Column("user_id")]
+        public Guid UserId { get; set; }
+
+        [Column("username")]
+        public string Username { get; set; } = string.Empty;
+
+        [Column("location")]
+        public string? Location { get; set; }
+
+        [Column("role")]
+        public string Role { get; set; } = "buyer";
+    }
+
     private bool _isLoading = true;
     private bool _includeOwnListings = true;
     private string _searchQuery = string.Empty;
@@ -255,7 +274,7 @@
     private Guid? _currentUserId;
     private List<ItemModel> _allAvailableItems = new();
     private List<ItemModel> _myAvailableItems = new();
-    private Dictionary<Guid, ProfileModel> _profilesById = new();
+    private Dictionary<Guid, PublicSellerProfileModel> _profilesById = new();
 
     // Trade Modal State
     private bool _showTradeModal = false;
@@ -294,7 +313,6 @@
                 ? parsedId
                 : null;
 
-            // Fetch all AVAILABLE items
             var itemsResponse = await SupabaseClient
                 .From<ItemModel>()
                 .Where(x => x.Status == "AVAILABLE")
@@ -307,9 +325,8 @@
                 ? _allAvailableItems.Where(i => i.UserId == _currentUserId.Value).ToList()
                 : new List<ItemModel>();
 
-            // Fetch profiles to display seller usernames & locations
             var profilesResponse = await SupabaseClient
-                .From<ProfileModel>()
+                .From<PublicSellerProfileModel>()
                 .Get();
 
             _profilesById = profilesResponse.Models.ToDictionary(p => p.UserId, p => p);
@@ -324,7 +341,7 @@
         }
     }
 
-    private void ToggleWishlist(ItemModel item, ProfileModel? seller)
+    private void ToggleWishlist(ItemModel item, PublicSellerProfileModel? seller)
     {
         var added = Wishlist.ToggleMarketplaceItem(item, seller?.Username, seller?.Location);
         Snackbar.Add(
@@ -365,50 +382,24 @@
             return;
         }
 
-        var currentUser = SupabaseClient.Auth.CurrentUser;
-        if (currentUser == null || !Guid.TryParse(currentUser.Id, out var proposerId)) return;
+        if (_meetupDateTime <= DateTime.Now)
+        {
+            Snackbar.Add("Please pick a meetup date and time in the future.", Severity.Warning);
+            return;
+        }
+
+        if (SupabaseClient.Auth.CurrentUser == null) return;
 
         _isSubmittingTrade = true;
         try
         {
-            var tradeId = Guid.NewGuid();
-
-            var newTrade = new TradeModel
+            await SupabaseClient.Rpc("propose_trade", new Dictionary<string, object>
             {
-                Id = tradeId,
-                ProposerId = proposerId,
-                ReceiverId = _targetItem.UserId,
-                MeetupLocation = _meetupLocation,
-                MeetupTime = new DateTimeOffset(_meetupDateTime.ToUniversalTime(), TimeSpan.Zero),
-                Status = "PENDING",
-                CreatedAt = DateTimeOffset.UtcNow
-            };
-
-            await SupabaseClient.From<TradeModel>().Insert(newTrade);
-
-            var tradeItemsToInsert = new List<TradeItemModel>
-            {
-                new TradeItemModel
-                {
-                    Id = Guid.NewGuid(),
-                    TradeId = tradeId,
-                    ItemId = _targetItem.Id,
-                    OfferedByUserId = _targetItem.UserId
-                }
-            };
-
-            foreach (var offerId in _selectedOfferItemIds)
-            {
-                tradeItemsToInsert.Add(new TradeItemModel
-                {
-                    Id = Guid.NewGuid(),
-                    TradeId = tradeId,
-                    ItemId = offerId,
-                    OfferedByUserId = proposerId
-                });
-            }
-
-            await SupabaseClient.From<TradeItemModel>().Insert(tradeItemsToInsert);
+                ["p_target_item"] = _targetItem.Id,
+                ["p_offered_items"] = _selectedOfferItemIds.ToArray(),
+                ["p_meetup_location"] = _meetupLocation.Trim(),
+                ["p_meetup_time"] = new DateTimeOffset(_meetupDateTime.ToUniversalTime(), TimeSpan.Zero)
+            });
 
             Snackbar.Add("Meetup trade proposal sent!", Severity.Success);
             _showTradeModal = false;

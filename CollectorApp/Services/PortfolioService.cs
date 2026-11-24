@@ -6,10 +6,12 @@ namespace CollectorApp.Services;
 public class PortfolioService
 {
     private readonly Supabase.Client _supabase;
+    private readonly ProfileService _profileService;
 
-    public PortfolioService(Supabase.Client supabase)
+    public PortfolioService(Supabase.Client supabase, ProfileService profileService)
     {
         _supabase = supabase;
+        _profileService = profileService;
     }
 
     public async Task<List<ItemModel>> GetUserItemsAsync(Guid userId)
@@ -23,12 +25,39 @@ public class PortfolioService
         return response.Models;
     }
 
+    public async Task<List<ItemModel>> GetAllItemsForAdminAsync()
+    {
+        if (!_profileService.IsAdmin)
+            return new List<ItemModel>();
+
+        var response = await _supabase
+            .From<ItemModel>()
+            .Order(x => x.CreatedAt!, Supabase.Postgrest.Constants.Ordering.Descending)
+            .Get();
+
+        return response.Models;
+    }
+
     public async Task<ItemModel?> AddItemAsync(ItemModel newItem)
     {
+        var currentUserId = GetCurrentUserId();
+        if (!currentUserId.HasValue)
+            throw new UnauthorizedAccessException("You must be signed in to add items.");
+
+        if (newItem.UserId == Guid.Empty)
+            newItem.UserId = currentUserId.Value;
+
         if (newItem.Id == Guid.Empty)
-        {
             newItem.Id = Guid.NewGuid();
-        }
+
+        if (string.IsNullOrWhiteSpace(newItem.Status))
+            newItem.Status = "DRAFT";
+
+        if (string.Equals(newItem.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase) && !_profileService.CanListItems)
+            throw new UnauthorizedAccessException("Only seller or admin accounts can list items on the Marketplace.");
+
+        if (string.IsNullOrWhiteSpace(newItem.Category))
+            newItem.Category = "Other";
 
         var response = await _supabase.From<ItemModel>().Insert(newItem);
         return response.Models.FirstOrDefault();
@@ -36,6 +65,9 @@ public class PortfolioService
 
     public async Task<ItemModel?> UpdateItemAsync(ItemModel updatedItem)
     {
+        if (string.Equals(updatedItem.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase) && !_profileService.CanListItems)
+            throw new UnauthorizedAccessException("Only seller or admin accounts can list items on the Marketplace.");
+
         try
         {
             var response = await _supabase
@@ -78,13 +110,25 @@ public class PortfolioService
 
     public async Task<string?> UploadImageAsync(byte[] imageBytes, string fileName)
     {
+        var currentUserId = GetCurrentUserId();
+        if (!currentUserId.HasValue)
+            return null;
+
         try
         {
+            var cleanName = Path.GetFileName(fileName);
+            if (string.IsNullOrWhiteSpace(cleanName))
+                cleanName = $"{Guid.NewGuid():N}.jpg";
+
+            var storagePath = fileName.StartsWith($"items/{currentUserId.Value}/", StringComparison.OrdinalIgnoreCase)
+                ? fileName
+                : $"items/{currentUserId.Value}/{cleanName}";
+
             var storage = _supabase.Storage;
             var bucket = storage.From("item-images");
 
-            await bucket.Upload(imageBytes, fileName);
-            return bucket.GetPublicUrl(fileName);
+            await bucket.Upload(imageBytes, storagePath);
+            return bucket.GetPublicUrl(storagePath);
         }
         catch (Exception ex)
         {
@@ -129,5 +173,11 @@ public class PortfolioService
             System.Diagnostics.Debug.WriteLine($"Edge Function error: {ex.Message}");
             return (false, ex.Message);
         }
+    }
+
+    private Guid? GetCurrentUserId()
+    {
+        var idStr = _supabase.Auth.CurrentUser?.Id;
+        return Guid.TryParse(idStr, out var guid) ? guid : null;
     }
 }

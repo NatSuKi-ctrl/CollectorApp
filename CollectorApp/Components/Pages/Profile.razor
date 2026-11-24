@@ -18,12 +18,25 @@
 
             @if (_profile is not null && !_isEditing)
             {
-                <MudButton Variant="Variant.Filled"
-                           StartIcon="@Icons.Material.Filled.Edit"
-                           OnClick="StartEdit"
-                           Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px;">
-                    Edit profile
-                </MudButton>
+                <MudStack Row="true" Spacing="2">
+                    @if (string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   StartIcon="@Icons.Material.Filled.Storefront"
+                                   OnClick="HandleBecomeSeller"
+                                   Disabled="@_isUpgradingRole"
+                                   Style="border-color: #E2B857; color: #E2B857; text-transform: none; font-weight: 700; border-radius: 10px;">
+                            @(_isUpgradingRole ? "Upgrading..." : "Become a seller")
+                        </MudButton>
+                    }
+
+                    <MudButton Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.Edit"
+                               OnClick="StartEdit"
+                               Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px;">
+                        Edit profile
+                    </MudButton>
+                </MudStack>
             }
         </MudStack>
 
@@ -58,7 +71,13 @@
                     </MudAvatar>
 
                     <MudStack Spacing="1">
-                        <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700;">@_profile.Username</MudText>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700;">@_profile.Username</MudText>
+                            <MudChip T="string" Size="Size.Small"
+                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #E2B857; font-weight: 700; font-size: 0.7rem;">
+                                @_profile.Role.ToUpperInvariant()
+                            </MudChip>
+                        </MudStack>
                         <MudText Typo="Typo.body2" Style="color: #94A3B8;">@_profile.Email</MudText>
 
                         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
@@ -166,6 +185,38 @@
                 </MudPaper>
             }
 
+            <!-- Admin role management -->
+            @if (string.Equals(_profile.Role, "admin", StringComparison.OrdinalIgnoreCase))
+            {
+                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                    <MudText Typo="Typo.h6" Style="color: #E2B857; font-weight: 600; margin-bottom: 8px;">ADMIN ROLE MANAGEMENT</MudText>
+                    <MudText Typo="Typo.caption" Style="color: #94A3B8; display: block; margin-bottom: 12px;">
+                        Assign buyer, seller, or admin roles by user ID.
+                    </MudText>
+                    <MudGrid Spacing="2" AlignItems="AlignItems.Center">
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" @bind-Value="_adminTargetUserId" Label="Target User UUID" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="3">
+                            <MudSelect T="string" @bind-Value="_adminTargetRole" Label="Role" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                <MudSelectItem Value="@("buyer")">buyer</MudSelectItem>
+                                <MudSelectItem Value="@("seller")">seller</MudSelectItem>
+                                <MudSelectItem Value="@("admin")">admin</MudSelectItem>
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12" sm="3">
+                            <MudButton Variant="Variant.Filled"
+                                       FullWidth="true"
+                                       OnClick="HandleAdminSetRole"
+                                       Disabled="@_isUpdatingAdminRole"
+                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700;">
+                                @(_isUpdatingAdminRole ? "Updating..." : "Update role")
+                            </MudButton>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            }
+
             <!-- Collection stats -->
             <MudGrid Spacing="3">
                 @foreach (var stat in Stats)
@@ -218,12 +269,17 @@
     private bool _isLoading = true;
     private bool _isEditing;
     private bool _isSaving;
+    private bool _isUpgradingRole;
+    private bool _isUpdatingAdminRole;
     private MudForm? _form;
 
     private string _editUsername = string.Empty;
     private string _editLocation = string.Empty;
     private string _editBio = string.Empty;
     private IReadOnlyCollection<string> _editFavorites = new HashSet<string>();
+
+    private string _adminTargetUserId = string.Empty;
+    private string _adminTargetRole = "seller";
 
     // Photo chosen in the edit form (uploaded when you press Save changes)
     private byte[]? _pickedBytes;
@@ -266,6 +322,65 @@
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    private async Task HandleBecomeSeller()
+    {
+        if (_profile is null || _isUpgradingRole)
+            return;
+
+        _isUpgradingRole = true;
+        try
+        {
+            var (success, role, error) = await ProfileService.BecomeSellerAsync();
+            if (!success)
+            {
+                Snackbar.Add(error ?? "Could not upgrade to seller.", Severity.Error);
+                return;
+            }
+
+            _profile.Role = role;
+            Snackbar.Add("You are now a SELLER!", Severity.Success);
+        }
+        finally
+        {
+            _isUpgradingRole = false;
+        }
+    }
+
+    private async Task HandleAdminSetRole()
+    {
+        if (_isUpdatingAdminRole)
+            return;
+
+        if (!Guid.TryParse(_adminTargetUserId.Trim(), out var targetId))
+        {
+            Snackbar.Add("Enter a valid target user UUID.", Severity.Warning);
+            return;
+        }
+
+        _isUpdatingAdminRole = true;
+        try
+        {
+            var (success, error) = await ProfileService.AdminSetUserRoleAsync(targetId, _adminTargetRole);
+            if (!success)
+            {
+                Snackbar.Add(error ?? "Could not update user role.", Severity.Error);
+                return;
+            }
+
+            if (_profile is not null && _profile.UserId == targetId)
+            {
+                _profile.Role = _adminTargetRole;
+                _profile = await ProfileService.GetMyProfileAsync();
+            }
+
+            Snackbar.Add($"Updated role to '{_adminTargetRole}'.", Severity.Success);
+        }
+        finally
+        {
+            _isUpdatingAdminRole = false;
         }
     }
 

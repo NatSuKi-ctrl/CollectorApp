@@ -16,6 +16,7 @@ public class ProfileData
     public string Bio { get; set; } = string.Empty;
     public string AvatarUrl { get; set; } = string.Empty;
     public List<string> FavoriteCategories { get; set; } = new();
+    public string Role { get; set; } = "buyer";
     public DateTime? MemberSince { get; set; }
 }
 
@@ -107,8 +108,9 @@ public class ProfileService
     private const string AvatarBucket = "item-images";
 
     private readonly Supabase.Client _supabase;
+    private string _cachedRole = "buyer";
 
-    /// Raised after the profile name or photo changes, so the sidebar can refresh.
+    /// Raised after the profile name, photo, or role changes, so the sidebar can refresh.
     public event Action? ProfileChanged;
 
     public ProfileService(Supabase.Client supabase)
@@ -118,6 +120,12 @@ public class ProfileService
 
     public bool IsSignedIn => _supabase.Auth.CurrentUser?.Id is not null;
 
+    public string CurrentRole => IsSignedIn ? _cachedRole : "buyer";
+    public bool IsBuyer => string.Equals(CurrentRole, "buyer", StringComparison.OrdinalIgnoreCase);
+    public bool IsSeller => string.Equals(CurrentRole, "seller", StringComparison.OrdinalIgnoreCase);
+    public bool IsAdmin => string.Equals(CurrentRole, "admin", StringComparison.OrdinalIgnoreCase);
+    public bool CanListItems => IsSeller || IsAdmin;
+
     // ---------- Profile ----------
 
     /// Loads the signed-in user's profile. Creates the row if it's missing,
@@ -126,13 +134,18 @@ public class ProfileService
     {
         var user = _supabase.Auth.CurrentUser;
         if (user?.Id is null)
+        {
+            _cachedRole = "buyer";
             return null;
+        }
 
         var userId = Guid.Parse(user.Id);
 
         var record = await FindAsync(userId) ?? await CreateMissingAsync(userId, user.Email);
         if (record is null)
             return null;
+
+        _cachedRole = NormalizeRole(record.Role);
 
         return new ProfileData
         {
@@ -143,6 +156,7 @@ public class ProfileService
             Bio = record.Bio ?? string.Empty,
             AvatarUrl = record.AvatarUrl ?? string.Empty,
             FavoriteCategories = record.FavoriteCategories ?? new List<string>(),
+            Role = _cachedRole,
             MemberSince = record.CreatedAt
         };
     }
@@ -177,6 +191,47 @@ public class ProfileService
                                    ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
         {
             return (false, "That username is already taken.");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    // ---------- Role & Permissions ----------
+
+    public async Task<(bool Success, string Role, string? Error)> BecomeSellerAsync()
+    {
+        if (!IsSignedIn)
+            return (false, "buyer", "You're not signed in.");
+
+        try
+        {
+            var res = await _supabase.Rpc("become_seller", new Dictionary<string, object>());
+            var rawRole = res?.Content?.Trim().Trim('"');
+            _cachedRole = NormalizeRole(rawRole);
+            RaiseProfileChanged();
+            return (true, _cachedRole, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, CurrentRole, ex.Message);
+        }
+    }
+
+    public async Task<(bool Success, string? Error)> AdminSetUserRoleAsync(Guid targetUserId, string role)
+    {
+        if (!IsSignedIn)
+            return (false, "You're not signed in.");
+
+        try
+        {
+            await _supabase.Rpc("admin_set_user_role", new Dictionary<string, object>
+            {
+                ["p_user"] = targetUserId,
+                ["p_role"] = NormalizeRole(role)
+            });
+            return (true, null);
         }
         catch (Exception ex)
         {
@@ -288,6 +343,14 @@ public class ProfileService
 
     // ---------- helpers ----------
 
+    private static string NormalizeRole(string? role) =>
+        role?.Trim().ToLowerInvariant() switch
+        {
+            "admin" => "admin",
+            "seller" => "seller",
+            _ => "buyer"
+        };
+
     private async Task<ProfileRecord?> FindAsync(Guid userId)
     {
         var response = await _supabase
@@ -337,6 +400,18 @@ public class ProfileService
 
     private async Task<ProfileRecord?> CreateMissingAsync(Guid userId, string? email)
     {
+        try
+        {
+            await _supabase.Rpc("ensure_my_profile", new Dictionary<string, object>());
+            var existing = await FindAsync(userId);
+            if (existing is not null)
+                return existing;
+        }
+        catch
+        {
+            // Fall through if RPC isn't available yet.
+        }
+
         var baseName = string.IsNullOrWhiteSpace(email) ? "collector" : email.Split('@')[0];
         if (baseName.Length > 43)
             baseName = baseName[..43];

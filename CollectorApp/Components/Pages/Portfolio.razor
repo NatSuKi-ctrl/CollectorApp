@@ -4,6 +4,7 @@
 @using CollectorApp.Services
 @using CollectorApp.Components.Dialogs
 @inject PortfolioService PortfolioService
+@inject ProfileService ProfileService
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
@@ -28,6 +29,13 @@
                 <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
                 <MudSelectItem Value="@("Other")">Other</MudSelectItem>
             </MudSelect>
+
+            @if (!_canListItems && SupabaseClient.Auth.CurrentUser != null)
+            {
+                <button @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="portfolio-add-btn" style="background-color: transparent; color: #E2B857; border: 1px solid #E2B857;">
+                    @(_isUpgrading ? "UPGRADING..." : "BECOME SELLER")
+                </button>
+            }
 
             <button @onclick="OpenAddDialog" class="portfolio-add-btn">
                 +ADD ITEM
@@ -88,10 +96,16 @@
                                             Remove from Marketplace
                                         </MudMenuItem>
                                     }
-                                    else
+                                    else if (_canListItems)
                                     {
                                         <MudMenuItem OnClick="@(() => ToggleMarketplaceStatus(item, "AVAILABLE"))" Icon="@Icons.Material.Outlined.Storefront">
                                             List on Marketplace
+                                        </MudMenuItem>
+                                    }
+                                    else
+                                    {
+                                        <MudMenuItem OnClick="@HandleBecomeSeller" Icon="@Icons.Material.Outlined.Upgrade" Style="color: #E2B857;">
+                                            Upgrade to Seller to List
                                         </MudMenuItem>
                                     }
 
@@ -126,11 +140,60 @@
 @code {
     private List<ItemModel> _items = new();
     private bool _isLoading = true;
+    private bool _isUpgrading = false;
     private string _selectedCategory = "All";
+    private string _currentRole = "buyer";
+    private bool _canListItems = false;
 
     protected override async Task OnInitializedAsync()
     {
+        await RefreshRoleAsync();
         await LoadItems();
+    }
+
+    private async Task RefreshRoleAsync()
+    {
+        if (ProfileService.IsSignedIn)
+        {
+            var profile = await ProfileService.GetMyProfileAsync();
+            if (profile != null)
+            {
+                _currentRole = string.IsNullOrWhiteSpace(profile.Role)
+                    ? "buyer"
+                    : profile.Role.Trim().ToLowerInvariant();
+                _canListItems = _currentRole is "seller" or "admin";
+                return;
+            }
+        }
+
+        _currentRole = ProfileService.CurrentRole;
+        _canListItems = ProfileService.CanListItems;
+    }
+
+    private async Task HandleBecomeSeller()
+    {
+        if (_isUpgrading)
+            return;
+
+        _isUpgrading = true;
+        try
+        {
+            var (success, role, error) = await ProfileService.BecomeSellerAsync();
+            if (success)
+            {
+                _currentRole = role;
+                _canListItems = _currentRole is "seller" or "admin";
+                Snackbar.Add("You are now a SELLER! You can list items on the Marketplace.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(error ?? "Could not upgrade to seller.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _isUpgrading = false;
+        }
     }
 
     private async Task LoadItems()
@@ -140,6 +203,12 @@
 
         try
         {
+            if (_currentRole == "admin")
+            {
+                _items = await PortfolioService.GetAllItemsForAdminAsync();
+                return;
+            }
+
             var user = SupabaseClient.Auth.CurrentUser;
             if (user != null && Guid.TryParse(user.Id, out var userGuid))
             {
@@ -179,7 +248,7 @@
                         PurchasePrice = dialogResult.Item.PurchasePrice,
                         EbaySearchQuery = dialogResult.Item.Title,
                         UserId = userGuid,
-                        Status = "DRAFT" // Draft by default
+                        Status = "DRAFT"
                     };
 
                     if (string.IsNullOrWhiteSpace(newItem.Category)) newItem.Category = "Other";
@@ -216,8 +285,20 @@
 
     private async Task OpenEditDialog(ItemModel itemToEdit)
     {
+        var draftItem = new CollectorItem
+        {
+            Id = itemToEdit.Id.ToString(),
+            Title = itemToEdit.Title,
+            Description = itemToEdit.Description,
+            Category = itemToEdit.Category,
+            ImageUrl = itemToEdit.ImageUrl,
+            PurchasePrice = itemToEdit.PurchasePrice,
+            EbaySearchQuery = itemToEdit.EbaySearchQuery,
+            Status = itemToEdit.Status
+        };
+
         var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true };
-        var parameters = new DialogParameters { ["ItemToEdit"] = itemToEdit };
+        var parameters = new DialogParameters { ["ItemToEdit"] = draftItem };
         var dialog = await DialogService.ShowAsync<AddItemDialog>("Edit Item", parameters, options);
         var result = await dialog.Result;
 
@@ -274,6 +355,12 @@
 
     private async Task ToggleMarketplaceStatus(ItemModel item, string newStatus)
     {
+        if (newStatus == "AVAILABLE" && !_canListItems)
+        {
+            Snackbar.Add("Only Seller or Admin accounts can list items on the Marketplace.", Severity.Warning);
+            return;
+        }
+
         try
         {
             item.Status = newStatus;
@@ -285,7 +372,7 @@
                     Snackbar.Add($"{item.Title} is now listed on the Marketplace!", Severity.Success);
                 else
                     Snackbar.Add($"{item.Title} has been hidden from the Marketplace.", Severity.Info);
-                
+
                 await LoadItems();
             }
             else
