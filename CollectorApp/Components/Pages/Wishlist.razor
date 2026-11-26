@@ -49,7 +49,9 @@
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.NoWrap">
             <MudStack Spacing="0">
                 <MudText Typo="Typo.h4" Style="color: #F4F4F6; font-weight: 700; letter-spacing: 0.04em;">WISHLIST</MudText>
-                <MudText Typo="Typo.caption" Style="color: #94A3B8;">@WishlistItems.Count active wants</MudText>
+                <MudText Typo="Typo.caption" Style="color: #94A3B8;">
+                    @WishlistItems.Count active wants · @MarketplaceCount from the Marketplace · @MyCount added by you
+                </MudText>
             </MudStack>
 
             <MudButton Variant="Variant.Filled"
@@ -267,141 +269,173 @@
         }
         else
         {
-            <MudGrid Spacing="3">
-                @foreach (var item in WishlistItems)
-                {
-                    var imageSrc = WishlistStore.GetImageSrc(item);
+            @foreach (var bucket in Buckets)
+            {
+                <MudStack Spacing="3">
 
-                    <MudItem xs="12" md="6" lg="4">
-                        <MudPaper Class="pa-4 wishlist-card"
+                    <!-- Section header -->
+                    <MudStack Spacing="0">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@bucket.Icon" Size="Size.Small" Style="color: #E2B857;" />
+                            <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 700; letter-spacing: 0.04em;">
+                                @bucket.Title
+                            </MudText>
+                            <MudChip T="string" Size="Size.Small"
+                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 600;">
+                                @bucket.Items.Count
+                            </MudChip>
+                        </MudStack>
+                        <MudText Typo="Typo.caption" Style="color: #64748B;">@bucket.Subtitle</MudText>
+                    </MudStack>
+
+                    @if (bucket.Items.Count == 0)
+                    {
+                        <MudPaper Class="pa-4"
                                   Elevation="0"
-                                  Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
-
-                            <MudStack Spacing="2">
-
-                                @if (!string.IsNullOrWhiteSpace(imageSrc))
-                                {
-                                    <div style="position: relative; height: 160px; border-radius: 14px; overflow: hidden; border: 1px solid #404048; background: #0b0f19;">
-                                        <img src="@imageSrc"
-                                             alt="@item.Name"
-                                             style="width: 100%; height: 100%; object-fit: contain;" />
-
-                                        @if (!string.IsNullOrWhiteSpace(item.Category))
-                                        {
-                                            <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(11,15,25,0.85); color: #E2B857; padding: 0.2rem 0.55rem; border-radius: 6px; font-size: 0.7rem; font-weight: 600; border: 1px solid rgba(226,184,87,0.3);">
-                                                @item.Category
-                                            </span>
-                                        }
-
-                                        @if (item.MarketplaceItemId.HasValue)
-                                        {
-                                            <MudIconButton Icon="@Icons.Material.Filled.Favorite"
-                                                           Size="Size.Small"
-                                                           OnClick="@(() => Unlike(item))"
-                                                           Style="position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: #F43F5E;" />
-                                        }
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div style="position: relative; height: 160px; border-radius: 14px; background: linear-gradient(135deg, #2D2D34 0%, #1F1F24 100%); border: 1px solid #404048; display: flex; align-items: center; justify-content: center; color: #E2B857; font-size: 42px;">
-                                        @item.Icon
-
-                                        @if (item.MarketplaceItemId.HasValue)
-                                        {
-                                            <MudIconButton Icon="@Icons.Material.Filled.Favorite"
-                                                           Size="Size.Small"
-                                                           OnClick="@(() => Unlike(item))"
-                                                           Style="position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: #F43F5E;" />
-                                        }
-                                    </div>
-                                }
-
-                                <MudStack Row="true"
-                                          AlignItems="AlignItems.Center"
-                                          Justify="Justify.SpaceBetween">
-
-                                    <MudText Typo="Typo.h6"
-                                             Style="color: #F4F4F6; font-weight: 700;">
-                                        @item.Name
-                                    </MudText>
-
-                                    <MudChip T="string"
-                                             Size="Size.Small"
-                                             Color="@item.StatusColor"
-                                             Variant="Variant.Filled">
-                                        @item.Status
-                                    </MudChip>
-                                </MudStack>
-
-                                @if (!string.IsNullOrWhiteSpace(item.SellerName))
-                                {
-                                    <MudText Typo="Typo.caption"
-                                             Style="color: #64748B;">
-                                        @@@item.SellerName@(string.IsNullOrWhiteSpace(item.SellerLocation) ? "" : $" · {item.SellerLocation}")
-                                    </MudText>
-                                }
-
-                                <MudText Typo="Typo.body2"
-                                         Style="color: #94A3B8; min-height: 48px;">
-                                    @item.Description
-                                </MudText>
-
-                                <MudStack Row="true"
-                                          AlignItems="AlignItems.Center"
-                                          Justify="Justify.SpaceBetween">
-
-                                    <MudText Typo="Typo.subtitle1"
-                                             Style="color: #E2B857; font-weight: 700;">
-                                        @item.Price
-                                    </MudText>
-
-                                    <MudText Typo="Typo.caption"
-                                             Style="color: #94A3B8;">
-                                        @item.Target
-                                    </MudText>
-                                </MudStack>
-
-                                <MudStack Row="true" Spacing="1">
-                                    <MudButton Variant="Variant.Outlined"
-                                               Size="Size.Small"
-                                               OnClick="@(() => ViewItem(item))"
-                                               Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none;">
-                                        View
-                                    </MudButton>
-
-                                    @if (_itemToComplete == item)
-                                    {
-                                        <MudButton Variant="Variant.Text"
-                                                   Size="Size.Small"
-                                                   OnClick="@(() => MarkDone(item))"
-                                                   Style="color: #10B981; text-transform: none;">
-                                            Confirm done
-                                        </MudButton>
-
-                                        <MudButton Variant="Variant.Text"
-                                                   Size="Size.Small"
-                                                   OnClick="CancelMarkDone"
-                                                   Style="color: #94A3B8; text-transform: none;">
-                                            Cancel
-                                        </MudButton>
-                                    }
-                                    else
-                                    {
-                                        <MudButton Variant="Variant.Text"
-                                                   Size="Size.Small"
-                                                   OnClick="@(() => RequestMarkDone(item))"
-                                                   Style="color: #10B981; text-transform: none;">
-                                            Mark done
-                                        </MudButton>
-                                    }
-                                </MudStack>
-
-                            </MudStack>
+                                  Style="background-color: #121214; border: 1px dashed #2D2D34; border-radius: 16px;">
+                            <MudText Typo="Typo.body2" Style="color: #64748B;">@bucket.EmptyText</MudText>
                         </MudPaper>
-                    </MudItem>
-                }
-            </MudGrid>
+                    }
+                    else
+                    {
+                        <MudGrid Spacing="3">
+                            @foreach (var item in bucket.Items)
+                            {
+                                var imageSrc = WishlistStore.GetImageSrc(item);
+
+                                <MudItem xs="12" md="6" lg="4">
+                                    <MudPaper Class="pa-4 wishlist-card"
+                                              Elevation="0"
+                                              Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
+
+                                        <MudStack Spacing="2">
+
+                                            @if (!string.IsNullOrWhiteSpace(imageSrc))
+                                            {
+                                                <div style="position: relative; height: 160px; border-radius: 14px; overflow: hidden; border: 1px solid #404048; background: #0b0f19;">
+                                                    <img src="@imageSrc"
+                                                         alt="@item.Name"
+                                                         style="width: 100%; height: 100%; object-fit: contain;" />
+
+                                                    @if (!string.IsNullOrWhiteSpace(item.Category))
+                                                    {
+                                                        <span style="position: absolute; top: 0.5rem; left: 0.5rem; background: rgba(11,15,25,0.85); color: #E2B857; padding: 0.2rem 0.55rem; border-radius: 6px; font-size: 0.7rem; font-weight: 600; border: 1px solid rgba(226,184,87,0.3);">
+                                                            @item.Category
+                                                        </span>
+                                                    }
+
+                                                    @if (item.MarketplaceItemId.HasValue)
+                                                    {
+                                                        <MudIconButton Icon="@Icons.Material.Filled.Favorite"
+                                                                       Size="Size.Small"
+                                                                       OnClick="@(() => Unlike(item))"
+                                                                       Style="position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: #F43F5E;" />
+                                                    }
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div style="position: relative; height: 160px; border-radius: 14px; background: linear-gradient(135deg, #2D2D34 0%, #1F1F24 100%); border: 1px solid #404048; display: flex; align-items: center; justify-content: center; color: #E2B857; font-size: 42px;">
+                                                    @item.Icon
+
+                                                    @if (item.MarketplaceItemId.HasValue)
+                                                    {
+                                                        <MudIconButton Icon="@Icons.Material.Filled.Favorite"
+                                                                       Size="Size.Small"
+                                                                       OnClick="@(() => Unlike(item))"
+                                                                       Style="position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: #F43F5E;" />
+                                                    }
+                                                </div>
+                                            }
+
+                                            <MudStack Row="true"
+                                                      AlignItems="AlignItems.Center"
+                                                      Justify="Justify.SpaceBetween">
+
+                                                <MudText Typo="Typo.h6"
+                                                         Style="color: #F4F4F6; font-weight: 700;">
+                                                    @item.Name
+                                                </MudText>
+
+                                                <MudChip T="string"
+                                                         Size="Size.Small"
+                                                         Color="@item.StatusColor"
+                                                         Variant="Variant.Filled">
+                                                    @item.Status
+                                                </MudChip>
+                                            </MudStack>
+
+                                            @if (!string.IsNullOrWhiteSpace(item.SellerName))
+                                            {
+                                                <MudText Typo="Typo.caption"
+                                                         Style="color: #64748B;">
+                                                    @@@item.SellerName@(string.IsNullOrWhiteSpace(item.SellerLocation) ? "" : $" · {item.SellerLocation}")
+                                                </MudText>
+                                            }
+
+                                            <MudText Typo="Typo.body2"
+                                                     Style="color: #94A3B8; min-height: 48px;">
+                                                @item.Description
+                                            </MudText>
+
+                                            <MudStack Row="true"
+                                                      AlignItems="AlignItems.Center"
+                                                      Justify="Justify.SpaceBetween">
+
+                                                <MudText Typo="Typo.subtitle1"
+                                                         Style="color: #E2B857; font-weight: 700;">
+                                                    @item.Price
+                                                </MudText>
+
+                                                <MudText Typo="Typo.caption"
+                                                         Style="color: #94A3B8;">
+                                                    @item.Target
+                                                </MudText>
+                                            </MudStack>
+
+                                            <MudStack Row="true" Spacing="1">
+                                                <MudButton Variant="Variant.Outlined"
+                                                           Size="Size.Small"
+                                                           OnClick="@(() => ViewItem(item))"
+                                                           Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none;">
+                                                    View
+                                                </MudButton>
+
+                                                @if (_itemToComplete == item)
+                                                {
+                                                    <MudButton Variant="Variant.Text"
+                                                               Size="Size.Small"
+                                                               OnClick="@(() => MarkDone(item))"
+                                                               Style="color: #10B981; text-transform: none;">
+                                                        Confirm done
+                                                    </MudButton>
+
+                                                    <MudButton Variant="Variant.Text"
+                                                               Size="Size.Small"
+                                                               OnClick="CancelMarkDone"
+                                                               Style="color: #94A3B8; text-transform: none;">
+                                                        Cancel
+                                                    </MudButton>
+                                                }
+                                                else
+                                                {
+                                                    <MudButton Variant="Variant.Text"
+                                                               Size="Size.Small"
+                                                               OnClick="@(() => RequestMarkDone(item))"
+                                                               Style="color: #10B981; text-transform: none;">
+                                                        Mark done
+                                                    </MudButton>
+                                                }
+                                            </MudStack>
+
+                                        </MudStack>
+                                    </MudPaper>
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    }
+                </MudStack>
+            }
         }
     </MudStack>
 </MudContainer>
@@ -426,6 +460,37 @@
 
     // The list lives in the shared WishlistService.
     private IReadOnlyList<WishlistItem> WishlistItems => WishlistStore.Items;
+
+    // Hearted from the Marketplace vs. added by hand
+    private int MarketplaceCount => WishlistItems.Count(i => i.MarketplaceItemId.HasValue);
+    private int MyCount => WishlistItems.Count(i => !i.MarketplaceItemId.HasValue);
+
+    private IEnumerable<(string Title, string Subtitle, string Icon, string EmptyText, IReadOnlyList<WishlistItem> Items)> Buckets
+    {
+        get
+        {
+            var fromMarketplace = WishlistItems.Where(i => i.MarketplaceItemId.HasValue).ToList();
+            var addedByMe = WishlistItems.Where(i => !i.MarketplaceItemId.HasValue).ToList();
+
+            return new (string, string, string, string, IReadOnlyList<WishlistItem>)[]
+            {
+                (
+                    "FROM THE MARKETPLACE",
+                    "Items you hearted in the Marketplace. Tap the heart to remove them.",
+                    Icons.Material.Filled.Storefront,
+                    "Heart an item in the Marketplace and it will show up here.",
+                    fromMarketplace
+                ),
+                (
+                    "ADDED BY YOU",
+                    "Items you added to your wishlist yourself.",
+                    Icons.Material.Filled.Edit,
+                    "Use \"Add item\" to add something you want that isn't on the Marketplace.",
+                    addedByMe
+                )
+            };
+        }
+    }
 
     // Lets the CSS turn the + icon into an x while the form is open.
     private string AddButtonClass => _showAddForm ? "wishlist-add-btn is-open" : "wishlist-add-btn";
@@ -593,3 +658,5 @@
             Severity.Success);
     }
 }
+
+    
