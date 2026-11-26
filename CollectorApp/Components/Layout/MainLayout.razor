@@ -9,6 +9,8 @@
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject CurrencyService Currency
+@inject PriceAutoRefreshService AutoRefresh
 @implements IAsyncDisposable
 
 <style>
@@ -18,7 +20,7 @@
     .mud-nav-link { --mud-ripple-color: #E2B857 !important; }
     .mud-nav-link:focus, .mud-nav-link:active { outline: none !important; box-shadow: none !important; }
 
-    /* Sidebar Logout Button (Dashboard Theme Match) */
+    /* Sidebar Action & Logout Buttons (Dashboard Theme Match) */
     .logout-btn {
         width: 100%;
         display: flex;
@@ -50,6 +52,62 @@
     .logout-btn:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+    }
+
+    /* Currency On/Off Slider Row */
+    .currency-slider-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 12px;
+        border-radius: 8px;
+        border: 1px solid #2D2D34;
+        background-color: #121214;
+        color: #94A3B8;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        user-select: none;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .currency-slider-row:hover {
+        border-color: #E2B857;
+        background-color: #1A1A1E;
+    }
+
+    .vault-switch-track {
+        position: relative;
+        width: 36px;
+        height: 20px;
+        border-radius: 999px;
+        background-color: #1E293B;
+        border: 1px solid #334155;
+        transition: background-color 0.2s ease, border-color 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .vault-switch-track.on {
+        background-color: rgba(226, 184, 87, 0.25);
+        border-color: #E2B857;
+    }
+
+    .vault-switch-thumb {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background-color: #94A3B8;
+        transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    .vault-switch-track.on .vault-switch-thumb {
+        transform: translateX(16px);
+        background-color: #E2B857;
     }
 
     /* Native Windows Caption Controls */
@@ -205,7 +263,23 @@
                     </MudNavMenu>
                 </div>
 
-                <div style="margin-top: auto; padding: 12px;">
+                <div style="margin-top: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+                    <div role="switch"
+                         aria-checked="@Currency.IsPhp"
+                         tabindex="0"
+                         class="currency-slider-row"
+                         @onclick="@(() => Currency.ToggleCurrency())"
+                         title="Switch between USD and PHP">
+                        <span style="display: flex; align-items: center; gap: 8px; color: @(Currency.IsPhp ? "#E2B857" : "#94A3B8");">
+                            <MudIcon Icon="@Icons.Material.Outlined.CurrencyExchange" Style="font-size: 17px;" />
+                            <span>@(Currency.IsPhp ? "PHP" : "USD")</span>
+                        </span>
+
+                        <span class="vault-switch-track @(Currency.IsPhp ? "on" : "")">
+                            <span class="vault-switch-thumb"></span>
+                        </span>
+                    </div>
+
                     <button type="button" class="logout-btn" disabled="@_isLoggingOut" @onclick="HandleLogout">
                         <MudIcon Icon="@Icons.Material.Outlined.Logout" Style="font-size: 18px;" />
                         <span>@(_isLoggingOut ? "LOGGING OUT..." : "LOG OUT")</span>
@@ -281,6 +355,10 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
+        AutoRefresh.Start();
+        _ = Currency.RefreshExchangeRateAsync();
+
         WindowService.OnWindowRestored += ResetWindowAnimation;
 
         _profileService = Services.GetService(typeof(ProfileService)) as ProfileService;
@@ -329,6 +407,11 @@
         {
             // Keep the email-based fallback name.
         }
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
     }
 
     // Refreshes the sidebar name, photo, and role after profile or role changes.
@@ -402,6 +485,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
         WindowService.OnWindowRestored -= ResetWindowAnimation;
 
         if (_profileService != null)

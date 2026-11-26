@@ -6,9 +6,12 @@
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
 @inject PortfolioService PortfolioService
+@inject CurrencyService Currency
+@inject PriceAutoRefreshService AutoRefresh
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject WishlistService Wishlist
+@implements IDisposable
 
 <div class="dashboard-container">
     <!-- Header & Search/Filter Controls -->
@@ -148,13 +151,13 @@
                                 <div>
                                     <span style="font-size: 0.65rem; color: #64748B; text-transform: uppercase;">Asking Price</span>
                                     <div style="font-weight: 700; color: #E2B857; font-size: 1rem;">
-                                        @(item.AskingPrice.HasValue ? $"${item.AskingPrice.Value:N2}" : "Open to Offers")
+                                        @Currency.FormatUsd(item.AskingPrice, "Open to Offers")
                                     </div>
                                 </div>
                                 <div>
                                     <span style="font-size: 0.65rem; color: #64748B; text-transform: uppercase;">Est. Market Value</span>
                                     <div style="font-weight: 700; color: #10b981; font-size: 1rem;">
-                                        @(item.EstimatedMarketPrice.HasValue ? $"${item.EstimatedMarketPrice.Value:N2}" : "Unrated")
+                                        @Currency.FormatUsd(item.EstimatedMarketPrice, "Unrated")
                                     </div>
                                 </div>
                             </div>
@@ -193,7 +196,7 @@
             <h2 style="margin: 0 0 0.5rem 0; color: #fff; font-size: 1.25rem;">Propose Meetup</h2>
             <p style="font-size: 0.8rem; color: #94A3B8; margin: 0 0 1.25rem 0;">
                 Requesting <strong style="color: #E2B857;">@_targetItem.Title</strong>
-                @(_targetItem.AskingPrice.HasValue ? $"(${_targetItem.AskingPrice.Value:N2})" : "")
+                @(_targetItem.AskingPrice.HasValue ? $"({Currency.FormatUsd(_targetItem.AskingPrice)})" : "")
             </p>
 
             <!-- Proposal Type Choice: Trade with Portfolio Item OR Buy with Cash -->
@@ -256,7 +259,7 @@
                                         </div>
                                     </div>
                                     <span style="font-size: 0.78rem; color: #10b981; font-weight: 700;">
-                                        @(myItem.EstimatedMarketPrice.HasValue ? $"${myItem.EstimatedMarketPrice.Value:N2}" : "")
+                                        @Currency.FormatUsd(myItem.EstimatedMarketPrice, "")
                                     </span>
                                 </div>
                             }
@@ -268,7 +271,7 @@
             {
                 <div style="font-size: 0.8rem; color: #94A3B8; padding: 0.75rem 1rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 1rem;">
                     Cash purchase meetup selected
-                    @(_targetItem.AskingPrice.HasValue ? $" — Asking price: ${_targetItem.AskingPrice.Value:N2}" : " — Open to offers").
+                    @(_targetItem.AskingPrice.HasValue ? $" — Asking price: {Currency.FormatUsd(_targetItem.AskingPrice)}" : " — Open to offers").
                 </div>
             }
 
@@ -350,7 +353,29 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
+        AutoRefresh.AutoRefreshCompleted += HandleAutoRefreshCompleted;
         await LoadMarketplace();
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleAutoRefreshCompleted()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadMarketplace();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
+        AutoRefresh.AutoRefreshCompleted -= HandleAutoRefreshCompleted;
     }
 
     private void ToggleIncludeOwnListings()

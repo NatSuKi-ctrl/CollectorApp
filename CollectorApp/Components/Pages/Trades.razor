@@ -6,7 +6,10 @@
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
 @inject ProfileService ProfileService
+@inject CurrencyService Currency
+@inject PriceAutoRefreshService AutoRefresh
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <div class="dashboard-container">
     <div class="dashboard-header">
@@ -14,7 +17,7 @@
             <h1 class="dashboard-title">Trade Proposals</h1>
             <p class="dashboard-subtitle">
                 @(_canReceiveProposals
-                    ? "Review incoming meetup offers on your listings and track proposals you've sent."
+                    ? "Compare incoming offers on your listings and track proposals you've sent."
                     : "Track trade and cash meetup proposals you've sent.")
             </p>
         </div>
@@ -63,7 +66,7 @@
     }
     else
     {
-        <!-- Seller / Admin View: Incoming + Sent Proposals -->
+        <!-- Seller / Admin View: Incoming (Comparable) + Sent Proposals -->
         <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-4"
                  Style="background-color: transparent;">
             <MudTabPanel Text="@($"Incoming Proposals ({_incomingTrades.Count})")" Icon="@Icons.Material.Outlined.MoveToInbox">
@@ -73,7 +76,7 @@
                         <MudIcon Icon="@Icons.Material.Outlined.SwapHoriz" Size="Size.Large" Style="color: #475569; font-size: 44px; margin-bottom: 12px;" />
                         <div style="color: #94A3B8; font-size: 1.05rem; font-weight: 700;">No incoming trade proposals yet</div>
                         <div style="color: #64748B; font-size: 0.85rem; margin-top: 6px;">
-                            When buyers propose a trade or cash meetup on your listed items, they will appear here.
+                            When buyers propose a trade or cash meetup on your listed items, they will appear here so you can compare offers.
                         </div>
                     </div>
                 }
@@ -138,6 +141,8 @@
         public List<ItemModel> RequestedItems { get; set; } = new();
         public List<ItemModel> OfferedItems { get; set; } = new();
         public string CounterpartyName { get; set; } = "Collector";
+        public decimal TotalOfferedMarketValue => OfferedItems.Sum(i => i.EstimatedMarketPrice ?? 0m);
+        public int CompetingPendingOfferCount { get; set; }
     }
 
     private bool _isLoading = true;
@@ -149,8 +154,32 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
+        AutoRefresh.AutoRefreshCompleted += HandleAutoRefreshCompleted;
+
         await RefreshRoleAsync();
         await LoadTradesAsync();
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleAutoRefreshCompleted()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshRoleAsync();
+            await LoadTradesAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
+        AutoRefresh.AutoRefreshCompleted -= HandleAutoRefreshCompleted;
     }
 
     private async Task RefreshRoleAsync()
@@ -184,13 +213,32 @@
                 return;
             }
 
+            try
+            {
+                await SupabaseClient.Rpc("cleanup_expired_declined_trades", new Dictionary<string, object>());
+            }
+            catch
+            {
+                // Ignore if RPC is not deployed yet; client-side 5m filter still applies
+            }
+
             var tradesRes = await SupabaseClient
                 .From<TradeModel>()
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
                 .Get();
 
+            var fiveMinutesAgo = DateTimeOffset.UtcNow.AddMinutes(-5);
+
             var trades = tradesRes.Models
                 .Where(t => t.ReceiverId == uid || t.ProposerId == uid)
+                .Where(t =>
+                {
+                    var st = (t.Status ?? "PENDING").Trim().ToUpperInvariant();
+                    if (st is not ("DECLINED" or "REJECTED"))
+                        return true;
+
+                    return t.CreatedAt > fiveMinutesAgo;
+                })
                 .ToList();
 
             if (!trades.Any())
@@ -209,6 +257,21 @@
             var tradeItemsByTrade = tradeItemsRes.Models
                 .GroupBy(ti => ti.TradeId)
                 .ToDictionary(g => g.Key, g => g.ToList());
+
+            // Count pending offers per requested item for side-by-side comparison
+            var pendingTrades = trades
+                .Where(t => string.Equals((t.Status ?? "PENDING").Trim(), "PENDING", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            var pendingCountByRequestedItem = new Dictionary<Guid, int>();
+            foreach (var pt in pendingTrades)
+            {
+                var pLinks = tradeItemsByTrade.GetValueOrDefault(pt.Id) ?? new List<TradeItemModel>();
+                foreach (var reqId in pLinks.Where(l => l.OfferedByUserId == pt.ReceiverId).Select(l => l.ItemId).Distinct())
+                {
+                    pendingCountByRequestedItem[reqId] = pendingCountByRequestedItem.GetValueOrDefault(reqId) + 1;
+                }
+            }
 
             var incoming = new List<TradeViewModel>();
             var outgoing = new List<TradeViewModel>();
@@ -231,12 +294,17 @@
                 var otherUserId = isIncoming ? trade.ProposerId : trade.ReceiverId;
                 var counterparty = profilesById.GetValueOrDefault(otherUserId)?.Username ?? "Collector";
 
+                var competingCount = requested.Any()
+                    ? requested.Max(r => pendingCountByRequestedItem.GetValueOrDefault(r.Id))
+                    : 0;
+
                 var vm = new TradeViewModel
                 {
                     Trade = trade,
                     RequestedItems = requested,
                     OfferedItems = offered,
-                    CounterpartyName = counterparty
+                    CounterpartyName = counterparty,
+                    CompetingPendingOfferCount = competingCount
                 };
 
                 if (isIncoming)
@@ -274,8 +342,8 @@
 
             var message = action switch
             {
-                "ACCEPT" => "Trade accepted! Coordinate your meetup details.",
-                "DECLINE" => "Trade proposal declined.",
+                "ACCEPT" => "Offer accepted! Other pending offers were declined and the listing was removed from Marketplace.",
+                "DECLINE" => "Offer declined. It will auto-delete after 5 minutes.",
                 "CANCEL" => "Trade proposal cancelled.",
                 "COMPLETE" => "Trade marked as completed!",
                 _ => "Trade updated."
@@ -303,7 +371,7 @@
         {
             "ACCEPTED" => "#10B981",
             "COMPLETED" => "#38BDF8",
-            "DECLINED" or "CANCELLED" => "#EF4444",
+            "DECLINED" or "REJECTED" or "CANCELLED" => "#EF4444",
             _ => "#E2B857"
         };
 
@@ -319,9 +387,18 @@
                         </div>
                     </div>
 
-                    <span style="padding: 3px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; color: @badgeColor; border: 1px solid @badgeColor; background: rgba(15, 23, 42, 0.7);">
-                        @status
-                    </span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        @if (isIncoming && status == "PENDING" && vm.CompetingPendingOfferCount > 1)
+                        {
+                            <span style="padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: 700; color: #E2B857; border: 1px solid rgba(226,184,87,0.45); background: rgba(226,184,87,0.12);">
+                                @vm.CompetingPendingOfferCount Offers
+                            </span>
+                        }
+
+                        <span style="padding: 3px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; color: @badgeColor; border: 1px solid @badgeColor; background: rgba(15, 23, 42, 0.7);">
+                            @status
+                        </span>
+                    </div>
                 </div>
 
                 <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px; padding: 0.75rem; margin-bottom: 0.9rem;">
@@ -353,16 +430,25 @@
                                 <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600;">@item.Title</span>
                             </div>
                             <span style="color: #E2B857; font-size: 0.78rem; font-weight: 700;">
-                                @(item.AskingPrice.HasValue ? $"${item.AskingPrice.Value:N2}" : "Offer")
+                                @Currency.FormatUsd(item.AskingPrice, "Offer")
                             </span>
                         </div>
                     }
                 </div>
 
                 <div>
-                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; margin-bottom: 4px;">
-                        @(isIncoming ? "Buyer's Offer" : "Your Offer")
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <span style="font-size: 0.7rem; color: #64748B; text-transform: uppercase;">
+                            @(isIncoming ? "Buyer's Offer" : "Your Offer")
+                        </span>
+                        @if (vm.OfferedItems.Any())
+                        {
+                            <span style="font-size: 0.7rem; color: #10B981; font-weight: 700;">
+                                Offer Value: @Currency.FormatUsd(vm.TotalOfferedMarketValue)
+                            </span>
+                        }
                     </div>
+
                     @if (!vm.OfferedItems.Any())
                     {
                         <div style="font-size: 0.8rem; color: #94A3B8; padding: 8px 10px; background: #121214; border: 1px dashed #2D2D34; border-radius: 8px;">
@@ -382,7 +468,7 @@
                                     <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600;">@offer.Title</span>
                                 </div>
                                 <span style="color: #10B981; font-size: 0.78rem; font-weight: 700;">
-                                    @(offer.EstimatedMarketPrice.HasValue ? $"${offer.EstimatedMarketPrice.Value:N2}" : "")
+                                    @Currency.FormatUsd(offer.EstimatedMarketPrice, "")
                                 </span>
                             </div>
                         }

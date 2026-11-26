@@ -73,6 +73,7 @@
         }
     </style>
 
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         window.vaultCharts = window.vaultCharts || {};
 
@@ -125,124 +126,137 @@
             }
         };
 
-        window.vaultCharts.renderPriceHistory = function (canvasId, labels, marketValues, directions, subtitles) {
-            const canvas = document.getElementById(canvasId);
-            if (!canvas || typeof Chart === "undefined") return;
+        window.vaultCharts.renderPriceHistory = function (canvasId, labels, marketValues, directions, subtitles, currencySymbol) {
+            const symbol = currencySymbol || "$";
 
-            if (window.vaultCharts[canvasId]) {
-                window.vaultCharts[canvasId].destroy();
-            }
+            const draw = () => {
+                const canvas = document.getElementById(canvasId);
+                if (!canvas || typeof Chart === "undefined") return;
 
-            const ctx = canvas.getContext("2d");
-            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.parentElement ? canvas.parentElement.clientHeight : 250);
-            gradient.addColorStop(0, "rgba(226, 184, 87, 0.24)");
-            gradient.addColorStop(0.75, "rgba(226, 184, 87, 0.04)");
-            gradient.addColorStop(1, "rgba(226, 184, 87, 0.0)");
+                const rect = canvas.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) {
+                    requestAnimationFrame(draw);
+                    return;
+                }
 
-            const dirList = directions || [];
-            const pointColors = dirList.map(d => d === "down" ? "#EF4444" : (d === "up" ? "#10B981" : "#E2B857"));
-            const pointRadii = dirList.map(d => d === "down" || d === "up" ? 4.5 : 3);
+                if (window.vaultCharts[canvasId]) {
+                    window.vaultCharts[canvasId].destroy();
+                }
 
-            window.vaultCharts[canvasId] = new Chart(ctx, {
-                type: "line",
-                plugins: [vaultCrosshairPlugin],
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: "Portfolio Value",
-                        data: marketValues,
-                        borderColor: "#E2B857",
-                        backgroundColor: gradient,
-                        pointBackgroundColor: pointColors,
-                        pointBorderColor: "#121214",
-                        pointBorderWidth: 1.5,
-                        pointRadius: pointRadii,
-                        pointHoverRadius: 6,
-                        borderWidth: 2,
-                        tension: 0.28,
-                        fill: true
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    animation: { duration: 250 },
-                    interaction: {
-                        mode: "index",
-                        intersect: false
+                const ctx = canvas.getContext("2d");
+                const gradient = ctx.createLinearGradient(0, 0, 0, rect.height || 250);
+                gradient.addColorStop(0, "rgba(226, 184, 87, 0.24)");
+                gradient.addColorStop(0.75, "rgba(226, 184, 87, 0.04)");
+                gradient.addColorStop(1, "rgba(226, 184, 87, 0.0)");
+
+                const safeValues = (marketValues || []).map(v => Number(v || 0));
+                const dirList = directions || [];
+                const pointColors = dirList.map(d => d === "down" ? "#EF4444" : (d === "up" ? "#10B981" : "#E2B857"));
+                const pointRadii = dirList.map(d => d === "down" || d === "up" ? 4.5 : 3);
+
+                window.vaultCharts[canvasId] = new Chart(ctx, {
+                    type: "line",
+                    plugins: [vaultCrosshairPlugin],
+                    data: {
+                        labels: labels || [],
+                        datasets: [{
+                            label: "Portfolio Value",
+                            data: safeValues,
+                            borderColor: "#E2B857",
+                            backgroundColor: gradient,
+                            pointBackgroundColor: pointColors,
+                            pointBorderColor: "#121214",
+                            pointBorderWidth: 1.5,
+                            pointRadius: pointRadii,
+                            pointHoverRadius: 6,
+                            borderWidth: 2,
+                            tension: 0.28,
+                            fill: true
+                        }]
                     },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            enabled: true,
-                            displayColors: false,
-                            backgroundColor: "rgba(18, 18, 20, 0.95)",
-                            titleColor: "#F4F4F6",
-                            bodyColor: "#94A3B8",
-                            borderColor: "#2D2D34",
-                            borderWidth: 1,
-                            padding: 10,
-                            cornerRadius: 10,
-                            titleFont: { size: 14, weight: "700" },
-                            bodyFont: { size: 11 },
-                            callbacks: {
-                                title: function (items) {
-                                    if (!items.length) return "";
-                                    const val = Number(items[0].parsed.y || 0);
-                                    return "$" + val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                                },
-                                label: function (item) {
-                                    const idx = item.dataIndex;
-                                    const dateStr = item.label || "";
-                                    const sub = (subtitles && subtitles[idx]) ? ` · ${subtitles[idx]}` : "";
-                                    const d = dirList[idx] || "flat";
-                                    const trendLabel = d === "up" ? " · Went Up" : (d === "down" ? " · Went Down" : " · Unchanged");
-                                    return `${dateStr}${sub}${trendLabel}`;
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 250 },
+                        interaction: {
+                            mode: "index",
+                            intersect: false
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                enabled: true,
+                                displayColors: false,
+                                backgroundColor: "rgba(18, 18, 20, 0.95)",
+                                titleColor: "#F4F4F6",
+                                bodyColor: "#94A3B8",
+                                borderColor: "#2D2D34",
+                                borderWidth: 1,
+                                padding: 10,
+                                cornerRadius: 10,
+                                titleFont: { size: 14, weight: "700" },
+                                bodyFont: { size: 11 },
+                                callbacks: {
+                                    title: function (items) {
+                                        if (!items.length) return "";
+                                        const val = Number(items[0].parsed.y || 0);
+                                        return symbol + val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                    },
+                                    label: function (item) {
+                                        const idx = item.dataIndex;
+                                        const dateStr = item.label || "";
+                                        const sub = (subtitles && subtitles[idx]) ? ` · ${subtitles[idx]}` : "";
+                                        const d = dirList[idx] || "flat";
+                                        const trendLabel = d === "up" ? " · Went Up" : (d === "down" ? " · Went Down" : " · Unchanged");
+                                        return `${dateStr}${sub}${trendLabel}`;
+                                    }
                                 }
                             }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            grid: { display: false },
-                            border: { display: false },
-                            ticks: {
-                                color: "#64748B",
-                                font: { size: 11 },
-                                maxTicksLimit: 7
-                            }
                         },
-                        y: {
-                            position: "left",
-                            border: { display: false },
-                            grid: {
-                                color: "rgba(45, 45, 52, 0.45)",
-                                tickBorderDash: [3, 3]
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                border: { display: false },
+                                ticks: {
+                                    color: "#64748B",
+                                    font: { size: 11 },
+                                    maxTicksLimit: 7
+                                }
                             },
-                            ticks: {
-                                color: "#64748B",
-                                font: { size: 11 },
-                                maxTicksLimit: 5,
-                                callback: function (val) {
-                                    const n = Number(val);
-                                    if (Math.abs(n) >= 1000) {
-                                        return "$" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+                            y: {
+                                position: "left",
+                                border: { display: false },
+                                grid: {
+                                    color: "rgba(45, 45, 52, 0.45)",
+                                    tickBorderDash: [3, 3]
+                                },
+                                ticks: {
+                                    color: "#64748B",
+                                    font: { size: 11 },
+                                    maxTicksLimit: 5,
+                                    callback: function (val) {
+                                        const n = Number(val);
+                                        if (Math.abs(n) >= 1000) {
+                                            return symbol + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+                                        }
+                                        return symbol + n.toFixed(0);
                                     }
-                                    return "$" + n.toFixed(0);
                                 }
                             }
                         }
                     }
-                }
-            });
+                });
 
-            window.vaultCharts[canvasId].config._directions = dirList;
+                window.vaultCharts[canvasId].config._directions = dirList;
+            };
+
+            requestAnimationFrame(draw);
         };
 
         window.renderPortfolioChart = function (canvasId, labels, data) {
             const dirs = (data || []).map(() => "flat");
             const subs = (labels || []).map(() => "");
-            window.vaultCharts.renderPriceHistory(canvasId, labels, data, dirs, subs);
+            window.vaultCharts.renderPriceHistory(canvasId, labels, data, dirs, subs, "$");
         };
     </script>
 </head>

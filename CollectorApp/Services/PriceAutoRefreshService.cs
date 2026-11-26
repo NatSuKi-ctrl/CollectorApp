@@ -14,8 +14,7 @@ public sealed class PriceAutoRefreshService : IDisposable
     private Task? _loopTask;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
 
-    public bool IsAutoSyncEnabled { get; set; } = true;
-    public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(5);
+    public TimeSpan Interval { get; } = TimeSpan.FromHours(1);
     public DateTimeOffset? LastAutoRefreshAt { get; private set; }
 
     public event Action? AutoRefreshCompleted;
@@ -57,16 +56,12 @@ public sealed class PriceAutoRefreshService : IDisposable
 
     private async Task RunLoopAsync(CancellationToken ct)
     {
-        // Initial FX rate pull on start
         await _currencyService.RefreshExchangeRateAsync();
 
         try
         {
             while (_timer != null && await _timer.WaitForNextTickAsync(ct))
             {
-                if (!IsAutoSyncEnabled)
-                    continue;
-
                 await RefreshNowAsync(syncMarketPrices: true, ct);
             }
         }
@@ -84,6 +79,15 @@ public sealed class PriceAutoRefreshService : IDisposable
         try
         {
             await _currencyService.RefreshExchangeRateAsync();
+
+            try
+            {
+                await _supabase.Rpc("cleanup_expired_declined_trades", new Dictionary<string, object>());
+            }
+            catch
+            {
+                // Ignore if RPC isn't deployed yet
+            }
 
             var user = _supabase.Auth.CurrentUser;
             if (syncMarketPrices && user != null && Guid.TryParse(user.Id, out var userId))
@@ -110,7 +114,7 @@ public sealed class PriceAutoRefreshService : IDisposable
         }
         catch
         {
-            // Avoid crashing background refresh on mobile network drops
+            // Keep app resilient on mobile network hiccups
         }
         finally
         {

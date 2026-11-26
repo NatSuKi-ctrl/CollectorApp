@@ -4,9 +4,12 @@
 @using CollectorApp.Services
 @inject Supabase.Client SupabaseClient
 @inject PortfolioService PortfolioService
+@inject CurrencyService Currency
+@inject PriceAutoRefreshService AutoRefresh
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <style>
     .range-pill {
@@ -42,6 +45,9 @@
         </div>
 
         <div class="btn-group">
+            <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary" disabled="@_isSyncing">
+                @(_isSyncing ? "Syncing..." : "Sync Prices")
+            </button>
             <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary">
                 Portfolio
             </button>
@@ -71,14 +77,14 @@
             <MudItem xs="12" sm="6" md="3">
                 <div class="metric-card" style="padding: 1.15rem 1.25rem;">
                     <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Est. Market Value</div>
-                    <div style="font-size: 1.6rem; font-weight: 700; color: #10B981; margin-top: 4px;">$@TotalMarketValue.ToString("N2")</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; color: #10B981; margin-top: 4px;">@Currency.FormatUsd(TotalMarketValue)</div>
                 </div>
             </MudItem>
 
             <MudItem xs="12" sm="6" md="3">
                 <div class="metric-card" style="padding: 1.15rem 1.25rem;">
                     <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Cost Basis</div>
-                    <div style="font-size: 1.6rem; font-weight: 700; color: #E2B857; margin-top: 4px;">$@TotalPurchaseValue.ToString("N2")</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; color: #E2B857; margin-top: 4px;">@Currency.FormatUsd(TotalPurchaseValue)</div>
                 </div>
             </MudItem>
 
@@ -90,18 +96,18 @@
             </MudItem>
         </MudGrid>
 
-        <!-- Trading-Style Valuation & Price Drop Graph -->
+        <!-- Trading-Style Portfolio Valuation & Price Drop Graph -->
         <div class="metric-card mb-5" style="padding: 1.35rem;">
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 1rem;">
                 <div>
                     <div style="font-size: 0.72rem; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600;">
-                        Vault Valuation
+                        Total Portfolio Valuation
                     </div>
-                    <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 2px;">
-                        <span style="font-size: 1.75rem; font-weight: 700; color: #F4F4F6;">$@DisplayedValuation.ToString("N2")</span>
-                        <span style="font-size: 0.75rem; color: #E2B857; font-weight: 600;">USD</span>
-                        <span style="font-size: 0.75rem; color: #EF4444; font-weight: 600; margin-left: 6px;">
-                            · @_priceHistory.Count(h => h.IsPriceDrop) price @( _priceHistory.Count(h => h.IsPriceDrop) == 1 ? "drop" : "drops" )
+                    <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 2px;">
+                        <span style="font-size: 1.75rem; font-weight: 700; color: #F4F4F6;">@Currency.FormatUsd(DisplayedValuation)</span>
+                        <span style="font-size: 0.75rem; color: #E2B857; font-weight: 600;">@Currency.SelectedCurrency</span>
+                        <span style="font-size: 0.75rem; color: #EF4444; font-weight: 600; margin-left: 4px;">
+                            · @_priceHistory.Count(h => h.IsPriceDrop) price @(_priceHistory.Count(h => h.IsPriceDrop) == 1 ? "drop" : "drops")
                         </span>
                     </div>
                 </div>
@@ -175,7 +181,7 @@
                                             {
                                                 <span>·</span>
                                                 <span style="color: #EF4444; font-weight: 700;">
-                                                    Drop: -$@Math.Abs(latestDrop.PriceDelta.Value).ToString("N2")
+                                                    Drop: @Currency.FormatDeltaFromUsd(latestDrop.PriceDelta, forceNegativeSign: true)
                                                 </span>
                                             }
                                         </div>
@@ -183,12 +189,12 @@
 
                                     <div style="text-align: right; flex-shrink: 0;">
                                         <div style="font-weight: 700; font-size: 0.88rem; color: @(item.EstimatedMarketPrice.HasValue ? "#10B981" : "#64748B");">
-                                            @(item.EstimatedMarketPrice.HasValue ? $"${item.EstimatedMarketPrice.Value:N2}" : "Pending")
+                                            @Currency.FormatUsd(item.EstimatedMarketPrice, "Pending")
                                         </div>
                                         @if (item.PurchasePrice.HasValue)
                                         {
                                             <div style="font-size: 0.7rem; color: #64748B;">
-                                                Paid $@item.PurchasePrice.Value.ToString("N2")
+                                                Paid @Currency.FormatUsd(item.PurchasePrice)
                                             </div>
                                         }
                                     </div>
@@ -221,13 +227,13 @@
                                     <div style="min-width: 0;">
                                         <div style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@title</div>
                                         <div style="color: #64748B; font-size: 0.7rem;">
-                                            @(drop.OldMarketPrice.HasValue ? $"${drop.OldMarketPrice.Value:N2}" : "—")
+                                            @Currency.FormatUsd(drop.OldMarketPrice, "—")
                                             →
-                                            @(drop.NewMarketPrice.HasValue ? $"${drop.NewMarketPrice.Value:N2}" : "—")
+                                            @Currency.FormatUsd(drop.NewMarketPrice, "—")
                                         </div>
                                     </div>
                                     <span style="color: #EF4444; font-weight: 700; font-size: 0.82rem; flex-shrink: 0;">
-                                        -@((drop.PriceDelta.HasValue ? Math.Abs(drop.PriceDelta.Value) : 0m).ToString("N2"))
+                                        @Currency.FormatDeltaFromUsd(drop.PriceDelta, forceNegativeSign: true)
                                     </span>
                                 </div>
                             }
@@ -257,7 +263,7 @@
                                         <div style="color: #64748B; font-size: 0.72rem;">@grp.Count @(grp.Count == 1 ? "item" : "items")</div>
                                     </div>
                                     <div style="color: #E2B857; font-weight: 700; font-size: 0.85rem;">
-                                        $@grp.MarketValue.ToString("N2")
+                                        @Currency.FormatUsd(grp.MarketValue)
                                     </div>
                                 </div>
                             }
@@ -271,8 +277,14 @@
 
 @code {
     private sealed record CategoryRow(string Category, int Count, decimal MarketValue);
+    private sealed record PortfolioChartPoint(
+        DateTimeOffset Timestamp,
+        decimal TotalUsdValue,
+        string Direction,
+        string Subtitle);
 
     private bool _isLoading = true;
+    private bool _isSyncing = false;
     private bool _shouldRenderChart = false;
     private int _rangeDays = 30; // 7, 30, or 0 (ALL)
     private string _selectedItemFilter = "ALL";
@@ -310,6 +322,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
+        AutoRefresh.AutoRefreshCompleted += HandleAutoRefreshCompleted;
         await LoadDashboardAsync();
     }
 
@@ -319,6 +333,49 @@
         {
             _shouldRenderChart = false;
             await DrawChartAsync();
+        }
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            if (!_isLoading)
+            {
+                await DrawChartAsync();
+            }
+        });
+    }
+
+    private void HandleAutoRefreshCompleted()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadDashboardAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task SyncNowAsync()
+    {
+        if (_isSyncing)
+            return;
+
+        _isSyncing = true;
+        try
+        {
+            await AutoRefresh.RefreshNowAsync(syncMarketPrices: true);
+            await LoadDashboardAsync();
+            Snackbar.Add("Vault prices and exchange rate synced.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Sync failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSyncing = false;
         }
     }
 
@@ -349,13 +406,21 @@
 
             _items = await PortfolioService.GetUserItemsAsync(userId) ?? new List<ItemModel>();
 
-            var historyRes = await SupabaseClient
-                .From<PriceHistoryModel>()
-                .Where(x => x.UserId == userId)
-                .Order("recorded_at", Supabase.Postgrest.Constants.Ordering.Descending)
-                .Get();
+            try
+            {
+                var historyRes = await SupabaseClient
+                    .From<PriceHistoryModel>()
+                    .Where(x => x.UserId == userId)
+                    .Order("recorded_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                    .Get();
 
-            _priceHistory = historyRes.Models;
+                _priceHistory = historyRes.Models;
+            }
+            catch
+            {
+                _priceHistory = new List<PriceHistoryModel>();
+            }
+
             _shouldRenderChart = true;
         }
         catch (Exception ex)
@@ -370,52 +435,125 @@
 
     private async Task DrawChartAsync()
     {
-        IEnumerable<PriceHistoryModel> source = _priceHistory;
+        var symbol = Currency.IsPhp ? "₱" : "$";
+        var cutoff = _rangeDays > 0 ? DateTimeOffset.UtcNow.AddDays(-_rangeDays) : DateTimeOffset.MinValue;
 
-        if (_selectedItemFilter != "ALL" && Guid.TryParse(_selectedItemFilter, out var filterItemId))
-        {
-            source = source.Where(h => h.ItemId == filterItemId);
-        }
+        Guid filterItemId = Guid.Empty;
+        var hasSingleItemFilter = _selectedItemFilter != "ALL" && Guid.TryParse(_selectedItemFilter, out filterItemId);
 
-        if (_rangeDays > 0)
-        {
-            var cutoff = DateTimeOffset.UtcNow.AddDays(-_rangeDays);
-            source = source.Where(h => h.RecordedAt >= cutoff);
-        }
+        var itemsInScope = hasSingleItemFilter
+            ? _items.Where(i => i.Id == filterItemId).ToList()
+            : _items.ToList();
 
-        var ordered = source
-            .Where(h => h.NewMarketPrice.HasValue)
-            .OrderBy(h => h.RecordedAt)
-            .ToList();
+        var historyInScope = hasSingleItemFilter
+            ? _priceHistory.Where(h => h.ItemId == filterItemId).ToList()
+            : _priceHistory.ToList();
+
+        var currentPricesByItem = itemsInScope
+            .Where(i => i.EstimatedMarketPrice.HasValue)
+            .ToDictionary(i => i.Id, i => i.EstimatedMarketPrice!.Value);
 
         var titlesById = _items.ToDictionary(i => i.Id, i => i.Title);
 
-        if (!ordered.Any() && _items.Any())
-        {
-            var fallbackItems = _selectedItemFilter != "ALL" && Guid.TryParse(_selectedItemFilter, out var itemGuid)
-                ? _items.Where(i => i.Id == itemGuid && i.EstimatedMarketPrice.HasValue)
-                : _items.Where(i => i.EstimatedMarketPrice.HasValue);
+        var descendingEvents = historyInScope
+            .Where(h => h.NewMarketPrice.HasValue)
+            .OrderByDescending(h => h.RecordedAt)
+            .ToList();
 
-            var fbList = fallbackItems.ToList();
-            if (fbList.Any())
+        var pointsNewestFirst = new List<PortfolioChartPoint>();
+        decimal runningTotalUsd = currentPricesByItem.Values.Sum();
+
+        if (descendingEvents.Any())
+        {
+            var workingPrices = new Dictionary<Guid, decimal>(currentPricesByItem);
+            var now = DateTimeOffset.UtcNow;
+
+            if (now >= cutoff)
             {
-                await JS.InvokeVoidAsync(
-                    "vaultCharts.renderPriceHistory",
-                    "vaultPriceChart",
-                    fbList.Select(i => i.Title).ToArray(),
-                    fbList.Select(i => i.EstimatedMarketPrice!.Value).ToArray(),
-                    fbList.Select(_ => false).ToArray(),
-                    fbList.Select(i => i.Category ?? "Vault").ToArray());
-                return;
+                pointsNewestFirst.Add(new PortfolioChartPoint(
+                    now,
+                    Math.Max(0m, runningTotalUsd),
+                    "flat",
+                    hasSingleItemFilter ? (titlesById.GetValueOrDefault(filterItemId) ?? "Item") : "Portfolio Total"));
+            }
+
+            foreach (var ev in descendingEvents)
+            {
+                var itemTitle = titlesById.GetValueOrDefault(ev.ItemId) ?? "Item";
+                var newPrice = ev.NewMarketPrice!.Value;
+                var oldPrice = ev.OldMarketPrice ?? 0m;
+                var delta = ev.PriceDelta ?? (newPrice - oldPrice);
+
+                var dir = delta < 0m || ev.IsPriceDrop
+                    ? "down"
+                    : (delta > 0m ? "up" : "flat");
+
+                if (ev.RecordedAt >= cutoff)
+                {
+                    pointsNewestFirst.Add(new PortfolioChartPoint(
+                        ev.RecordedAt,
+                        Math.Max(0m, runningTotalUsd),
+                        dir,
+                        itemTitle));
+                }
+
+                // Step backward in time to reconstruct prior total value
+                if (workingPrices.TryGetValue(ev.ItemId, out var currentItemPrice))
+                {
+                    if (ev.OldMarketPrice.HasValue)
+                    {
+                        runningTotalUsd += (oldPrice - currentItemPrice);
+                        workingPrices[ev.ItemId] = oldPrice;
+                    }
+                    else
+                    {
+                        runningTotalUsd -= currentItemPrice;
+                        workingPrices.Remove(ev.ItemId);
+                    }
+                }
+                else if (ev.OldMarketPrice.HasValue)
+                {
+                    runningTotalUsd += ev.OldMarketPrice.Value;
+                    workingPrices[ev.ItemId] = ev.OldMarketPrice.Value;
+                }
             }
         }
+        else if (currentPricesByItem.Any())
+        {
+            decimal cumulative = 0m;
+            foreach (var item in itemsInScope.Where(i => i.EstimatedMarketPrice.HasValue).OrderBy(i => i.CreatedAt))
+            {
+                cumulative += item.EstimatedMarketPrice!.Value;
+                DateTimeOffset ts = item.CreatedAt ?? DateTimeOffset.UtcNow;
+
+                if (ts >= cutoff)
+                {
+                    pointsNewestFirst.Add(new PortfolioChartPoint(
+                        ts,
+                        cumulative,
+                        "up",
+                        $"+ {item.Title}"));
+                }
+            }
+        }
+
+        var chronological = pointsNewestFirst
+            .OrderBy(p => p.Timestamp)
+            .ToList();
 
         await JS.InvokeVoidAsync(
             "vaultCharts.renderPriceHistory",
             "vaultPriceChart",
-            ordered.Select(h => h.RecordedAt.ToLocalTime().ToString("MMM d")).ToArray(),
-            ordered.Select(h => h.NewMarketPrice!.Value).ToArray(),
-            ordered.Select(h => h.IsPriceDrop).ToArray(),
-            ordered.Select(h => titlesById.GetValueOrDefault(h.ItemId) ?? "Item").ToArray());
+            chronological.Select(p => p.Timestamp.ToLocalTime().ToString("MMM d HH:mm")).ToArray(),
+            chronological.Select(p => Currency.ConvertFromUsd(p.TotalUsdValue)).ToArray(),
+            chronological.Select(p => p.Direction).ToArray(),
+            chronological.Select(p => p.Subtitle).ToArray(),
+            symbol);
+    }
+
+    public void Dispose()
+    {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
+        AutoRefresh.AutoRefreshCompleted -= HandleAutoRefreshCompleted;
     }
 }
