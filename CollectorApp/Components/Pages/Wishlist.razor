@@ -4,6 +4,8 @@
 @using CollectorApp.Services
 @inject ISnackbar Snackbar
 @inject WishlistService WishlistStore
+@inject CurrencyService Currency
+@implements IDisposable
 
 <style>
     /* "Add item" button: plus icon turns into an x, and a small press effect */
@@ -54,13 +56,21 @@
                 </MudText>
             </MudStack>
 
-            <MudButton Variant="Variant.Filled"
-                       Class="@AddButtonClass"
-                       OnClick="ToggleAddForm"
-                       StartIcon="@Icons.Material.Filled.Add"
-                       Style="background-color: #E2B857; color: #000000; text-transform: none; border-radius: 10px;">
-                Add item
-            </MudButton>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.NoWrap">
+                <MudButton Variant="Variant.Outlined"
+                           OnClick="ToggleCurrency"
+                           Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; border-radius: 10px;">
+                    @(Currency.IsPhp ? "₱ PHP" : "$ USD")
+                </MudButton>
+
+                <MudButton Variant="Variant.Filled"
+                           Class="@AddButtonClass"
+                           OnClick="ToggleAddForm"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           Style="background-color: #E2B857; color: #000000; text-transform: none; border-radius: 10px;">
+                    Add item
+                </MudButton>
+            </MudStack>
         </MudStack>
 
         @if (_showAddForm)
@@ -80,12 +90,17 @@
                         </MudItem>
 
                         <MudItem xs="12" sm="6">
-                            <MudTextField T="string"
-                                          @bind-Value="_newPrice"
-                                          Label="Price"
-                                          Required="true"
-                                          RequiredError="Enter a price."
-                                          Variant="Variant.Outlined" />
+                            <MudNumericField T="decimal?"
+                                             @bind-Value="_newPrice"
+                                             Label="@PriceLabel"
+                                             Required="true"
+                                             RequiredError="Enter a price."
+                                             Min="0"
+                                             Format="N2"
+                                             Adornment="Adornment.Start"
+                                             AdornmentText="@CurrencySymbol"
+                                             HideSpinButtons="true"
+                                             Variant="Variant.Outlined" />
                         </MudItem>
 
                         <MudItem xs="12">
@@ -97,20 +112,23 @@
                         </MudItem>
 
                         <MudItem xs="12" sm="6">
-                            <MudTextField T="string"
-                                          @bind-Value="_newTarget"
-                                          Label="Target (for example: in 2 weeks)"
-                                          Variant="Variant.Outlined" />
+                            <MudDatePicker Label="Target date"
+                                           @bind-Date="_newTargetDate"
+                                           MinDate="DateTime.Today"
+                                           PickerVariant="PickerVariant.Dialog"
+                                           Variant="Variant.Outlined"
+                                           Clearable="true" />
                         </MudItem>
 
                         <MudItem xs="12" sm="6">
                             <MudSelect T="string"
                                        @bind-Value="_newStatus"
                                        Label="Status"
-                                       Variant="Variant.Outlined">
-                                <MudSelectItem Value="@("Watching")">Watching</MudSelectItem>
+                                       Variant="Variant.Outlined"
+                                       Clearable="true">
                                 <MudSelectItem Value="@("Priority")">Priority</MudSelectItem>
                                 <MudSelectItem Value="@("Interested")">Interested</MudSelectItem>
+                                <MudSelectItem Value="@("Planning")">Planning</MudSelectItem>
                             </MudSelect>
                         </MudItem>
 
@@ -200,7 +218,7 @@
 
                 <MudText Typo="Typo.body1"
                          Style="color: #E2B857; font-weight: 700;">
-                    @_selectedItem.Price
+                    @PriceText(_selectedItem)
                 </MudText>
 
                 <MudText Typo="Typo.body2"
@@ -229,15 +247,18 @@
                           Spacing="2"
                           Class="mt-3">
 
-                    <MudChip T="string"
-                             Size="Size.Small"
-                             Color="@_selectedItem.StatusColor">
-                        @_selectedItem.Status
-                    </MudChip>
+                    @if (!string.IsNullOrWhiteSpace(_selectedItem.Status))
+                    {
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Color="@_selectedItem.StatusColor">
+                            @_selectedItem.Status
+                        </MudChip>
+                    }
 
                     <MudText Typo="Typo.caption"
                              Style="color: #94A3B8;">
-                        @_selectedItem.Target
+                        @TargetText(_selectedItem)
                     </MudText>
                 </MudStack>
             </MudPaper>
@@ -357,12 +378,15 @@
                                                     @item.Name
                                                 </MudText>
 
-                                                <MudChip T="string"
-                                                         Size="Size.Small"
-                                                         Color="@item.StatusColor"
-                                                         Variant="Variant.Filled">
-                                                    @item.Status
-                                                </MudChip>
+                                                @if (!string.IsNullOrWhiteSpace(item.Status))
+                                                {
+                                                    <MudChip T="string"
+                                                             Size="Size.Small"
+                                                             Color="@item.StatusColor"
+                                                             Variant="Variant.Filled">
+                                                        @item.Status
+                                                    </MudChip>
+                                                }
                                             </MudStack>
 
                                             @if (!string.IsNullOrWhiteSpace(item.SellerName))
@@ -384,12 +408,12 @@
 
                                                 <MudText Typo="Typo.subtitle1"
                                                          Style="color: #E2B857; font-weight: 700;">
-                                                    @item.Price
+                                                    @PriceText(item)
                                                 </MudText>
 
                                                 <MudText Typo="Typo.caption"
                                                          Style="color: #94A3B8;">
-                                                    @item.Target
+                                                    @TargetText(item)
                                                 </MudText>
                                             </MudStack>
 
@@ -446,10 +470,10 @@
     private MudForm? _addForm;
     private bool _showAddForm;
     private string _newName = string.Empty;
-    private string _newPrice = string.Empty;
+    private decimal? _newPrice;
     private string _newDescription = string.Empty;
-    private string _newTarget = string.Empty;
-    private string _newStatus = "Watching";
+    private DateTime? _newTargetDate;
+    private string? _newStatus;
     private WishlistItem? _selectedItem;
     private WishlistItem? _itemToComplete;
 
@@ -495,11 +519,69 @@
     // Lets the CSS turn the + icon into an x while the form is open.
     private string AddButtonClass => _showAddForm ? "wishlist-add-btn is-open" : "wishlist-add-btn";
 
+    // The price in the add form is entered in whichever currency is currently selected.
+    private string PriceLabel => $"Price ({Currency.SelectedCurrency})";
+    private string CurrencySymbol => Currency.IsPhp ? "₱" : "$";
+
     protected override void OnInitialized()
     {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
+
+        // Fetch a fresh exchange rate in the background (it only hits the network once per hour).
+        _ = Currency.RefreshExchangeRateAsync();
+
         if (WishlistStore.LoadFailed)
             Snackbar.Add("Saved wishlist data could not be read; showing an empty wishlist.", Severity.Warning);
     }
+
+    public void Dispose()
+    {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void ToggleCurrency()
+    {
+        Currency.ToggleCurrency();
+    }
+
+    // ---------- Price display ----------
+
+    // Shows the item's price in the currently selected currency.
+    private string PriceText(WishlistItem item)
+    {
+        if (!item.PriceAmount.HasValue)
+            return item.Price; // e.g. "Open to Offers"
+
+        return FormatPrice(item.PriceAmount.Value, item.PriceCurrency);
+    }
+
+    private string TargetText(WishlistItem item)
+    {
+        return item.EstimatedMarketUsd.HasValue
+            ? $"Est. market: {Currency.FormatUsd(item.EstimatedMarketUsd)}"
+            : item.Target;
+    }
+
+    private string FormatPrice(decimal amount, string currencyCode)
+    {
+        var itemIsPhp = string.Equals(currencyCode, "PHP", StringComparison.OrdinalIgnoreCase);
+
+        // Same currency as the one being viewed: show the exact amount, no conversion.
+        if (itemIsPhp == Currency.IsPhp)
+            return Currency.IsPhp ? $"₱{amount:N2}" : $"${amount:N2}";
+
+        // PHP item viewed in USD: convert PHP -> USD. USD item viewed in PHP: FormatUsd converts it.
+        return itemIsPhp
+            ? Currency.FormatUsd(amount / Currency.UsdToPhpRate)
+            : Currency.FormatUsd(amount);
+    }
+
+    // ---------- Add form ----------
 
     private void ToggleAddForm()
     {
@@ -579,15 +661,20 @@
             }
         }
 
+        var amount = _newPrice ?? 0m;
+        var currencyCode = Currency.SelectedCurrency;
+
         WishlistStore.Add(new WishlistItem
         {
             Name = _newName.Trim(),
-            Price = _newPrice.Trim(),
+            Price = FormatPrice(amount, currencyCode),
+            PriceAmount = amount,
+            PriceCurrency = currencyCode,
             Description = _newDescription.Trim(),
-            Target = string.IsNullOrWhiteSpace(_newTarget)
+            Target = _newTargetDate is null
                 ? "No target date"
-                : $"Target: {_newTarget.Trim()}",
-            Status = _newStatus,
+                : $"Target: {_newTargetDate.Value:MMM d, yyyy}",
+            Status = _newStatus ?? string.Empty,
             Icon = "♡",
             LocalImageFile = localImageFile
         });
@@ -599,10 +686,10 @@
     private void ResetForm()
     {
         _newName = string.Empty;
-        _newPrice = string.Empty;
+        _newPrice = null;
         _newDescription = string.Empty;
-        _newTarget = string.Empty;
-        _newStatus = "Watching";
+        _newTargetDate = null;
+        _newStatus = null;
         ClearPickedImage();
     }
 
@@ -658,5 +745,3 @@
             Severity.Success);
     }
 }
-
-    

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Maui.Storage;
@@ -7,7 +8,17 @@ namespace CollectorApp.Services;
 public class WishlistItem
 {
     public string Name { get; set; } = string.Empty;
+
+    // Display text. Used as a fallback when there is no numeric price (e.g. "Open to Offers").
     public string Price { get; set; } = string.Empty;
+
+    // Numeric price + the currency it was entered in ("USD" or "PHP"), so it can be converted.
+    public decimal? PriceAmount { get; set; }
+    public string PriceCurrency { get; set; } = "USD";
+
+    // Marketplace estimated market value, always in USD.
+    public decimal? EstimatedMarketUsd { get; set; }
+
     public string Description { get; set; } = string.Empty;
     public string Target { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
@@ -29,6 +40,7 @@ public class WishlistItem
     {
         "Priority" => MudBlazor.Color.Success,
         "Interested" => MudBlazor.Color.Warning,
+        "Planning" => MudBlazor.Color.Primary,
         _ => MudBlazor.Color.Info
     };
 }
@@ -92,6 +104,9 @@ public class WishlistService
             MarketplaceItemId = listing.Id,
             Name = listing.Title,
             Price = listing.AskingPrice.HasValue ? $"${listing.AskingPrice.Value:N2}" : "Open to Offers",
+            PriceAmount = listing.AskingPrice,
+            PriceCurrency = "USD",
+            EstimatedMarketUsd = listing.EstimatedMarketPrice,
             Description = string.IsNullOrWhiteSpace(listing.Description)
                 ? "No condition notes provided."
                 : listing.Description,
@@ -182,7 +197,11 @@ public class WishlistService
             var all = JsonSerializer.Deserialize<List<WishlistItem>>(saved, JsonOptions) ?? new();
             _items = all.Where(i => !LegacySampleNames.Contains(i.Name)).ToList();
 
-            if (_items.Count != all.Count)
+            var migrated = false;
+            foreach (var item in _items)
+                migrated |= MigrateLegacyPrice(item);
+
+            if (_items.Count != all.Count || migrated)
                 Save();
         }
         catch (JsonException)
@@ -190,6 +209,58 @@ public class WishlistService
             _items = new();
             LoadFailed = true;
         }
+    }
+
+    // Items saved before currency conversion only have text like "$25.00" or "₱1,250.00".
+    // Read the number and currency out of that text so they can be converted too.
+    private static bool MigrateLegacyPrice(WishlistItem item)
+    {
+        var changed = false;
+
+        if (!item.PriceAmount.HasValue && TryParseMoney(item.Price, out var priceValue, out var priceCurrency))
+        {
+            item.PriceAmount = priceValue;
+            item.PriceCurrency = priceCurrency;
+            changed = true;
+        }
+
+        const string marketPrefix = "Est. market:";
+        if (!item.EstimatedMarketUsd.HasValue
+            && item.Target.StartsWith(marketPrefix, StringComparison.Ordinal)
+            && TryParseMoney(item.Target[marketPrefix.Length..], out var marketValue, out var marketCurrency)
+            && marketCurrency == "USD")
+        {
+            item.EstimatedMarketUsd = marketValue;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private static bool TryParseMoney(string? text, out decimal amount, out string currency)
+    {
+        amount = 0;
+        currency = "USD";
+
+        var s = text?.Trim();
+        if (string.IsNullOrEmpty(s))
+            return false;
+
+        if (s.StartsWith('₱'))
+        {
+            currency = "PHP";
+            s = s[1..];
+        }
+        else if (s.StartsWith('$'))
+        {
+            s = s[1..];
+        }
+        else
+        {
+            return false;
+        }
+
+        return decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out amount);
     }
 
     private void Save()
