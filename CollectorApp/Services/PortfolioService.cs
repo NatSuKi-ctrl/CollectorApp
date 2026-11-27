@@ -19,7 +19,7 @@ public class PortfolioService
         var response = await _supabase
             .From<ItemModel>()
             .Where(x => x.UserId == userId)
-            .Order(x => x.CreatedAt!, Supabase.Postgrest.Constants.Ordering.Descending)
+            .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
             .Get();
 
         return response.Models;

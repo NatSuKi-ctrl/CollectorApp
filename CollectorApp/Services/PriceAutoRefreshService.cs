@@ -14,7 +14,8 @@ public sealed class PriceAutoRefreshService : IDisposable
     private Task? _loopTask;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
 
-    public TimeSpan Interval { get; } = TimeSpan.FromHours(1);
+    public bool IsAutoSyncEnabled { get; set; } = true;
+    public TimeSpan Interval { get; } = TimeSpan.FromMinutes(5);
     public DateTimeOffset? LastAutoRefreshAt { get; private set; }
 
     public event Action? AutoRefreshCompleted;
@@ -41,11 +42,7 @@ public sealed class PriceAutoRefreshService : IDisposable
 
     public void Stop()
     {
-        try
-        {
-            _cts?.Cancel();
-        }
-        catch { }
+        try { _cts?.Cancel(); } catch { }
 
         _timer?.Dispose();
         _timer = null;
@@ -62,6 +59,9 @@ public sealed class PriceAutoRefreshService : IDisposable
         {
             while (_timer != null && await _timer.WaitForNextTickAsync(ct))
             {
+                if (!IsAutoSyncEnabled)
+                    continue;
+
                 await RefreshNowAsync(syncMarketPrices: true, ct);
             }
         }
@@ -114,7 +114,7 @@ public sealed class PriceAutoRefreshService : IDisposable
         }
         catch
         {
-            // Keep app resilient on mobile network hiccups
+            // Resilient against transient network errors
         }
         finally
         {

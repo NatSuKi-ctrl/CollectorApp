@@ -219,7 +219,7 @@
             }
             catch
             {
-                // Ignore if RPC is not deployed yet; client-side 5m filter still applies
+                // Keep going if RPC fails; client-side 30m filter still applies
             }
 
             var tradesRes = await SupabaseClient
@@ -227,7 +227,7 @@
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
                 .Get();
 
-            var fiveMinutesAgo = DateTimeOffset.UtcNow.AddMinutes(-5);
+            var thirtyMinutesAgo = DateTimeOffset.UtcNow.AddMinutes(-30);
 
             var trades = tradesRes.Models
                 .Where(t => t.ReceiverId == uid || t.ProposerId == uid)
@@ -237,7 +237,7 @@
                     if (st is not ("DECLINED" or "REJECTED"))
                         return true;
 
-                    return t.CreatedAt > fiveMinutesAgo;
+                    return t.CreatedAt > thirtyMinutesAgo;
                 })
                 .ToList();
 
@@ -258,7 +258,6 @@
                 .GroupBy(ti => ti.TradeId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
-            // Count pending offers per requested item for side-by-side comparison
             var pendingTrades = trades
                 .Where(t => string.Equals((t.Status ?? "PENDING").Trim(), "PENDING", StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -343,7 +342,7 @@
             var message = action switch
             {
                 "ACCEPT" => "Offer accepted! Other pending offers were declined and the listing was removed from Marketplace.",
-                "DECLINE" => "Offer declined. It will auto-delete after 5 minutes.",
+                "DECLINE" => "Offer declined. It will auto-delete after 30 minutes.",
                 "CANCEL" => "Trade proposal cancelled.",
                 "COMPLETE" => "Trade marked as completed!",
                 _ => "Trade updated."

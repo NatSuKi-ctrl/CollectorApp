@@ -9,6 +9,15 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
+<style>
+    .portfolio-title,
+    .portfolio-title:focus,
+    .portfolio-title:focus-visible {
+        outline: none !important;
+        box-shadow: none !important;
+    }
+</style>
+
 <div class="portfolio-container">
     <div class="portfolio-header">
         <div>
@@ -32,12 +41,12 @@
 
             @if (!_canListItems && SupabaseClient.Auth.CurrentUser != null)
             {
-                <button @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="portfolio-add-btn" style="background-color: transparent; color: #E2B857; border: 1px solid #E2B857;">
+                <button type="button" @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="portfolio-add-btn" style="background-color: transparent; color: #E2B857; border: 1px solid #E2B857;">
                     @(_isUpgrading ? "UPGRADING..." : "BECOME SELLER")
                 </button>
             }
 
-            <button @onclick="OpenAddDialog" class="portfolio-add-btn">
+            <button type="button" @onclick="OpenAddDialog" class="portfolio-add-btn">
                 +ADD ITEM
             </button>
         </div>
@@ -76,16 +85,16 @@
                             }
 
                             <div style="position: absolute; top: 4px; right: 4px;">
-                                <MudMenu Icon="@Icons.Material.Filled.MoreVert" 
+                                <MudMenu Icon="@Icons.Material.Filled.MoreVert"
                                          Size="Size.Small"
-                                         AnchorOrigin="Origin.BottomRight" 
+                                         AnchorOrigin="Origin.BottomRight"
                                          TransformOrigin="Origin.TopRight"
                                          Style="color: #F4F4F6; background: rgba(11,15,25,0.75); border-radius: 4px;">
-                                    
+
                                     <MudMenuItem OnClick="@(() => OpenEditDialog(item))" Icon="@Icons.Material.Outlined.Edit">
                                         Edit Item
                                     </MudMenuItem>
-                                    
+
                                     <MudMenuItem OnClick="@(() => ManualSyncItem(item))" Icon="@Icons.Material.Outlined.Sync">
                                         Sync Price
                                     </MudMenuItem>
@@ -203,11 +212,7 @@
 
         try
         {
-            if (_currentRole == "admin")
-            {
-                _items = await PortfolioService.GetAllItemsForAdminAsync();
-                return;
-            }
+            _items = new List<ItemModel>();
 
             var user = SupabaseClient.Auth.CurrentUser;
             if (user != null && Guid.TryParse(user.Id, out var userGuid))

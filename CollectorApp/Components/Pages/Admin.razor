@@ -1,0 +1,466 @@
+﻿@page "/Admin"
+@using MudBlazor
+@using CollectorApp.Models
+@using CollectorApp.Services
+@using Supabase.Postgrest.Attributes
+@using Supabase.Postgrest.Models
+@inject Supabase.Client SupabaseClient
+@inject ProfileService ProfileService
+@inject CurrencyService Currency
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<div class="dashboard-container">
+    <div class="dashboard-header" style="margin-bottom: 1.5rem;">
+        <div>
+            <h1 class="dashboard-title">Admin Control Panel</h1>
+            <p class="dashboard-subtitle">Manage collector roles, moderate listings, and oversee trade activity.</p>
+        </div>
+
+        <div class="btn-group" style="flex-wrap: wrap;">
+            <button type="button"
+                    @onclick="RunCleanupAsync"
+                    class="btn-custom-secondary"
+                    disabled="@_isBusy">
+                Cleanup Declined (&gt;30m)
+            </button>
+            <button type="button"
+                    @onclick="LoadAdminDataAsync"
+                    class="btn-custom-secondary"
+                    disabled="@_isLoading">
+                Refresh
+            </button>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div style="display: flex; justify-content: center; padding: 4rem;">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+        </div>
+    }
+    else if (!_isAdmin)
+    {
+        <div class="metric-card" style="text-align: center; padding: 3.5rem 2rem;">
+            <MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Large" Style="color: #EF4444; font-size: 44px; margin-bottom: 12px;" />
+            <div style="color: #F4F4F6; font-size: 1.1rem; font-weight: 700;">Admin Access Required</div>
+            <div style="color: #64748B; font-size: 0.85rem; margin-top: 6px; margin-bottom: 1.25rem;">
+                Your account role does not have permission to view this page.
+            </div>
+            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Dashboard"))" class="btn-custom-primary" style="border: none;">
+                Back to Dashboard
+            </button>
+        </div>
+    }
+    else
+    {
+        <!-- Top Admin Metrics -->
+        <MudGrid Spacing="3" Class="mb-5">
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
+                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Total Users</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; color: #F4F4F6; margin-top: 4px;">@_users.Count</div>
+                </div>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
+                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Sellers / Admins</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; color: #E2B857; margin-top: 4px;">
+                        @_users.Count(u => u.Role is "seller" or "admin")
+                    </div>
+                </div>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
+                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Total Listings</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; color: #10B981; margin-top: 4px;">@_allItems.Count</div>
+                </div>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
+                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Active / Total Trades</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; color: #38BDF8; margin-top: 4px;">
+                        @_allTrades.Count(t => string.Equals(t.Status, "PENDING", StringComparison.OrdinalIgnoreCase)) / @_allTrades.Count
+                    </div>
+                </div>
+            </MudItem>
+        </MudGrid>
+
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-4" Style="background-color: transparent;">
+            <!-- Tab 1: Users & Roles -->
+            <MudTabPanel Text="@($"Users ({_users.Count})")" Icon="@Icons.Material.Outlined.People">
+                <div class="metric-card" style="padding: 1.25rem;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 1rem;">
+                        <MudTextField @bind-Value="_userSearch"
+                                      Immediate="true"
+                                      Placeholder="Search by username, email, or location..."
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      Class="custom-input"
+                                      Style="min-width: 260px; background-color: #0B0F19;" />
+
+                        <MudSelect T="string"
+                                   @bind-Value="_roleFilter"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Class="custom-input"
+                                   Style="width: 160px; background-color: #0B0F19;">
+                            <MudSelectItem Value="@("all")">All Roles</MudSelectItem>
+                            <MudSelectItem Value="@("buyer")">Buyer</MudSelectItem>
+                            <MudSelectItem Value="@("seller")">Seller</MudSelectItem>
+                            <MudSelectItem Value="@("admin")">Admin</MudSelectItem>
+                        </MudSelect>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                        @foreach (var usr in FilteredUsers)
+                        {
+                            var normalizedRole = (usr.Role ?? "buyer").ToLowerInvariant();
+                            var isSelf = _currentUserId.HasValue && usr.UserId == _currentUserId.Value;
+                            var roleColor = normalizedRole == "admin" ? "#E2B857" : normalizedRole == "seller" ? "#10B981" : "#94A3B8";
+
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.8rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                <div style="min-width: 200px;">
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <span style="color: #F4F4F6; font-weight: 700; font-size: 0.9rem;">@@@usr.Username</span>
+                                        <span style="padding: 1px 7px; border-radius: 5px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: @roleColor; border: 1px solid @roleColor;">
+                                            @normalizedRole
+                                        </span>
+                                        @if (isSelf)
+                                        {
+                                            <span style="font-size: 0.7rem; color: #64748B;">(You)</span>
+                                        }
+                                    </div>
+                                    <div style="font-size: 0.75rem; color: #64748B; margin-top: 2px;">
+                                        @(string.IsNullOrWhiteSpace(usr.Email) ? "No email" : usr.Email)
+                                        @(string.IsNullOrWhiteSpace(usr.Location) ? "" : $" · {usr.Location}")
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <MudSelect T="string"
+                                               Value="@normalizedRole"
+                                               ValueChanged="@(newRole => ChangeUserRoleAsync(usr.UserId, newRole))"
+                                               Disabled="@(_isBusy || (isSelf && normalizedRole == "admin"))"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Class="custom-input"
+                                               Style="min-width: 135px; background-color: #121214;">
+                                        <MudSelectItem Value="@("buyer")">buyer</MudSelectItem>
+                                        <MudSelectItem Value="@("seller")">seller</MudSelectItem>
+                                        <MudSelectItem Value="@("admin")">admin</MudSelectItem>
+                                    </MudSelect>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </MudTabPanel>
+
+            <!-- Tab 2: Listings Moderation -->
+            <MudTabPanel Text="@($"Listings ({_allItems.Count})")" Icon="@Icons.Material.Outlined.Inventory2">
+                <div class="metric-card" style="padding: 1.25rem;">
+                    <MudTextField @bind-Value="_itemSearch"
+                                  Immediate="true"
+                                  Placeholder="Search listings by title, category, or status..."
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Class="custom-input mb-4"
+                                  Style="max-width: 340px; background-color: #0B0F19;" />
+
+                    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                        @foreach (var item in FilteredItems)
+                        {
+                            var ownerName = _users.FirstOrDefault(u => u.UserId == item.UserId)?.Username ?? "Collector";
+                            var st = (item.Status ?? "DRAFT").ToUpperInvariant();
+                            var stColor = st == "AVAILABLE" ? "#10B981" : st is "PENDING" or "RESERVED" ? "#E2B857" : "#94A3B8";
+
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.8rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                                    @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl" alt="@item.Title" style="width: 42px; height: 42px; border-radius: 8px; object-fit: cover; flex-shrink: 0;" />
+                                    }
+                                    <div style="min-width: 0;">
+                                        <div style="color: #F4F4F6; font-weight: 700; font-size: 0.9rem;">@item.Title</div>
+                                        <div style="font-size: 0.74rem; color: #64748B;">
+                                            @@@ownerName · @item.Category ·
+                                            <span style="color: @stColor; font-weight: 700;">@st</span> ·
+                                            Mkt: @Currency.FormatUsd(item.EstimatedMarketPrice, "—")
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="button"
+                                        disabled="@_isBusy"
+                                        @onclick="@(() => DeleteItemAsAdminAsync(item.Id, item.Title))"
+                                        class="btn-custom-secondary"
+                                        style="border-color: #EF4444; color: #EF4444; padding: 6px 12px; font-size: 0.75rem;">
+                                    Delete
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </MudTabPanel>
+
+            <!-- Tab 3: Trades Oversight -->
+            <MudTabPanel Text="@($"Trades ({_allTrades.Count})")" Icon="@Icons.Material.Outlined.SwapHoriz">
+                <div class="metric-card" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 0.65rem;">
+                    @if (!_allTrades.Any())
+                    {
+                        <div style="text-align: center; padding: 2rem; color: #64748B;">No trades recorded.</div>
+                    }
+                    else
+                    {
+                        @foreach (var tr in _allTrades)
+                        {
+                            var proposer = _users.FirstOrDefault(u => u.UserId == tr.ProposerId)?.Username ?? "Buyer";
+                            var receiver = _users.FirstOrDefault(u => u.UserId == tr.ReceiverId)?.Username ?? "Seller";
+                            var st = (tr.Status ?? "PENDING").ToUpperInvariant();
+                            var stColor = st == "ACCEPTED" ? "#10B981" : st == "COMPLETED" ? "#38BDF8" : st is "DECLINED" or "CANCELLED" ? "#EF4444" : "#E2B857";
+
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.8rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                <div>
+                                    <div style="color: #F4F4F6; font-weight: 700; font-size: 0.88rem;">
+                                        @@@proposer → @@@receiver
+                                    </div>
+                                    <div style="font-size: 0.74rem; color: #64748B; margin-top: 2px;">
+                                        @(string.IsNullOrWhiteSpace(tr.MeetupLocation) ? "No meetup location" : tr.MeetupLocation)
+                                        @(tr.CreatedAt.HasValue ? $" · {tr.CreatedAt.Value.ToLocalTime():MMM d, yyyy h:mm tt}" : "")
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <span style="padding: 2px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; color: @stColor; border: 1px solid @stColor;">
+                                        @st
+                                    </span>
+                                    <button type="button"
+                                            disabled="@_isBusy"
+                                            @onclick="@(() => DeleteTradeAsAdminAsync(tr.Id))"
+                                            class="btn-custom-secondary"
+                                            style="border-color: #EF4444; color: #EF4444; padding: 5px 10px; font-size: 0.74rem;">
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    [Table("profiles")]
+    public sealed class AdminProfileRow : BaseModel
+    {
+        [PrimaryKey("user_id", false)]
+        [Column("user_id")]
+        public Guid UserId { get; set; }
+
+        [Column("username")]
+        public string Username { get; set; } = string.Empty;
+
+        [Column("email")]
+        public string? Email { get; set; }
+
+        [Column("location")]
+        public string? Location { get; set; }
+
+        [Column("role")]
+        public string Role { get; set; } = "buyer";
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
+    private bool _isLoading = true;
+    private bool _isBusy = false;
+    private bool _isAdmin = false;
+    private Guid? _currentUserId;
+
+    private string _userSearch = string.Empty;
+    private string _roleFilter = "all";
+    private string _itemSearch = string.Empty;
+
+    private List<AdminProfileRow> _users = new();
+    private List<ItemModel> _allItems = new();
+    private List<TradeModel> _allTrades = new();
+
+    private IEnumerable<AdminProfileRow> FilteredUsers => _users
+        .Where(u => _roleFilter == "all" || string.Equals(u.Role, _roleFilter, StringComparison.OrdinalIgnoreCase))
+        .Where(u => string.IsNullOrWhiteSpace(_userSearch)
+                 || u.Username.Contains(_userSearch, StringComparison.OrdinalIgnoreCase)
+                 || (u.Email?.Contains(_userSearch, StringComparison.OrdinalIgnoreCase) ?? false)
+                 || (u.Location?.Contains(_userSearch, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private IEnumerable<ItemModel> FilteredItems => _allItems
+        .Where(i => string.IsNullOrWhiteSpace(_itemSearch)
+                 || i.Title.Contains(_itemSearch, StringComparison.OrdinalIgnoreCase)
+                 || i.Category.Contains(_itemSearch, StringComparison.OrdinalIgnoreCase)
+                 || i.Status.Contains(_itemSearch, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
+        await LoadAdminDataAsync();
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
+    }
+
+    private async Task LoadAdminDataAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var user = SupabaseClient.Auth.CurrentUser;
+            _currentUserId = user != null && Guid.TryParse(user.Id, out var uid) ? uid : null;
+
+            var myProfile = await ProfileService.GetMyProfileAsync();
+            _isAdmin = myProfile != null && string.Equals(myProfile.Role, "admin", StringComparison.OrdinalIgnoreCase);
+
+            if (!_isAdmin)
+                return;
+
+            var usersRes = await SupabaseClient
+                .From<AdminProfileRow>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+            _users = usersRes.Models;
+
+            var itemsRes = await SupabaseClient
+                .From<ItemModel>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+            _allItems = itemsRes.Models;
+
+            var tradesRes = await SupabaseClient
+                .From<TradeModel>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+            _allTrades = tradesRes.Models;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading admin panel: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ChangeUserRoleAsync(Guid targetUserId, string newRole)
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        try
+        {
+            await SupabaseClient.Rpc("admin_set_user_role", new Dictionary<string, object>
+            {
+                ["p_user"] = targetUserId,
+                ["p_role"] = newRole
+            });
+
+            var row = _users.FirstOrDefault(u => u.UserId == targetUserId);
+            if (row != null)
+                row.Role = newRole;
+
+            Snackbar.Add($"Updated role to {newRole}.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Role update failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task DeleteItemAsAdminAsync(Guid itemId, string title)
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        try
+        {
+            await SupabaseClient
+                .From<ItemModel>()
+                .Where(x => x.Id == itemId)
+                .Delete();
+
+            _allItems.RemoveAll(i => i.Id == itemId);
+            Snackbar.Add($"Deleted listing \"{title}\".", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Delete failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task DeleteTradeAsAdminAsync(Guid tradeId)
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        try
+        {
+            await SupabaseClient
+                .From<TradeModel>()
+                .Where(x => x.Id == tradeId)
+                .Delete();
+
+            _allTrades.RemoveAll(t => t.Id == tradeId);
+            Snackbar.Add("Trade record removed.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to remove trade: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RunCleanupAsync()
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        try
+        {
+            await SupabaseClient.Rpc("cleanup_expired_declined_trades", new Dictionary<string, object>());
+            await LoadAdminDataAsync();
+            Snackbar.Add("Cleaned up declined offers older than 30 minutes.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Cleanup failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}
