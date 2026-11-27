@@ -2,53 +2,6 @@
 @using CollectorApp.Services
 @inject WindowService WindowService
 
-<style>
-    .window-controls {
-        position: fixed;
-        top: 0;
-        right: 0;
-        z-index: 99999;
-        display: flex;
-        align-items: stretch;
-        height: 32px;
-        background: transparent;
-    }
-
-    .win-caption-btn {
-        width: 46px;
-        height: 32px;
-        border: none;
-        background: transparent;
-        color: #E2E8F0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        outline: none;
-        padding: 0;
-        transition: background-color 0.12s ease, color 0.12s ease;
-    }
-
-    .win-caption-btn:hover {
-        background-color: rgba(255, 255, 255, 0.08);
-        color: #FFFFFF;
-    }
-
-    .win-caption-btn:active {
-        background-color: rgba(255, 255, 255, 0.14);
-    }
-
-    .win-caption-close:hover {
-        background-color: #E81123;
-        color: #FFFFFF;
-    }
-
-    .win-caption-close:active {
-        background-color: #F1707A;
-        color: #000000;
-    }
-</style>
-
 @if (WindowService.IsWindows)
 {
     <div class="window-controls">

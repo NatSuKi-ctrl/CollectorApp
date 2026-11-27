@@ -11,39 +11,6 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-<style>
-    .range-pill {
-        padding: 4px 10px;
-        border-radius: 6px;
-        border: 1px solid #2D2D34;
-        background: #0B0F19;
-        color: #94A3B8;
-        font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.15s ease;
-    }
-
-    .range-pill:hover {
-        color: #F4F4F6;
-        border-color: #475569;
-    }
-
-    .range-pill.active {
-        background: rgba(226, 184, 87, 0.14);
-        border-color: #E2B857;
-        color: #E2B857;
-    }
-    
-     .dashboard-title,
-     .dashboard-title:focus,
-     .dashboard-title:focus-visible {
-         outline: none !important;
-         box-shadow: none !important;
-     }
-
-</style>
-
 <div class="dashboard-container">
     <!-- Top Header -->
     <div class="dashboard-header" style="margin-bottom: 1.5rem;">
