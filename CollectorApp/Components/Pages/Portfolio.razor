@@ -5,9 +5,11 @@
 @using CollectorApp.Components.Dialogs
 @inject PortfolioService PortfolioService
 @inject ProfileService ProfileService
+@inject CurrencyService Currency
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@implements IDisposable
 
 <div class="portfolio-container">
     <div class="portfolio-header">
@@ -157,7 +159,7 @@
                             </MudChip>
 
                             <span style="font-size: 0.8rem; font-weight: 700; color: @(item.EstimatedMarketPrice.HasValue ? "#10b981" : "#64748B");">
-                                @(item.EstimatedMarketPrice.HasValue ? $"${item.EstimatedMarketPrice.Value:N2}" : "Pending")
+                                @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
                             </span>
                         </div>
 
@@ -230,8 +232,19 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
         await RefreshRoleAsync();
         await LoadItems();
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
     }
 
     private async Task RefreshRoleAsync()

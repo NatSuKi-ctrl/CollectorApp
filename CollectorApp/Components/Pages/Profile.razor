@@ -4,7 +4,9 @@
 @using CollectorApp.Services
 @inject ProfileService ProfileService
 @inject WishlistService WishlistStore
+@inject CurrencyService Currency
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
     <MudStack Spacing="4">
@@ -297,14 +299,25 @@
     private IEnumerable<(string Label, string Value)> Stats => new[]
     {
         ("Items in vault", _stats.ItemCount.ToString()),
-        ("Est. total value", $"${_stats.TotalValue:N2}"),
+        ("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
         ("Listed on marketplace", _stats.ListedCount.ToString()),
         ("Wishlist", WishlistStore.Items.Count.ToString())
     };
 
     protected override async Task OnInitializedAsync()
     {
+        Currency.CurrencyChanged += HandleCurrencyChanged;
         await LoadAll();
+    }
+
+    private void HandleCurrencyChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Currency.CurrencyChanged -= HandleCurrencyChanged;
     }
 
     private async Task LoadAll()

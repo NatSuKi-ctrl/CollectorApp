@@ -122,6 +122,90 @@
     }
 </div>
 
+<!-- Mandatory Decline Reason Modal -->
+@if (_showDeclineModal && _decliningTrade != null)
+{
+    var isOtherSelected = string.Equals(_selectedDeclineOption, OtherOptionLabel, StringComparison.Ordinal);
+    var resolvedReason = GetResolvedDeclineReason();
+    var isDeclineValid = !string.IsNullOrWhiteSpace(resolvedReason);
+
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1650; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+        <div class="auth-card" style="max-width: 440px; width: 100%; padding: 22px !important;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 style="margin: 0; color: #fff; font-size: 1.05rem;">Reason for Rejecting *</h3>
+                <button type="button" @onclick="CloseDeclineModal" class="btn-custom-secondary" style="padding: 4px 10px; font-size: 0.75rem;">
+                    Close
+                </button>
+            </div>
+
+            <p style="font-size: 0.78rem; color: #94A3B8; margin: 0 0 12px 0;">
+                Select a reason below (or choose <strong style="color: #F4F4F6;">Other</strong> to type your own) before declining <strong style="color: #F4F4F6;">@@@_decliningTrade.CounterpartyName</strong>'s proposal.
+            </p>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+                @foreach (var preset in _declinePresets)
+                {
+                    var isSelected = string.Equals(_selectedDeclineOption, preset, StringComparison.Ordinal);
+                    <button type="button"
+                            @onclick="@(() => SelectDeclineOption(preset))"
+                            style="padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; cursor: pointer;
+                                   border: 1px solid @(isSelected ? "#EF4444" : "#2D2D34");
+                                   background: @(isSelected ? "rgba(239,68,68,0.16)" : "#111827");
+                                   color: @(isSelected ? "#FCA5A5" : "#CBD5E1");">
+                        @preset
+                    </button>
+                }
+
+                <button type="button"
+                        @onclick="@(() => SelectDeclineOption(OtherOptionLabel))"
+                        style="padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; cursor: pointer;
+                               border: 1px solid @(isOtherSelected ? "#EF4444" : "#2D2D34");
+                               background: @(isOtherSelected ? "rgba(239,68,68,0.16)" : "#111827");
+                               color: @(isOtherSelected ? "#FCA5A5" : "#CBD5E1");">
+                    @OtherOptionLabel
+                </button>
+            </div>
+
+            @if (isOtherSelected)
+            {
+                <MudTextField @bind-Value="_customDeclineReason"
+                              Immediate="true"
+                              Required="true"
+                              RequiredError="Please enter a custom reason when Other is selected."
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              FullWidth="true"
+                              Lines="2"
+                              Class="custom-input"
+                              Placeholder="Type your reason for rejecting..." />
+            }
+
+            @if (!isDeclineValid)
+            {
+                <div style="font-size: 0.7rem; color: #FCA5A5; margin-top: 6px;">
+                    @(isOtherSelected ? "Please enter a reason in the field above." : "Select a reason for rejection above.")
+                </div>
+            }
+
+            <div style="display: flex; gap: 8px; margin-top: 16px;">
+                <button type="button"
+                        @onclick="CloseDeclineModal"
+                        class="btn-custom-secondary"
+                        style="flex: 1; justify-content: center;">
+                    Cancel
+                </button>
+                <button type="button"
+                        disabled="@(!isDeclineValid || _busyTradeId == _decliningTrade.Trade.Id)"
+                        @onclick="ConfirmDeclineTradeAsync"
+                        class="btn-custom-secondary"
+                        style="flex: 1; justify-content: center; border-color: #EF4444; background: rgba(239,68,68,0.18); color: #FCA5A5; font-weight: 700; opacity: @(isDeclineValid ? "1" : "0.45");">
+                    @(_busyTradeId == _decliningTrade.Trade.Id ? "Declining..." : "Confirm Decline")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
 <!-- Read-Only Pinned Location Map Modal -->
 @if (_showLocationModal)
 {
@@ -206,10 +290,23 @@
         public double? PinnedLat { get; set; }
         public double? PinnedLng { get; set; }
         public string DisplayLocation { get; set; } = "No location specified";
+        public string? RejectionReason { get; set; }
     }
+
+    private const string OtherOptionLabel = "Other";
+
+    private static readonly string[] _declinePresets =
+    [
+        "Looking for cash instead",
+        "Not interested in offered items",
+        "Meetup location too far",
+        "Schedule doesn't work",
+        "Already in talks with another buyer"
+    ];
 
     private const string _previewMapId = "tradeProposalPinPreviewMap";
     private static readonly Regex _coordRegex = new(@"\((-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)\)", RegexOptions.Compiled);
+    private static readonly Regex _reasonTagRegex = new(@"\[Reason:\s*(.+?)\]\s*$", RegexOptions.Compiled);
 
     private bool _isLoading = true;
     private bool _canReceiveProposals = false;
@@ -218,6 +315,12 @@
 
     private List<TradeViewModel> _incomingTrades = new();
     private List<TradeViewModel> _outgoingTrades = new();
+
+    // Decline Modal State
+    private bool _showDeclineModal = false;
+    private TradeViewModel? _decliningTrade;
+    private string? _selectedDeclineOption;
+    private string _customDeclineReason = string.Empty;
 
     // Location Map Modal State
     private bool _showLocationModal = false;
@@ -264,6 +367,62 @@
                 Snackbar.Add($"Map preview warning: {ex.Message}", Severity.Warning);
             }
         }
+    }
+
+    private void OpenDeclineModal(TradeViewModel vm)
+    {
+        _decliningTrade = vm;
+        _selectedDeclineOption = null;
+        _customDeclineReason = string.Empty;
+        _showDeclineModal = true;
+    }
+
+    private void CloseDeclineModal()
+    {
+        _showDeclineModal = false;
+        _decliningTrade = null;
+        _selectedDeclineOption = null;
+        _customDeclineReason = string.Empty;
+    }
+
+    private void SelectDeclineOption(string option)
+    {
+        _selectedDeclineOption = option;
+        if (!string.Equals(option, OtherOptionLabel, StringComparison.Ordinal))
+        {
+            _customDeclineReason = string.Empty;
+        }
+    }
+
+    private string? GetResolvedDeclineReason()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedDeclineOption))
+            return null;
+
+        if (string.Equals(_selectedDeclineOption, OtherOptionLabel, StringComparison.Ordinal))
+        {
+            return string.IsNullOrWhiteSpace(_customDeclineReason)
+                ? null
+                : _customDeclineReason.Trim();
+        }
+
+        return _selectedDeclineOption.Trim();
+    }
+
+    private async Task ConfirmDeclineTradeAsync()
+    {
+        if (_decliningTrade == null) return;
+
+        var reason = GetResolvedDeclineReason();
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            Snackbar.Add("Please select a rejection reason or enter one under Other.", Severity.Warning);
+            return;
+        }
+
+        var tradeId = _decliningTrade.Trade.Id;
+        await RespondToTradeAsync(tradeId, "DECLINE", reason);
+        CloseDeclineModal();
     }
 
     private void OpenLocationModal(TradeViewModel vm)
@@ -358,24 +517,34 @@
         _canReceiveProposals = ProfileService.CanListItems;
     }
 
-    private static (string DisplayText, double? Lat, double? Lng) ParseMeetupLocation(string? raw)
+    private static (string DisplayText, double? Lat, double? Lng, string? Reason) ParseMeetupAndReason(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
-            return ("No location specified", null, null);
+            return ("No location specified", null, null, null);
 
-        var match = _coordRegex.Match(raw);
-        if (match.Success &&
-            double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) &&
-            double.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lng))
+        string? reason = null;
+        var working = raw.Trim();
+
+        var reasonMatch = _reasonTagRegex.Match(working);
+        if (reasonMatch.Success)
         {
-            var cleaned = _coordRegex.Replace(raw, "").Trim();
+            reason = reasonMatch.Groups[1].Value.Trim();
+            working = _reasonTagRegex.Replace(working, "").Trim();
+        }
+
+        var coordMatch = _coordRegex.Match(working);
+        if (coordMatch.Success &&
+            double.TryParse(coordMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) &&
+            double.TryParse(coordMatch.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var lng))
+        {
+            var cleaned = _coordRegex.Replace(working, "").Trim();
             if (string.IsNullOrWhiteSpace(cleaned))
                 cleaned = $"Pinned Spot ({lat:F5}, {lng:F5})";
 
-            return (cleaned, lat, lng);
+            return (cleaned, lat, lng, reason);
         }
 
-        return (raw.Trim(), null, null);
+        return (string.IsNullOrWhiteSpace(working) ? "No location specified" : working, null, null, reason);
     }
 
     private async Task LoadTradesAsync()
@@ -478,7 +647,7 @@
                     ? requested.Max(r => pendingCountByRequestedItem.GetValueOrDefault(r.Id))
                     : 0;
 
-                var (displayLoc, lat, lng) = ParseMeetupLocation(trade.MeetupLocation);
+                var (displayLoc, lat, lng, reason) = ParseMeetupAndReason(trade.MeetupLocation);
 
                 var vm = new TradeViewModel
                 {
@@ -489,7 +658,8 @@
                     CompetingPendingOfferCount = competingCount,
                     DisplayLocation = displayLoc,
                     PinnedLat = lat,
-                    PinnedLng = lng
+                    PinnedLng = lng,
+                    RejectionReason = reason
                 };
 
                 if (isIncoming)
@@ -511,24 +681,36 @@
         }
     }
 
-    private async Task RespondToTradeAsync(Guid tradeId, string action)
+    private async Task RespondToTradeAsync(Guid tradeId, string action, string? reason = null)
     {
         if (_busyTradeId.HasValue)
             return;
 
+        var isDecline = string.Equals(action, "DECLINE", StringComparison.OrdinalIgnoreCase);
+        var cleanReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+
+        if (isDecline && cleanReason == null)
+        {
+            Snackbar.Add("Please select or enter a reason for rejecting this proposal.", Severity.Warning);
+            return;
+        }
+
         _busyTradeId = tradeId;
         try
         {
-            await SupabaseClient.Rpc("respond_to_trade", new Dictionary<string, object>
+            var rpcParams = new Dictionary<string, object>
             {
                 ["p_trade"] = tradeId,
-                ["p_action"] = action
-            });
+                ["p_action"] = action,
+                ["p_reason"] = (object?)cleanReason ?? DBNull.Value
+            };
+
+            await SupabaseClient.Rpc("respond_to_trade", rpcParams);
 
             var message = action switch
             {
                 "ACCEPT" => "Offer accepted! Other pending offers were declined and the listing was removed from Marketplace.",
-                "DECLINE" => "Offer declined. It will auto-delete after 30 minutes.",
+                "DECLINE" => "Offer declined with reason. It will auto-delete after 30 minutes.",
                 "CANCEL" => "Trade proposal cancelled.",
                 "COMPLETE" => "Trade marked as completed!",
                 _ => "Trade updated."
@@ -550,6 +732,7 @@
     private RenderFragment RenderTradeCard(TradeViewModel vm, bool isIncoming) => __builder =>
     {
         var status = (vm.Trade.Status ?? "PENDING").ToUpperInvariant();
+        var isRejected = status is "DECLINED" or "REJECTED";
         var isBusy = _busyTradeId == vm.Trade.Id;
 
         var badgeColor = status switch
@@ -592,6 +775,18 @@
                         </span>
                     </div>
                 </div>
+
+                @if (isRejected)
+                {
+                    <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.45); border-radius: 10px; padding: 0.7rem 0.85rem; margin-bottom: 0.9rem;">
+                        <div style="font-size: 0.68rem; font-weight: 700; color: #FCA5A5; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px;">
+                            Reason for Rejection
+                        </div>
+                        <div style="font-size: 0.8rem; color: #FECACA; line-height: 1.35;">
+                            @(string.IsNullOrWhiteSpace(vm.RejectionReason) ? "No reason provided." : vm.RejectionReason)
+                        </div>
+                    </div>
+                }
 
                 <!-- Pinned Location & Schedule -->
                 <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px; padding: 0.75rem; margin-bottom: 0.9rem;">
@@ -692,7 +887,7 @@
                 <div style="display: flex; gap: 0.6rem; padding-top: 0.5rem; border-top: 1px solid #1E293B;">
                     <button type="button"
                             disabled="@isBusy"
-                            @onclick="@(() => RespondToTradeAsync(vm.Trade.Id, "DECLINE"))"
+                            @onclick="@(() => OpenDeclineModal(vm))"
                             class="btn-custom-secondary"
                             style="flex: 1; justify-content: center; border-color: #EF4444; color: #EF4444;">
                         Decline
