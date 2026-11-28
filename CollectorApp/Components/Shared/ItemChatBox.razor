@@ -1,0 +1,195 @@
+﻿@using CollectorApp.Models
+@using MudBlazor
+@inject Supabase.Client SupabaseClient
+@inject ISnackbar Snackbar
+
+<div style="border: 1px solid #1E293B; border-radius: 10px; background: #0b0f19; overflow: hidden; display: flex; flex-direction: column;">
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #111827; border-bottom: 1px solid #1E293B;">
+        <div>
+            <div style="font-size: 0.84rem; font-weight: 700; color: #F4F4F6;">
+                Chat with @(OtherPartyName ?? "Collector")
+            </div>
+            <div style="font-size: 0.7rem; color: #94A3B8;">
+                Item: <span style="color: #E2B857;">@ItemTitle</span>
+            </div>
+        </div>
+        <button type="button"
+                @onclick="LoadMessagesAsync"
+                class="btn-custom-secondary"
+                style="padding: 4px 10px; font-size: 0.72rem;"
+                disabled="@_isLoading">
+            @(_isLoading ? "..." : "Sync")
+        </button>
+    </div>
+
+    <!-- Messages Feed -->
+    <div style="height: 210px; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+        @if (_isLoading && !_messages.Any())
+        {
+            <div style="color: #64748B; font-size: 0.78rem; text-align: center; margin: auto;">
+                Loading messages...
+            </div>
+        }
+        else if (!_messages.Any())
+        {
+            <div style="color: #64748B; font-size: 0.78rem; text-align: center; margin: auto;">
+                No messages yet. Ask about condition, price, or meetup details.
+            </div>
+        }
+        else
+        {
+            @foreach (var msg in _messages)
+            {
+                var isMine = _currentUserId.HasValue && msg.SenderId == _currentUserId.Value;
+
+                <div style="display: flex; flex-direction: column; align-items: @(isMine ? "flex-end" : "flex-start");">
+                    <div style="max-width: 82%; padding: 8px 11px; border-radius: 10px; font-size: 0.8rem; line-height: 1.35; word-break: break-word;
+                                background: @(isMine ? "rgba(226, 184, 87, 0.18)" : "#111827");
+                                border: 1px solid @(isMine ? "#E2B857" : "#1E293B");
+                                color: #F4F4F6;">
+                        @msg.Body
+                    </div>
+                    <span style="font-size: 0.65rem; color: #64748B; margin-top: 2px;">
+                        @(isMine ? "You" : (OtherPartyName ?? "Collector")) · @msg.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")
+                    </span>
+                </div>
+            }
+        }
+    </div>
+
+    <!-- Composer -->
+    <div style="display: flex; gap: 8px; padding: 8px 10px; background: #111827; border-top: 1px solid #1E293B;">
+        <input type="text"
+               placeholder="Message about this item..."
+               @bind="_draftMessage"
+               @bind:event="oninput"
+               @onkeydown="OnInputKeyDownAsync"
+               style="flex: 1; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #1E293B; background: #0b0f19; color: #F4F4F6; font-size: 0.82rem; outline: none;" />
+
+        <button type="button"
+                @onclick="SendMessageAsync"
+                disabled="@(_isSending || string.IsNullOrWhiteSpace(_draftMessage))"
+                class="btn-custom-primary"
+                style="padding: 0 14px; height: 36px; border: none; font-size: 0.8rem;">
+            @(_isSending ? "..." : "Send")
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid ItemId { get; set; }
+    [Parameter] public string ItemTitle { get; set; } = "Item";
+    [Parameter, EditorRequired] public Guid BuyerId { get; set; }
+    [Parameter, EditorRequired] public Guid SellerId { get; set; }
+    [Parameter] public string? OtherPartyName { get; set; }
+
+    private readonly List<ItemMessageModel> _messages = new();
+    private Guid? _currentUserId;
+    private string _draftMessage = string.Empty;
+    private bool _isLoading = false;
+    private bool _isSending = false;
+    private Guid _loadedThreadKey;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = SupabaseClient.Auth.CurrentUser;
+        _currentUserId = user != null && Guid.TryParse(user.Id, out var id) ? id : null;
+
+        var threadKey = CombineGuid(ItemId, BuyerId, SellerId);
+        if (threadKey != _loadedThreadKey && ItemId != Guid.Empty && BuyerId != Guid.Empty && SellerId != Guid.Empty)
+        {
+            _loadedThreadKey = threadKey;
+            await LoadMessagesAsync();
+        }
+    }
+
+    public async Task LoadMessagesAsync()
+    {
+        if (ItemId == Guid.Empty || BuyerId == Guid.Empty || SellerId == Guid.Empty) return;
+
+        _isLoading = true;
+        try
+        {
+            var response = await SupabaseClient
+                .From<ItemMessageModel>()
+                .Where(x => x.ItemId == ItemId && x.BuyerId == BuyerId && x.SellerId == SellerId)
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Ascending)
+                .Get();
+
+            _messages.Clear();
+            _messages.AddRange(response.Models);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load chat: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task OnInputKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await SendMessageAsync();
+        }
+    }
+
+    private async Task SendMessageAsync()
+    {
+        var text = _draftMessage.Trim();
+        if (string.IsNullOrWhiteSpace(text) || !_currentUserId.HasValue || BuyerId == SellerId) return;
+
+        _isSending = true;
+        try
+        {
+            var newMsg = new ItemMessageModel
+            {
+                ItemId = ItemId,
+                BuyerId = BuyerId,
+                SellerId = SellerId,
+                SenderId = _currentUserId.Value,
+                Body = text
+            };
+
+            var inserted = await SupabaseClient
+                .From<ItemMessageModel>()
+                .Insert(newMsg);
+
+            var saved = inserted.Models.FirstOrDefault() ?? newMsg;
+            if (saved.CreatedAt == default)
+            {
+                saved.CreatedAt = DateTime.UtcNow;
+            }
+
+            _messages.Add(saved);
+            _draftMessage = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to send message: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSending = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static Guid CombineGuid(Guid a, Guid b, Guid c)
+    {
+        var bytes = new byte[16];
+        var ba = a.ToByteArray();
+        var bb = b.ToByteArray();
+        var bc = c.ToByteArray();
+        for (int i = 0; i < 16; i++)
+        {
+            bytes[i] = (byte)(ba[i] ^ bb[i] ^ bc[i]);
+        }
+        return new Guid(bytes);
+    }
+}

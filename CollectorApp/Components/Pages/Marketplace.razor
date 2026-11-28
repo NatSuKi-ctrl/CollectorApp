@@ -2,6 +2,7 @@
 @using MudBlazor
 @using CollectorApp.Models
 @using CollectorApp.Services
+@using CollectorApp.Components.Shared
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
@@ -395,12 +396,20 @@
                             }
                             else
                             {
-                                <button type="button"
-                                        @onclick="() => OpenTradeModal(item)"
-                                        class="btn-custom-primary"
-                                        style="width: 100%; justify-content: center; border: none;">
-                                    Propose Meetup / Trade
-                                </button>
+                                <div style="display: flex; gap: 0.5rem;">
+                                    <button type="button"
+                                            @onclick="@(() => OpenItemChat(item, seller))"
+                                            class="btn-custom-secondary"
+                                            style="justify-content: center;">
+                                        Message
+                                    </button>
+                                    <button type="button"
+                                            @onclick="() => OpenTradeModal(item)"
+                                            class="btn-custom-primary"
+                                            style="flex: 1; justify-content: center; border: none;">
+                                        Propose Meetup / Trade
+                                    </button>
+                                </div>
                             }
                         </div>
                     </div>
@@ -409,6 +418,30 @@
         </div>
     }
 </div>
+
+<!-- Buyer <-> Seller Item Chat Modal -->
+@if (_showChatModal && _chatItem != null && _currentUserId.HasValue && _chatItem.UserId != _currentUserId.Value)
+{
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1600; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+        <div class="auth-card" style="max-width: 460px; width: 100%; padding: 20px !important;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="margin: 0; color: #fff; font-size: 1.05rem;">Item Chat</h3>
+                <button type="button"
+                        @onclick="CloseItemChat"
+                        class="btn-custom-secondary"
+                        style="padding: 4px 10px; font-size: 0.75rem;">
+                    Close
+                </button>
+            </div>
+
+            <ItemChatBox ItemId="@_chatItem.Id"
+                         ItemTitle="@_chatItem.Title"
+                         BuyerId="@_currentUserId.Value"
+                         SellerId="@_chatItem.UserId"
+                         OtherPartyName="@(_chatSeller?.Username ?? "Seller")" />
+        </div>
+    </div>
+}
 
 <!-- Propose Trade / Cash Meetup Modal -->
 @if (_showTradeModal && _targetItem != null)
@@ -697,6 +730,11 @@
     private List<ItemModel> _myPortfolioItems = new();
     private Dictionary<Guid, PublicSellerProfileModel> _profilesById = new();
 
+    // Buyer <-> Seller Chat Modal State
+    private bool _showChatModal = false;
+    private ItemModel? _chatItem;
+    private PublicSellerProfileModel? _chatSeller;
+
     // Trade / Cash Modal State
     private bool _showTradeModal = false;
     private bool _shouldInitMap = false;
@@ -760,6 +798,26 @@
                 Snackbar.Add($"Map warning: {ex.Message} (you can still enter the location manually)", Severity.Warning);
             }
         }
+    }
+
+    private void OpenItemChat(ItemModel item, PublicSellerProfileModel? seller)
+    {
+        if (!_currentUserId.HasValue)
+        {
+            Snackbar.Add("Please sign in to message the seller.", Severity.Warning);
+            return;
+        }
+
+        _chatItem = item;
+        _chatSeller = seller;
+        _showChatModal = true;
+    }
+
+    private void CloseItemChat()
+    {
+        _showChatModal = false;
+        _chatItem = null;
+        _chatSeller = null;
     }
 
     private void ApplyTimePreset(MeetupTimePreset preset)
