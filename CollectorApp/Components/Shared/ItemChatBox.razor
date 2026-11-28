@@ -143,10 +143,7 @@
 
             foreach (var msg in response.Models)
             {
-                if (msg.Id == Guid.Empty || _seenMessageIds.Add(msg.Id))
-                {
-                    _messages.Add(msg);
-                }
+                AppendUniqueMessage(msg);
             }
         }
         catch (Exception ex)
@@ -158,6 +155,21 @@
             _isLoading = false;
             await InvokeAsync(StateHasChanged);
         }
+    }
+
+    private bool AppendUniqueMessage(ItemMessageModel msg)
+    {
+        if (msg.Id == Guid.Empty)
+            return false;
+
+        if (!_seenMessageIds.Add(msg.Id))
+            return false;
+
+        if (msg.CreatedAt == default)
+            msg.CreatedAt = DateTime.UtcNow;
+
+        _messages.Add(msg);
+        return true;
     }
 
     private async Task RefreshNewMessagesQuietlyAsync()
@@ -176,9 +188,8 @@
             var addedAny = false;
             foreach (var msg in response.Models)
             {
-                if (msg.Id == Guid.Empty || _seenMessageIds.Add(msg.Id))
+                if (AppendUniqueMessage(msg))
                 {
-                    _messages.Add(msg);
                     addedAny = true;
                 }
             }
@@ -220,7 +231,7 @@
     {
         try
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
             while (await timer.WaitForNextTickAsync(token))
             {
                 await RefreshNewMessagesQuietlyAsync();
@@ -265,13 +276,16 @@
         _isSending = true;
         try
         {
+            var messageId = Guid.NewGuid();
             var newMsg = new ItemMessageModel
             {
+                Id = messageId,
                 ItemId = ItemId,
                 BuyerId = BuyerId,
                 SellerId = SellerId,
                 SenderId = _currentUserId.Value,
-                Body = text
+                Body = text,
+                CreatedAt = DateTime.UtcNow
             };
 
             var inserted = await SupabaseClient
@@ -279,16 +293,12 @@
                 .Insert(newMsg);
 
             var saved = inserted.Models.FirstOrDefault() ?? newMsg;
+            if (saved.Id == Guid.Empty)
+                saved.Id = messageId;
             if (saved.CreatedAt == default)
-            {
                 saved.CreatedAt = DateTime.UtcNow;
-            }
 
-            if (saved.Id == Guid.Empty || _seenMessageIds.Add(saved.Id))
-            {
-                _messages.Add(saved);
-            }
-
+            AppendUniqueMessage(saved);
             _draftMessage = string.Empty;
         }
         catch (Exception ex)
