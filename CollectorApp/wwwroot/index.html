@@ -117,112 +117,195 @@
             color: #94A3B8 !important;
         }
 
-        .leaflet-popup-content-wrapper,
-        .leaflet-popup-tip {
-            background: rgba(18, 18, 20, 0.96) !important;
-            color: #F4F4F6 !important;
-            border: 1px solid #2D2D34 !important;
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85) !important;
+        /* Fixed Center Pin Overlay (Google Maps style) */
+        .vault-center-pin {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -100%);
+            z-index: 600;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
         }
 
-        .leaflet-popup-content {
-            margin: 10px 12px !important;
-            font-size: 12px !important;
-            line-height: 1.4 !important;
+        .vault-center-pin.is-moving {
+            transform: translate(-50%, calc(-100% - 10px)) scale(1.06);
         }
 
-        .vault-pin-wrapper {
-            background: transparent !important;
-            border: none !important;
-        }
-
-        .vault-pin-ring {
-            position: relative;
-            width: 34px;
-            height: 34px;
+        .vault-center-pin-head {
+            width: 28px;
+            height: 28px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            background: #E2B857;
+            border: 2.5px solid #09090B;
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.75);
             display: flex;
             align-items: center;
             justify-content: center;
         }
 
-        .vault-pin-pulse {
-            position: absolute;
-            width: 34px;
-            height: 34px;
+        .vault-center-pin-core {
+            width: 9px;
+            height: 9px;
             border-radius: 50%;
-            background: rgba(226, 184, 87, 0.28);
-            animation: vaultPinPulse 1.8s ease-out infinite;
+            background: #09090B;
+            transform: rotate(45deg);
         }
 
-        .vault-pin-dot {
-            position: relative;
-            width: 18px;
-            height: 18px;
+        .vault-center-pin-shadow {
+            width: 10px;
+            height: 4px;
             border-radius: 50%;
-            background: #E2B857;
-            border: 3px solid #09090B;
-            box-shadow: 0 0 0 2px #E2B857, 0 6px 14px rgba(0, 0, 0, 0.85);
+            background: rgba(0, 0, 0, 0.65);
+            margin-top: 4px;
+            transition: transform 0.16s ease, opacity 0.16s ease;
         }
 
-        @keyframes vaultPinPulse {
-            0% { transform: scale(0.7); opacity: 0.9; }
-            100% { transform: scale(1.65); opacity: 0; }
+        .vault-center-pin.is-moving .vault-center-pin-shadow {
+            transform: scale(0.65);
+            opacity: 0.4;
         }
 
+        /* Google-style Landmark Pills */
         .vault-poi-wrapper {
             background: transparent !important;
             border: none !important;
         }
 
-        .vault-poi-marker {
-            background: rgba(17, 24, 39, 0.92);
-            color: #F4F4F6;
-            border: 1px solid #2D2D34;
+        .vault-poi-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 7px 2px 5px;
             border-radius: 999px;
-            padding: 2px 7px;
-            font-size: 10.5px;
-            font-weight: 600;
+            background: rgba(15, 20, 32, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            color: #E2E8F0;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.01em;
             white-space: nowrap;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
             cursor: pointer;
             transform: translate(-50%, -50%);
+            transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
         }
 
-        .vault-poi-marker:hover {
+        .vault-poi-pill:hover {
+            transform: translate(-50%, -54%) scale(1.05);
             border-color: #E2B857;
+            background: rgba(24, 28, 40, 0.98);
+            color: #FFFFFF;
+        }
+
+        .vault-poi-badge {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8.5px;
+            font-weight: 700;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .vault-poi-badge.cat-food {
+            background: rgba(249, 115, 22, 0.22);
+            color: #FB923C;
+            border: 1px solid rgba(251, 146, 60, 0.45);
+        }
+
+        .vault-poi-badge.cat-shop {
+            background: rgba(59, 130, 246, 0.22);
+            color: #60A5FA;
+            border: 1px solid rgba(96, 165, 250, 0.45);
+        }
+
+        .vault-poi-badge.cat-transit {
+            background: rgba(20, 184, 166, 0.22);
+            color: #2DD4BF;
+            border: 1px solid rgba(45, 212, 191, 0.45);
+        }
+
+        .vault-poi-badge.cat-park {
+            background: rgba(34, 197, 94, 0.22);
+            color: #4ADE80;
+            border: 1px solid rgba(74, 222, 128, 0.45);
+        }
+
+        .vault-poi-badge.cat-place {
+            background: rgba(226, 184, 87, 0.22);
             color: #E2B857;
+            border: 1px solid rgba(226, 184, 87, 0.45);
         }
     </style>
 
     <script>
         window.vaultMeetupMap = (() => {
             const CARTO_API_KEY = "cb1_5hgt_1_70ba447598d4d5696e0a3c7e";
+            const OVERPASS_ENDPOINTS = [
+                "https://overpass-api.de/api/interpreter",
+                "https://overpass.kumi.systems/api/interpreter"
+            ];
             const maps = {};
             let lastGeocodeAt = 0;
 
-            function createGoldIcon() {
-                return window.L.divIcon({
-                    className: "vault-pin-wrapper",
-                    html: `<div class="vault-pin-ring"><div class="vault-pin-pulse"></div><div class="vault-pin-dot"></div></div>`,
-                    iconSize: [34, 34],
-                    iconAnchor: [17, 17],
-                    popupAnchor: [0, -16]
-                });
-            }
-
-            function createPoiIcon(name) {
-                const safeName = String(name || "")
+            function escapeHtml(str) {
+                return String(str || "")
                     .replace(/&/g, "&amp;")
                     .replace(/</g, "&lt;")
                     .replace(/>/g, "&gt;")
                     .replace(/"/g, "&quot;");
+            }
 
+            function classifyPoi(tags) {
+                const t = tags || {};
+                const amenity = (t.amenity || "").toLowerCase();
+                const shop = (t.shop || "").toLowerCase();
+                const leisure = (t.leisure || "").toLowerCase();
+
+                if (["cafe", "restaurant", "fast_food", "food_court", "ice_cream", "bakery"].includes(amenity)) {
+                    return { cls: "cat-food", glyph: "☕" };
+                }
+                if (t.railway === "station" || t.public_transport || amenity === "bus_station") {
+                    return { cls: "cat-transit", glyph: "🚆" };
+                }
+                if (leisure || t.tourism === "attraction" || t.tourism === "park") {
+                    return { cls: "cat-park", glyph: "❖" };
+                }
+                if (shop || amenity === "bank" || amenity === "pharmacy") {
+                    return { cls: "cat-shop", glyph: "🛍" };
+                }
+                return { cls: "cat-place", glyph: "●" };
+            }
+
+            function createPoiIcon(name, tags) {
+                const { cls, glyph } = classifyPoi(tags);
                 return window.L.divIcon({
                     className: "vault-poi-wrapper",
-                    html: `<div class="vault-poi-marker">• ${safeName}</div>`,
+                    html: `<div class="vault-poi-pill"><span class="vault-poi-badge ${cls}">${glyph}</span><span>${escapeHtml(name)}</span></div>`,
                     iconSize: [0, 0],
                     iconAnchor: [0, 0]
                 });
+            }
+
+            function getPinElement(elementId) {
+                const container = document.getElementById(elementId);
+                if (!container || !container.parentElement) return null;
+                return container.parentElement.querySelector(".vault-center-pin");
+            }
+
+            function setPinMoving(elementId, moving) {
+                const pinEl = getPinElement(elementId);
+                if (!pinEl) return;
+                if (moving) pinEl.classList.add("is-moving");
+                else pinEl.classList.remove("is-moving");
             }
 
             async function reverseGeocode(lat, lng) {
@@ -284,65 +367,131 @@
                 }
             }
 
+            function renderLandmarkList(entry, items) {
+                entry.poiLayer.clearLayers();
+
+                for (const item of items) {
+                    const { name, lat, lon, tags } = item;
+                    if (!name || typeof lat !== "number" || typeof lon !== "number") continue;
+
+                    const poiMarker = window.L.marker([lat, lon], {
+                        icon: createPoiIcon(name, tags),
+                        interactive: true
+                    });
+
+                    poiMarker.on("click", async (ev) => {
+                        window.L.DomEvent.stopPropagation(ev);
+                        entry.suppressNextCenterSync = true;
+                        entry.map.flyTo([lat, lon], Math.max(entry.map.getZoom(), 16), { duration: 0.45 });
+                        setPinMoving(entry.elementId, false);
+
+                        if (entry.dotNetRef) {
+                            try {
+                                await entry.dotNetRef.invokeMethodAsync("OnPinChanged", lat, lon, name);
+                            } catch { }
+                        }
+                    });
+
+                    poiMarker.addTo(entry.poiLayer);
+                }
+            }
+
+            async function fetchOverpassLandmarks(bbox) {
+                const query = `[out:json][timeout:6];(node["name"]["amenity"~"cafe|restaurant|fast_food|bank|atm|pharmacy|police|hospital|place_of_worship"](${bbox});node["name"]["shop"~"mall|supermarket|convenience|electronics|hobby|toys"](${bbox});way["name"]["shop"="mall"](${bbox});way["name"]["amenity"~"cafe|restaurant|fast_food"](${bbox});node["name"]["railway"="station"](${bbox}););out center 35;`;
+
+                for (const endpoint of OVERPASS_ENDPOINTS) {
+                    try {
+                        const controller = new AbortController();
+                        const timer = setTimeout(() => controller.abort(), 5500);
+                        const resp = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, {
+                            method: "GET",
+                            signal: controller.signal
+                        });
+                        clearTimeout(timer);
+
+                        if (!resp.ok) continue;
+                        const data = await resp.json();
+                        const elements = Array.isArray(data.elements) ? data.elements : [];
+                        const results = [];
+
+                        for (const el of elements) {
+                            const name = el.tags && el.tags.name;
+                            const lat = typeof el.lat === "number" ? el.lat : (el.center && el.center.lat);
+                            const lon = typeof el.lon === "number" ? el.lon : (el.center && el.center.lon);
+                            if (name && typeof lat === "number" && typeof lon === "number") {
+                                results.push({ name, lat, lon, tags: el.tags || {} });
+                            }
+                        }
+
+                        if (results.length > 0) return results;
+                    } catch {
+                    }
+                }
+
+                return [];
+            }
+
+            async function fetchPhotonLandmarks(center) {
+                const keywords = ["mall", "cafe", "restaurant", "bank", "station"];
+                const combined = [];
+
+                for (const kw of keywords) {
+                    try {
+                        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(kw)}&lat=${encodeURIComponent(center.lat)}&lon=${encodeURIComponent(center.lng)}&limit=7`;
+                        const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+                        if (!resp.ok) continue;
+                        const json = await resp.json();
+                        const features = Array.isArray(json.features) ? json.features : [];
+
+                        for (const f of features) {
+                            const coords = (f.geometry && f.geometry.coordinates) || [0, 0];
+                            const p = f.properties || {};
+                            const lat = Number(coords[1]);
+                            const lon = Number(coords[0]);
+                            if (!p.name || Number.isNaN(lat) || Number.isNaN(lon)) continue;
+
+                            const tags = {};
+                            if (kw === "mall") tags.shop = "mall";
+                            else if (kw === "cafe" || kw === "restaurant") tags.amenity = kw;
+                            else if (kw === "bank") tags.amenity = "bank";
+                            else if (kw === "station") tags.railway = "station";
+
+                            combined.push({ name: p.name, lat, lon, tags });
+                        }
+                    } catch {
+                    }
+                }
+
+                return combined;
+            }
+
             async function loadNearbyLandmarks(entry) {
                 if (!entry || !entry.map || !entry.poiLayer) return;
 
-                if (entry.map.getZoom() < 15) {
+                if (entry.map.getZoom() < 14) {
                     entry.poiLayer.clearLayers();
                     return;
                 }
 
                 const b = entry.map.getBounds();
                 const bbox = `${b.getSouth().toFixed(5)},${b.getWest().toFixed(5)},${b.getNorth().toFixed(5)},${b.getEast().toFixed(5)}`;
-                const query = `
-                    [out:json][timeout:10];
-                    (
-                      node["name"]["amenity"~"cafe|restaurant|fast_food|bank|atm|pharmacy|post_office|police|hospital|school|place_of_worship"](${bbox});
-                      node["name"]["shop"~"mall|supermarket|convenience|electronics|hobby|toys|clothes|books"](${bbox});
-                      node["name"]["tourism"~"hotel|attraction|museum|artwork"](${bbox});
-                      node["name"]["leisure"~"park|fitness_centre|stadium"](${bbox});
-                      node["name"]["railway"="station"](${bbox});
-                    );
-                    out body 45;
-                `;
 
-                try {
-                    const resp = await fetch("https://overpass-api.de/api/interpreter", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-                        body: `data=${encodeURIComponent(query)}`
-                    });
-                    if (!resp.ok) return;
-
-                    const data = await resp.json();
-                    const elements = Array.isArray(data.elements) ? data.elements : [];
-
-                    entry.poiLayer.clearLayers();
-
-                    for (const el of elements) {
-                        const name = el.tags && el.tags.name;
-                        if (!name || typeof el.lat !== "number" || typeof el.lon !== "number") continue;
-
-                        const poiMarker = window.L.marker([el.lat, el.lon], {
-                            icon: createPoiIcon(name),
-                            interactive: true
-                        });
-
-                        poiMarker.on("click", async (ev) => {
-                            window.L.DomEvent.stopPropagation(ev);
-                            entry.marker.setLatLng([el.lat, el.lon]);
-                            entry.marker.bindPopup(`<strong style='color:#E2B857;'>${name}</strong><br/>Selected as meetup spot`).openPopup();
-                            if (entry.dotNetRef) {
-                                try {
-                                    await entry.dotNetRef.invokeMethodAsync("OnPinChanged", el.lat, el.lon, name);
-                                } catch { }
-                            }
-                        });
-
-                        poiMarker.addTo(entry.poiLayer);
-                    }
-                } catch {
+                let loaded = await fetchOverpassLandmarks(bbox);
+                if (!loaded.length) {
+                    loaded = await fetchPhotonLandmarks(entry.map.getCenter());
                 }
+
+                const seen = new Set();
+                const unique = [];
+                for (const item of loaded) {
+                    const key = item.name.toLowerCase();
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        unique.push(item);
+                    }
+                }
+
+                renderLandmarkList(entry, unique.slice(0, 35));
             }
 
             function init(elementId, lat, lng, darkTheme, dotNetRef) {
@@ -370,7 +519,7 @@
                     `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${keyQuery}`,
                     {
                         maxZoom: 19,
-                        attribution: "&copy; OpenStreetMap &copy; CARTO &copy; Overpass"
+                        attribution: "&copy; OpenStreetMap &copy; CARTO"
                     }
                 );
 
@@ -378,7 +527,7 @@
                     `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${keyQuery}`,
                     {
                         maxZoom: 19,
-                        attribution: "&copy; OpenStreetMap &copy; CARTO &copy; Overpass"
+                        attribution: "&copy; OpenStreetMap &copy; CARTO"
                     }
                 );
 
@@ -387,38 +536,44 @@
 
                 const poiLayer = window.L.layerGroup().addTo(map);
 
-                const marker = window.L.marker([startLat, startLng], {
-                    draggable: true,
-                    icon: createGoldIcon()
-                }).addTo(map);
-
-                marker.bindPopup("<strong style='color:#E2B857;'>Meetup Spot</strong><br/>Tap a landmark, drag pin, or tap map");
-
-                async function notify(newLat, newLng) {
-                    const label = await reverseGeocode(newLat, newLng);
-                    if (dotNetRef) {
-                        try {
-                            await dotNetRef.invokeMethodAsync("OnPinChanged", newLat, newLng, label);
-                        } catch { }
-                    }
-                }
-
-                map.on("click", async (e) => {
-                    marker.setLatLng(e.latlng);
-                    await notify(e.latlng.lat, e.latlng.lng);
-                });
-
-                marker.on("dragend", async () => {
-                    const pos = marker.getLatLng();
-                    await notify(pos.lat, pos.lng);
-                });
-
-                const entry = { map, marker, poiLayer, darkLayer, streetLayer, dotNetRef, moveTimer: null };
+                const entry = {
+                    elementId,
+                    map,
+                    poiLayer,
+                    darkLayer,
+                    streetLayer,
+                    dotNetRef,
+                    moveTimer: null,
+                    geocodeTimer: null,
+                    suppressNextCenterSync: false
+                };
                 maps[elementId] = entry;
 
-                map.on("moveend", () => {
+                map.on("movestart", () => {
+                    setPinMoving(elementId, true);
+                });
+
+                map.on("moveend", async () => {
+                    setPinMoving(elementId, false);
+
                     clearTimeout(entry.moveTimer);
                     entry.moveTimer = setTimeout(() => loadNearbyLandmarks(entry), 350);
+
+                    if (entry.suppressNextCenterSync) {
+                        entry.suppressNextCenterSync = false;
+                        return;
+                    }
+
+                    const center = map.getCenter();
+                    clearTimeout(entry.geocodeTimer);
+                    entry.geocodeTimer = setTimeout(async () => {
+                        const label = await reverseGeocode(center.lat, center.lng);
+                        if (entry.dotNetRef) {
+                            try {
+                                await entry.dotNetRef.invokeMethodAsync("OnPinChanged", center.lat, center.lng, label);
+                            } catch { }
+                        }
+                    }, 300);
                 });
 
                 setTimeout(() => {
@@ -451,11 +606,9 @@
             function movePin(elementId, lat, lng, label) {
                 const entry = maps[elementId];
                 if (!entry) return false;
-                entry.marker.setLatLng([lat, lng]);
-                entry.map.flyTo([lat, lng], 16, { duration: 0.6 });
-                if (label) {
-                    entry.marker.setPopupContent(`<strong style='color:#E2B857;'>Meetup Spot</strong><br/>${label}`).openPopup();
-                }
+                entry.suppressNextCenterSync = true;
+                entry.map.flyTo([lat, lng], 16, { duration: 0.55 });
+                setPinMoving(elementId, false);
                 entry.map.invalidateSize();
                 return true;
             }
@@ -464,6 +617,7 @@
                 const entry = maps[elementId];
                 if (!entry) return;
                 clearTimeout(entry.moveTimer);
+                clearTimeout(entry.geocodeTimer);
                 try {
                     entry.map.remove();
                 } catch { }

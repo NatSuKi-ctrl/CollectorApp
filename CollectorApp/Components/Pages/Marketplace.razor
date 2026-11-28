@@ -117,22 +117,20 @@
         background: rgba(226, 184, 87, 0.14);
     }
 
-    .map-presets-row {
+    .schedule-presets-row {
         display: flex;
         align-items: center;
         gap: 6px;
         overflow-x: auto;
-        padding: 7px 8px;
-        background: #0d1220;
-        border-bottom: 1px solid #1E293B;
+        padding-bottom: 4px;
         scrollbar-width: none;
     }
 
-    .map-presets-row::-webkit-scrollbar {
+    .schedule-presets-row::-webkit-scrollbar {
         display: none;
     }
 
-    .map-preset-chip {
+    .schedule-preset-chip {
         flex-shrink: 0;
         padding: 3px 9px;
         border-radius: 999px;
@@ -144,8 +142,8 @@
         cursor: pointer;
     }
 
-    .map-preset-chip:hover,
-    .map-preset-chip.active {
+    .schedule-preset-chip:hover,
+    .schedule-preset-chip.active {
         border-color: #E2B857;
         color: #E2B857;
         background: rgba(226, 184, 87, 0.12);
@@ -499,7 +497,7 @@
                 </div>
             }
 
-            <!-- Searchable Location & Interactive Map -->
+            <!-- Searchable Location & Center-Pin Map -->
             <div class="form-group">
                 <label class="field-label">Proposed Meetup Location *</label>
 
@@ -512,7 +510,7 @@
                                 </span>
                                 <input type="text"
                                        class="map-search-input"
-                                       placeholder="Search location (e.g., Market! Market!, SM Aura)..."
+                                       placeholder="Search a place, mall, or café..."
                                        value="@_placeSearchQuery"
                                        @oninput="OnPlaceSearchInputAsync"
                                        @onkeydown="OnPlaceSearchKeyDownAsync" />
@@ -555,19 +553,17 @@
                         }
                     </div>
 
-                    <div class="map-presets-row">
-                        @foreach (var spot in _safeMeetupPresets)
-                        {
-                            <button type="button"
-                                    class="map-preset-chip"
-                                    @onclick="() => SelectPresetSpotAsync(spot)">
-                                @spot.ShortName
-                            </button>
-                        }
-                    </div>
-
                     <div class="map-canvas-box">
                         <div id="@_meetupMapElementId" style="width: 100%; height: 100%;"></div>
+
+                        <!-- Fixed center pin: only the map moves beneath it -->
+                        <div class="vault-center-pin" aria-hidden="true">
+                            <div class="vault-center-pin-head">
+                                <div class="vault-center-pin-core"></div>
+                            </div>
+                            <div class="vault-center-pin-shadow"></div>
+                        </div>
+
                         <div class="map-floating-btns">
                             <button type="button" class="map-float-btn" @onclick="ToggleMapThemeAsync">
                                 @(_darkMapTheme ? "Street View" : "Dark View")
@@ -579,7 +575,7 @@
                     </div>
 
                     <div class="map-footer-note">
-                        <span>Tap landmarks, drag pin, or search a place</span>
+                        <span>Pan map under center pin or tap a landmark</span>
                         @if (_meetupLat.HasValue && _meetupLng.HasValue)
                         {
                             <span>@_meetupLat.Value.ToString("F5"), @_meetupLng.Value.ToString("F5")</span>
@@ -592,7 +588,7 @@
                               Margin="Margin.Dense"
                               FullWidth="true"
                               Class="custom-input"
-                              Placeholder="e.g., Starbucks Market! Market!, BGC" />
+                              Placeholder="Enter or adjust meetup spot name" />
             </div>
 
             <!-- Customizable Meetup Date, Time & Flexibility -->
@@ -603,12 +599,12 @@
                 </div>
 
                 <div class="schedule-picker-box">
-                    <div class="map-presets-row" style="padding: 0 0 4px 0; background: transparent; border-bottom: none;">
+                    <div class="schedule-presets-row">
                         @foreach (var preset in _timePresets)
                         {
                             var isActive = _selectedTimePreset == preset.Label;
                             <button type="button"
-                                    class="map-preset-chip @(isActive ? "active" : "")"
+                                    class="schedule-preset-chip @(isActive ? "active" : "")"
                                     @onclick="() => ApplyTimePreset(preset)">
                                 @preset.Label
                             </button>
@@ -679,16 +675,7 @@
         public double Lng { get; set; }
     }
 
-    private sealed record SafeMeetupPreset(string ShortName, string FullName, double Lat, double Lng);
     private sealed record MeetupTimePreset(string Label, int DaysOffset, int Hour, int Minute);
-
-    private static readonly List<SafeMeetupPreset> _safeMeetupPresets = new()
-    {
-        new("Market! Market!", "Market! Market!, BGC, Taguig", 14.5498, 121.0558),
-        new("Uptown Mall", "Uptown Mall, BGC, Taguig", 14.5567, 121.0543),
-        new("SM Aura", "SM Aura Premier, BGC, Taguig", 14.5467, 121.0541),
-        new("High Street", "Bonifacio High Street, BGC, Taguig", 14.5508, 121.0505)
-    };
 
     private static readonly List<MeetupTimePreset> _timePresets = new()
     {
@@ -878,21 +865,6 @@
         catch { }
     }
 
-    private async Task SelectPresetSpotAsync(SafeMeetupPreset preset)
-    {
-        _meetupLat = preset.Lat;
-        _meetupLng = preset.Lng;
-        _meetupLocation = preset.FullName;
-        _placeSearchQuery = preset.ShortName;
-        _placeSuggestions.Clear();
-
-        try
-        {
-            await JS.InvokeVoidAsync("vaultMeetupMap.movePin", _meetupMapElementId, preset.Lat, preset.Lng, preset.ShortName);
-        }
-        catch { }
-    }
-
     private async Task ToggleMapThemeAsync()
     {
         _darkMapTheme = !_darkMapTheme;
@@ -932,7 +904,7 @@
         }
         catch
         {
-            Snackbar.Add("Couldn't read GPS location; search a place or drag the pin.", Severity.Info);
+            Snackbar.Add("Couldn't read GPS location; pan the map or search a place.", Severity.Info);
         }
     }
 
