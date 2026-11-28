@@ -16,6 +16,9 @@ public class ItemModel : BaseModel
     [Column("description")]
     public string? Description { get; set; }
 
+    [Column("condition")]
+    public string? Condition { get; set; }
+
     [Column("category")]
     public string Category { get; set; } = string.Empty;
 
