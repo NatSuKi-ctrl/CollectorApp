@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="CollectorApp.styles.css" />
     <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <style>
         html, body {
@@ -71,7 +73,296 @@
         @keyframes vaultSpin {
             to { transform: rotate(360deg); }
         }
+
+        /* CurioVault Custom Map Styling */
+        .leaflet-container {
+            background: #0b0f19 !important;
+            font-family: 'Roboto', sans-serif !important;
+            z-index: 1;
+        }
+
+        .leaflet-tile-pane img {
+            max-width: none !important;
+        }
+
+        .leaflet-control-zoom {
+            border: 1px solid #2D2D34 !important;
+            border-radius: 10px !important;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7) !important;
+        }
+
+        .leaflet-control-zoom a {
+            background: rgba(18, 18, 20, 0.92) !important;
+            color: #F4F4F6 !important;
+            border-bottom: 1px solid #2D2D34 !important;
+            width: 30px !important;
+            height: 30px !important;
+            line-height: 30px !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background: #1a1a1e !important;
+            color: #E2B857 !important;
+        }
+
+        .leaflet-control-attribution {
+            background: rgba(9, 9, 11, 0.78) !important;
+            color: #64748B !important;
+            font-size: 10px !important;
+            border-top-left-radius: 6px;
+        }
+
+        .leaflet-control-attribution a {
+            color: #94A3B8 !important;
+        }
+
+        .leaflet-popup-content-wrapper,
+        .leaflet-popup-tip {
+            background: rgba(18, 18, 20, 0.96) !important;
+            color: #F4F4F6 !important;
+            border: 1px solid #2D2D34 !important;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85) !important;
+        }
+
+        .leaflet-popup-content {
+            margin: 10px 12px !important;
+            font-size: 12px !important;
+            line-height: 1.4 !important;
+        }
+
+        .vault-pin-wrapper {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        .vault-pin-ring {
+            position: relative;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .vault-pin-pulse {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(226, 184, 87, 0.28);
+            animation: vaultPinPulse 1.8s ease-out infinite;
+        }
+
+        .vault-pin-dot {
+            position: relative;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #E2B857;
+            border: 3px solid #09090B;
+            box-shadow: 0 0 0 2px #E2B857, 0 6px 14px rgba(0, 0, 0, 0.85);
+        }
+
+        @keyframes vaultPinPulse {
+            0% { transform: scale(0.7); opacity: 0.9; }
+            100% { transform: scale(1.65); opacity: 0; }
+        }
     </style>
+
+    <script>
+        window.vaultMeetupMap = (() => {
+            const CARTO_API_KEY = "cb1_5hgt_1_70ba447598d4d5696e0a3c7e";
+            const maps = {};
+            let lastGeocodeAt = 0;
+
+            function createGoldIcon() {
+                return window.L.divIcon({
+                    className: "vault-pin-wrapper",
+                    html: `<div class="vault-pin-ring"><div class="vault-pin-pulse"></div><div class="vault-pin-dot"></div></div>`,
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 17],
+                    popupAnchor: [0, -16]
+                });
+            }
+
+            async function reverseGeocode(lat, lng) {
+                const now = Date.now();
+                if (now - lastGeocodeAt < 900) {
+                    return "";
+                }
+                lastGeocodeAt = now;
+
+                try {
+                    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
+                    const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+                    if (!resp.ok) return "";
+                    const data = await resp.json();
+                    if (!data) return "";
+
+                    const addr = data.address || {};
+                    const primary = data.name || addr.amenity || addr.shop || addr.mall || addr.building || addr.road || "";
+                    const area = addr.suburb || addr.neighbourhood || addr.city || addr.town || "";
+                    if (primary && area && !primary.includes(area)) {
+                        return `${primary}, ${area}`;
+                    }
+                    return data.display_name || "";
+                } catch {
+                    return "";
+                }
+            }
+
+            async function searchPlaces(query, biasLat, biasLng) {
+                const q = (query || "").trim();
+                if (q.length < 2) return [];
+
+                const lat = typeof biasLat === "number" ? biasLat : 14.5498;
+                const lng = typeof biasLng === "number" ? biasLng : 121.0558;
+
+                try {
+                    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&limit=6`;
+                    const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+                    if (!resp.ok) return [];
+                    const json = await resp.json();
+                    const features = Array.isArray(json.features) ? json.features : [];
+
+                    return features.map(f => {
+                        const coords = (f.geometry && f.geometry.coordinates) || [0, 0];
+                        const p = f.properties || {};
+                        const title = p.name || p.street || "Pinned Location";
+                        const subParts = [p.street, p.district, p.city, p.country].filter(Boolean);
+                        const subtitle = subParts.join(", ");
+                        return {
+                            title: title,
+                            subtitle: subtitle,
+                            fullLabel: subtitle && !subtitle.startsWith(title) ? `${title}, ${subtitle}` : (subtitle || title),
+                            lat: Number(coords[1]),
+                            lng: Number(coords[0])
+                        };
+                    });
+                } catch {
+                    return [];
+                }
+            }
+
+            function init(elementId, lat, lng, darkTheme, dotNetRef) {
+                destroy(elementId);
+
+                const el = document.getElementById(elementId);
+                if (!el) {
+                    throw new Error(`Map container #${elementId} was not found in DOM.`);
+                }
+
+                if (typeof window.L === "undefined") {
+                    throw new Error("Leaflet failed to load. Check internet connection.");
+                }
+
+                const startLat = typeof lat === "number" && !Number.isNaN(lat) ? lat : 14.5498;
+                const startLng = typeof lng === "number" && !Number.isNaN(lng) ? lng : 121.0558;
+
+                const map = window.L.map(elementId, {
+                    tap: true,
+                    zoomControl: true
+                }).setView([startLat, startLng], 16);
+
+                const keyQuery = encodeURIComponent(CARTO_API_KEY);
+                const darkLayer = window.L.tileLayer(
+                    `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${keyQuery}`,
+                    {
+                        maxZoom: 19,
+                        attribution: "&copy; OpenStreetMap &copy; CARTO"
+                    }
+                );
+
+                const streetLayer = window.L.tileLayer(
+                    `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${keyQuery}`,
+                    {
+                        maxZoom: 19,
+                        attribution: "&copy; OpenStreetMap &copy; CARTO"
+                    }
+                );
+
+                const activeLayer = darkTheme !== false ? darkLayer : streetLayer;
+                activeLayer.addTo(map);
+
+                const marker = window.L.marker([startLat, startLng], {
+                    draggable: true,
+                    icon: createGoldIcon()
+                }).addTo(map);
+
+                marker.bindPopup("<strong style='color:#E2B857;'>Meetup Spot</strong><br/>Drag pin or tap anywhere on map");
+
+                async function notify(newLat, newLng, skipReverse) {
+                    const label = skipReverse ? "" : await reverseGeocode(newLat, newLng);
+                    if (dotNetRef) {
+                        try {
+                            await dotNetRef.invokeMethodAsync("OnPinChanged", newLat, newLng, label);
+                        } catch {
+                        }
+                    }
+                }
+
+                map.on("click", async (e) => {
+                    marker.setLatLng(e.latlng);
+                    await notify(e.latlng.lat, e.latlng.lng, false);
+                });
+
+                marker.on("dragend", async () => {
+                    const pos = marker.getLatLng();
+                    await notify(pos.lat, pos.lng, false);
+                });
+
+                maps[elementId] = { map, marker, darkLayer, streetLayer };
+
+                setTimeout(() => {
+                    if (maps[elementId]) maps[elementId].map.invalidateSize();
+                }, 100);
+
+                setTimeout(() => {
+                    if (maps[elementId]) maps[elementId].map.invalidateSize();
+                }, 350);
+
+                return true;
+            }
+
+            function setTheme(elementId, darkTheme) {
+                const entry = maps[elementId];
+                if (!entry) return false;
+                if (darkTheme) {
+                    if (entry.map.hasLayer(entry.streetLayer)) entry.map.removeLayer(entry.streetLayer);
+                    if (!entry.map.hasLayer(entry.darkLayer)) entry.darkLayer.addTo(entry.map);
+                } else {
+                    if (entry.map.hasLayer(entry.darkLayer)) entry.map.removeLayer(entry.darkLayer);
+                    if (!entry.map.hasLayer(entry.streetLayer)) entry.streetLayer.addTo(entry.map);
+                }
+                return true;
+            }
+
+            function movePin(elementId, lat, lng, label) {
+                const entry = maps[elementId];
+                if (!entry) return false;
+                entry.marker.setLatLng([lat, lng]);
+                entry.map.flyTo([lat, lng], 16, { duration: 0.6 });
+                if (label) {
+                    entry.marker.setPopupContent(`<strong style='color:#E2B857;'>Meetup Spot</strong><br/>${label}`).openPopup();
+                }
+                entry.map.invalidateSize();
+                return true;
+            }
+
+            function destroy(elementId) {
+                const entry = maps[elementId];
+                if (!entry) return;
+                try {
+                    entry.map.remove();
+                } catch {
+                }
+                delete maps[elementId];
+            }
+
+            return { init, setTheme, movePin, searchPlaces, destroy };
+        })();
+    </script>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
