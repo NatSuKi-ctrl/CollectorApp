@@ -168,6 +168,30 @@
             0% { transform: scale(0.7); opacity: 0.9; }
             100% { transform: scale(1.65); opacity: 0; }
         }
+
+        .vault-poi-wrapper {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        .vault-poi-marker {
+            background: rgba(17, 24, 39, 0.92);
+            color: #F4F4F6;
+            border: 1px solid #2D2D34;
+            border-radius: 999px;
+            padding: 2px 7px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+        }
+
+        .vault-poi-marker:hover {
+            border-color: #E2B857;
+            color: #E2B857;
+        }
     </style>
 
     <script>
@@ -183,6 +207,21 @@
                     iconSize: [34, 34],
                     iconAnchor: [17, 17],
                     popupAnchor: [0, -16]
+                });
+            }
+
+            function createPoiIcon(name) {
+                const safeName = String(name || "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+
+                return window.L.divIcon({
+                    className: "vault-poi-wrapper",
+                    html: `<div class="vault-poi-marker">• ${safeName}</div>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
                 });
             }
 
@@ -245,6 +284,67 @@
                 }
             }
 
+            async function loadNearbyLandmarks(entry) {
+                if (!entry || !entry.map || !entry.poiLayer) return;
+
+                if (entry.map.getZoom() < 15) {
+                    entry.poiLayer.clearLayers();
+                    return;
+                }
+
+                const b = entry.map.getBounds();
+                const bbox = `${b.getSouth().toFixed(5)},${b.getWest().toFixed(5)},${b.getNorth().toFixed(5)},${b.getEast().toFixed(5)}`;
+                const query = `
+                    [out:json][timeout:10];
+                    (
+                      node["name"]["amenity"~"cafe|restaurant|fast_food|bank|atm|pharmacy|post_office|police|hospital|school|place_of_worship"](${bbox});
+                      node["name"]["shop"~"mall|supermarket|convenience|electronics|hobby|toys|clothes|books"](${bbox});
+                      node["name"]["tourism"~"hotel|attraction|museum|artwork"](${bbox});
+                      node["name"]["leisure"~"park|fitness_centre|stadium"](${bbox});
+                      node["name"]["railway"="station"](${bbox});
+                    );
+                    out body 45;
+                `;
+
+                try {
+                    const resp = await fetch("https://overpass-api.de/api/interpreter", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+                        body: `data=${encodeURIComponent(query)}`
+                    });
+                    if (!resp.ok) return;
+
+                    const data = await resp.json();
+                    const elements = Array.isArray(data.elements) ? data.elements : [];
+
+                    entry.poiLayer.clearLayers();
+
+                    for (const el of elements) {
+                        const name = el.tags && el.tags.name;
+                        if (!name || typeof el.lat !== "number" || typeof el.lon !== "number") continue;
+
+                        const poiMarker = window.L.marker([el.lat, el.lon], {
+                            icon: createPoiIcon(name),
+                            interactive: true
+                        });
+
+                        poiMarker.on("click", async (ev) => {
+                            window.L.DomEvent.stopPropagation(ev);
+                            entry.marker.setLatLng([el.lat, el.lon]);
+                            entry.marker.bindPopup(`<strong style='color:#E2B857;'>${name}</strong><br/>Selected as meetup spot`).openPopup();
+                            if (entry.dotNetRef) {
+                                try {
+                                    await entry.dotNetRef.invokeMethodAsync("OnPinChanged", el.lat, el.lon, name);
+                                } catch { }
+                            }
+                        });
+
+                        poiMarker.addTo(entry.poiLayer);
+                    }
+                } catch {
+                }
+            }
+
             function init(elementId, lat, lng, darkTheme, dotNetRef) {
                 destroy(elementId);
 
@@ -270,7 +370,7 @@
                     `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${keyQuery}`,
                     {
                         maxZoom: 19,
-                        attribution: "&copy; OpenStreetMap &copy; CARTO"
+                        attribution: "&copy; OpenStreetMap &copy; CARTO &copy; Overpass"
                     }
                 );
 
@@ -278,45 +378,55 @@
                     `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${keyQuery}`,
                     {
                         maxZoom: 19,
-                        attribution: "&copy; OpenStreetMap &copy; CARTO"
+                        attribution: "&copy; OpenStreetMap &copy; CARTO &copy; Overpass"
                     }
                 );
 
                 const activeLayer = darkTheme !== false ? darkLayer : streetLayer;
                 activeLayer.addTo(map);
 
+                const poiLayer = window.L.layerGroup().addTo(map);
+
                 const marker = window.L.marker([startLat, startLng], {
                     draggable: true,
                     icon: createGoldIcon()
                 }).addTo(map);
 
-                marker.bindPopup("<strong style='color:#E2B857;'>Meetup Spot</strong><br/>Drag pin or tap anywhere on map");
+                marker.bindPopup("<strong style='color:#E2B857;'>Meetup Spot</strong><br/>Tap a landmark, drag pin, or tap map");
 
-                async function notify(newLat, newLng, skipReverse) {
-                    const label = skipReverse ? "" : await reverseGeocode(newLat, newLng);
+                async function notify(newLat, newLng) {
+                    const label = await reverseGeocode(newLat, newLng);
                     if (dotNetRef) {
                         try {
                             await dotNetRef.invokeMethodAsync("OnPinChanged", newLat, newLng, label);
-                        } catch {
-                        }
+                        } catch { }
                     }
                 }
 
                 map.on("click", async (e) => {
                     marker.setLatLng(e.latlng);
-                    await notify(e.latlng.lat, e.latlng.lng, false);
+                    await notify(e.latlng.lat, e.latlng.lng);
                 });
 
                 marker.on("dragend", async () => {
                     const pos = marker.getLatLng();
-                    await notify(pos.lat, pos.lng, false);
+                    await notify(pos.lat, pos.lng);
                 });
 
-                maps[elementId] = { map, marker, darkLayer, streetLayer };
+                const entry = { map, marker, poiLayer, darkLayer, streetLayer, dotNetRef, moveTimer: null };
+                maps[elementId] = entry;
+
+                map.on("moveend", () => {
+                    clearTimeout(entry.moveTimer);
+                    entry.moveTimer = setTimeout(() => loadNearbyLandmarks(entry), 350);
+                });
 
                 setTimeout(() => {
-                    if (maps[elementId]) maps[elementId].map.invalidateSize();
-                }, 100);
+                    if (maps[elementId]) {
+                        maps[elementId].map.invalidateSize();
+                        loadNearbyLandmarks(maps[elementId]);
+                    }
+                }, 150);
 
                 setTimeout(() => {
                     if (maps[elementId]) maps[elementId].map.invalidateSize();
@@ -353,10 +463,10 @@
             function destroy(elementId) {
                 const entry = maps[elementId];
                 if (!entry) return;
+                clearTimeout(entry.moveTimer);
                 try {
                     entry.map.remove();
-                } catch {
-                }
+                } catch { }
                 delete maps[elementId];
             }
 

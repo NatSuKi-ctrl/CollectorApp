@@ -15,84 +15,18 @@
 @implements IDisposable
 
 <style>
-    .marketplace-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.6rem;
-        width: 100%;
-    }
-
-    .marketplace-search-wrap {
-        position: relative;
-        flex: 1 1 220px;
-        min-width: 180px;
-        max-width: 320px;
-    }
-
-    .marketplace-search-icon {
-        position: absolute;
-        left: 11px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #64748B;
-        pointer-events: none;
-        display: flex;
-        align-items: center;
-    }
-
-    .marketplace-search-input {
-        width: 100%;
-        height: 38px;
-        padding: 0 12px 0 36px;
-        border-radius: 8px;
-        border: 1px solid #2D2D34;
-        background: #09090B;
-        color: #F4F4F6;
-        font-size: 0.875rem;
-        outline: none;
-    }
-
-    .marketplace-search-input:focus {
-        border-color: #E2B857;
-    }
-
-    .marketplace-select {
-        height: 38px;
-        padding: 0 10px;
-        border-radius: 8px;
-        border: 1px solid #2D2D34;
-        background: #09090B;
-        color: #F4F4F6;
-        font-size: 0.875rem;
-        outline: none;
-        cursor: pointer;
-    }
-
-    .marketplace-select:focus {
-        border-color: #E2B857;
-    }
-
-    .marketplace-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
-        gap: 1.25rem;
-        align-items: start;
-    }
-
-    /* Map Picker Card UI */
     .map-picker-shell {
-        border: 1px solid #2D2D34;
-        border-radius: 12px;
-        background: #09090B;
+        border: 1px solid #1E293B;
+        border-radius: 10px;
+        background: #0b0f19;
         overflow: hidden;
     }
 
     .map-search-bar {
         position: relative;
-        padding: 10px;
-        background: #121214;
-        border-bottom: 1px solid #1C1C21;
+        padding: 8px;
+        background: #111827;
+        border-bottom: 1px solid #1E293B;
     }
 
     .map-search-row {
@@ -101,7 +35,7 @@
         gap: 6px;
     }
 
-    .map-search-input-box {
+    .map-search-input-wrap {
         position: relative;
         flex: 1;
         min-width: 0;
@@ -110,10 +44,10 @@
     .map-search-input {
         width: 100%;
         height: 36px;
-        padding: 0 32px 0 34px;
+        padding: 0 30px 0 34px;
         border-radius: 8px;
-        border: 1px solid #2D2D34;
-        background: #09090B;
+        border: 1px solid #1E293B;
+        background: #0b0f19;
         color: #F4F4F6;
         font-size: 0.84rem;
         outline: none;
@@ -121,6 +55,17 @@
 
     .map-search-input:focus {
         border-color: #E2B857;
+    }
+
+    .map-search-icon {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748B;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
     }
 
     .map-clear-btn {
@@ -132,7 +77,7 @@
         background: transparent;
         color: #64748B;
         cursor: pointer;
-        padding: 4px;
+        padding: 3px;
         display: flex;
         align-items: center;
     }
@@ -143,26 +88,25 @@
 
     .map-suggestions-dropdown {
         position: absolute;
-        left: 10px;
-        right: 10px;
+        left: 8px;
+        right: 8px;
         top: calc(100% - 2px);
         z-index: 1000;
-        background: #121214;
+        background: #111827;
         border: 1px solid #2D2D34;
-        border-radius: 10px;
-        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.92);
-        max-height: 210px;
+        border-radius: 8px;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.9);
+        max-height: 200px;
         overflow-y: auto;
     }
 
     .map-suggestion-item {
-        padding: 9px 12px;
+        padding: 8px 10px;
         cursor: pointer;
-        border-bottom: 1px solid #1C1C21;
+        border-bottom: 1px solid #1E293B;
         display: flex;
         align-items: flex-start;
         gap: 8px;
-        transition: background-color 0.12s ease;
     }
 
     .map-suggestion-item:last-child {
@@ -170,7 +114,7 @@
     }
 
     .map-suggestion-item:hover {
-        background: rgba(226, 184, 87, 0.12);
+        background: rgba(226, 184, 87, 0.14);
     }
 
     .map-presets-row {
@@ -178,9 +122,9 @@
         align-items: center;
         gap: 6px;
         overflow-x: auto;
-        padding: 8px 10px;
-        background: #0d0d10;
-        border-bottom: 1px solid #1C1C21;
+        padding: 7px 8px;
+        background: #0d1220;
+        border-bottom: 1px solid #1E293B;
         scrollbar-width: none;
     }
 
@@ -190,52 +134,49 @@
 
     .map-preset-chip {
         flex-shrink: 0;
-        padding: 4px 10px;
+        padding: 3px 9px;
         border-radius: 999px;
-        border: 1px solid #2D2D34;
-        background: #121214;
+        border: 1px solid #1E293B;
+        background: #111827;
         color: #CBD5E1;
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 500;
         cursor: pointer;
-        transition: all 0.15s ease;
     }
 
-    .map-preset-chip:hover {
+    .map-preset-chip:hover,
+    .map-preset-chip.active {
         border-color: #E2B857;
         color: #E2B857;
+        background: rgba(226, 184, 87, 0.12);
     }
 
-    .map-canvas-wrap {
+    .map-canvas-box {
         position: relative;
         width: 100%;
-        height: clamp(210px, 34vh, 270px);
+        height: 215px;
         background: #0b0f19;
     }
 
-    .map-floating-controls {
+    .map-floating-btns {
         position: absolute;
-        top: 10px;
-        right: 10px;
+        top: 8px;
+        right: 8px;
         z-index: 500;
         display: flex;
         gap: 6px;
     }
 
     .map-float-btn {
-        height: 30px;
-        padding: 0 10px;
-        border-radius: 8px;
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 7px;
         border: 1px solid #2D2D34;
-        background: rgba(18, 18, 20, 0.92);
+        background: rgba(17, 24, 39, 0.92);
         color: #F4F4F6;
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         font-weight: 600;
         cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.75);
     }
 
     .map-float-btn:hover {
@@ -243,50 +184,101 @@
         color: #E2B857;
     }
 
-    .map-footer-bar {
-        padding: 9px 12px;
-        background: #121214;
-        border-top: 1px solid #1C1C21;
+    .map-footer-note {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 10px;
+        background: #111827;
+        border-top: 1px solid #1E293B;
+        font-size: 0.69rem;
+        color: #64748B;
+    }
+
+    .schedule-picker-box {
+        border: 1px solid #1E293B;
+        border-radius: 10px;
+        background: #0b0f19;
+        padding: 10px;
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 8px;
+    }
+
+    .schedule-controls-grid {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 8px;
+    }
+
+    .schedule-datetime-input,
+    .schedule-flex-select {
+        width: 100%;
+        height: 36px;
+        padding: 0 10px;
+        background: #111827;
+        color: #F4F4F6;
+        border: 1px solid #1E293B;
+        border-radius: 8px;
+        font-size: 0.82rem;
+        outline: none;
+    }
+
+    .schedule-datetime-input:focus,
+    .schedule-flex-select:focus {
+        border-color: #E2B857;
+    }
+
+    .schedule-preview-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding-top: 6px;
+        border-top: 1px solid #1E293B;
+        font-size: 0.72rem;
+        color: #94A3B8;
     }
 </style>
 
 <div class="dashboard-container">
     <!-- Header & Search/Filter Controls -->
-    <div class="dashboard-header" style="align-items: flex-start;">
-        <div style="min-width: 240px;">
+    <div class="dashboard-header">
+        <div>
             <h1 class="dashboard-title">Collector Marketplace</h1>
             <p class="dashboard-subtitle">Browse camera-verified collectibles from local collectors and propose meetup trades or cash purchases.</p>
         </div>
 
-        <div class="marketplace-toolbar">
-            <div class="marketplace-search-wrap">
-                <span class="marketplace-search-icon">
-                    <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
-                </span>
-                <input type="text"
-                       class="marketplace-search-input"
-                       placeholder="Search cards, kits, watches..."
-                       @bind="_searchQuery"
-                       @bind:event="oninput" />
-            </div>
+        <div class="btn-group" style="flex-wrap: wrap;">
+            <MudTextField @bind-Value="_searchQuery"
+                          Immediate="true"
+                          Placeholder="Search cards, kits, watches..."
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Class="custom-input"
+                          Style="width: 240px; background-color: #111827;" />
 
-            <select class="marketplace-select" @bind="_selectedCategory">
-                <option value="All">All Categories</option>
-                <option value="Trading Cards">Trading Cards</option>
-                <option value="Cards">Cards</option>
-                <option value="Gundam / Model Kits">Gundam / Model Kits</option>
-                <option value="Watches">Watches</option>
-                <option value="Action Figures">Action Figures</option>
-                <option value="Figures">Figures</option>
-                <option value="Toys">Toys</option>
-                <option value="Plushies">Plushies</option>
-                <option value="VideoGames">VideoGames</option>
-                <option value="Comics">Comics</option>
-                <option value="Other">Other</option>
-            </select>
+            <MudSelect T="string"
+                       @bind-Value="_selectedCategory"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Class="custom-input"
+                       Style="width: 190px; background-color: #111827;">
+                <MudSelectItem Value="@("All")">All Categories</MudSelectItem>
+                <MudSelectItem Value="@("Trading Cards")">Trading Cards</MudSelectItem>
+                <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
+                <MudSelectItem Value="@("Gundam / Model Kits")">Gundam / Model Kits</MudSelectItem>
+                <MudSelectItem Value="@("Watches")">Watches</MudSelectItem>
+                <MudSelectItem Value="@("Action Figures")">Action Figures</MudSelectItem>
+                <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
+                <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
+                <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
+                <MudSelectItem Value="@("Video Games")">Video Games</MudSelectItem>
+                <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
+                <MudSelectItem Value="@("Other")">Other</MudSelectItem>
+            </MudSelect>
 
             <button type="button"
                     @onclick="ToggleIncludeOwnListings"
@@ -322,8 +314,8 @@
     }
     else
     {
-        <!-- Responsive Marketplace Grid -->
-        <div class="marketplace-grid">
+        <!-- Marketplace Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.5rem;">
             @foreach (var item in FilteredListings)
             {
                 var seller = _profilesById.GetValueOrDefault(item.UserId);
@@ -331,12 +323,12 @@
                 var isOwnItem = _currentUserId.HasValue && item.UserId == _currentUserId.Value;
                 var heartStyle = $"position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: {(isWished ? "#F43F5E" : "#F4F4F6")};";
 
-                <div class="metric-card" style="padding: 0; display: flex; flex-direction: column;">
+                <div class="metric-card" style="padding: 0; display: flex; flex-direction: column; overflow: hidden;">
                     <!-- Camera-Verified Photo -->
-                    <div style="position: relative; aspect-ratio: 4 / 3; width: 100%; background: #0b0f19; overflow: hidden;">
+                    <div style="position: relative; height: 210px; background: #0b0f19;">
                         @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
                         {
-                            <img src="@item.ImageUrl" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                            <img src="@item.ImageUrl" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover;" />
                         }
                         else
                         {
@@ -354,45 +346,41 @@
                                        Size="Size.Small"
                                        OnClick="@(() => ToggleWishlist(item, seller))"
                                        Style="@heartStyle" />
-
-                        <span style="position: absolute; bottom: 0.75rem; left: 0.75rem; background: rgba(11,15,25,0.85); color: #34d399; padding: 0.2rem 0.55rem; border-radius: 6px; font-size: 0.68rem; font-weight: 600; border: 1px solid rgba(16,185,129,0.3);">
-                            Camera Verified
-                        </span>
                     </div>
 
                     <!-- Listing Details -->
-                    <div style="padding: 1.15rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
+                    <div style="padding: 1.25rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
-                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 0.35rem;">
-                                <span style="font-size: 0.75rem; color: #94A3B8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                                <span style="font-size: 0.75rem; color: #94A3B8; font-weight: 600;">
                                     @@@(seller?.Username ?? "Collector") @(isOwnItem ? "(You)" : "")
                                 </span>
                                 @if (!string.IsNullOrWhiteSpace(seller?.Location))
                                 {
-                                    <span style="font-size: 0.7rem; color: #64748B; flex-shrink: 0;">
+                                    <span style="font-size: 0.7rem; color: #64748B;">
                                         @seller.Location
                                     </span>
                                 }
                             </div>
 
-                            <h3 style="margin: 0; font-size: 1.02rem; font-weight: 700; color: #fff;">@item.Title</h3>
-                            <p style="font-size: 0.78rem; color: #94A3B8; margin: 0.35rem 0 0 0; line-height: 1.4;">
+                            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #fff;">@item.Title</h3>
+                            <p style="font-size: 0.78rem; color: #94A3B8; margin: 0.35rem 0 1rem 0; line-height: 1.4;">
                                 @(string.IsNullOrWhiteSpace(item.Description) ? "No condition notes provided." : item.Description)
                             </p>
                         </div>
 
                         <div>
                             <!-- Asking Price vs Market Value Comparison -->
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #1e293b; margin-bottom: 0.9rem;">
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #1e293b; margin-bottom: 1rem;">
                                 <div>
                                     <span style="font-size: 0.65rem; color: #64748B; text-transform: uppercase;">Asking Price</span>
-                                    <div style="font-weight: 700; color: #E2B857; font-size: 0.98rem;">
+                                    <div style="font-weight: 700; color: #E2B857; font-size: 1rem;">
                                         @Currency.FormatUsd(item.AskingPrice, "Open to Offers")
                                     </div>
                                 </div>
                                 <div>
                                     <span style="font-size: 0.65rem; color: #64748B; text-transform: uppercase;">Est. Market Value</span>
-                                    <div style="font-weight: 700; color: #10b981; font-size: 0.98rem;">
+                                    <div style="font-weight: 700; color: #10b981; font-size: 1rem;">
                                         @Currency.FormatUsd(item.EstimatedMarketPrice, "Unrated")
                                     </div>
                                 </div>
@@ -424,26 +412,21 @@
     }
 </div>
 
-<!-- Propose Trade / Cash Meetup Modal with Searchable Location & Dark Map -->
+<!-- Propose Trade / Cash Meetup Modal -->
 @if (_showTradeModal && _targetItem != null)
 {
-    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.86); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 0.75rem; overflow-y: auto;">
-        <div class="auth-card" style="max-width: 560px; max-height: 92vh; overflow-y: auto; padding: 22px !important;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-                <div>
-                    <h2 style="margin: 0 0 0.3rem 0; color: #fff; font-size: 1.2rem;">Propose Meetup</h2>
-                    <p style="font-size: 0.8rem; color: #94A3B8; margin: 0 0 1rem 0;">
-                        Requesting <strong style="color: #E2B857;">@_targetItem.Title</strong>
-                        @(_targetItem.AskingPrice.HasValue ? $"({Currency.FormatUsd(_targetItem.AskingPrice)})" : "")
-                    </p>
-                </div>
-                <button type="button" class="btn-custom-secondary btn-sm" @onclick="CloseTradeModalAsync">Close</button>
-            </div>
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+        <div class="auth-card" style="max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 28px !important;">
+            <h2 style="margin: 0 0 0.5rem 0; color: #fff; font-size: 1.25rem;">Propose Meetup</h2>
+            <p style="font-size: 0.8rem; color: #94A3B8; margin: 0 0 1.25rem 0;">
+                Requesting <strong style="color: #E2B857;">@_targetItem.Title</strong>
+                @(_targetItem.AskingPrice.HasValue ? $"({Currency.FormatUsd(_targetItem.AskingPrice)})" : "")
+            </p>
 
-            <!-- Proposal Type Choice -->
-            <div class="form-group" style="margin-bottom: 14px;">
+            <!-- Proposal Type Choice: Trade with Portfolio Item OR Buy with Cash -->
+            <div class="form-group">
                 <label class="field-label">How do you want to propose?</label>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <button type="button"
                             @onclick="@(() => SelectProposalMode("TRADE"))"
                             class="@(_proposalMode == "TRADE" ? "btn-custom-primary" : "btn-custom-secondary")"
@@ -461,8 +444,8 @@
 
             @if (_proposalMode == "TRADE")
             {
-                <div class="form-group" style="margin-bottom: 14px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                         <label class="field-label" style="margin: 0;">
                             @(_allowMultipleOfferItems ? "Select Item(s) from Your Portfolio *" : "Select 1 Item from Your Portfolio *")
                         </label>
@@ -483,23 +466,23 @@
                     }
                     else
                     {
-                        <div style="max-height: 145px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b;">
+                        <div style="max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b;">
                             @foreach (var myItem in _myPortfolioItems)
                             {
                                 var isSelected = _selectedOfferItemIds.Contains(myItem.Id);
                                 <div @onclick="() => ToggleOfferItem(myItem.Id)"
-                                     style="display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.65rem; border-radius: 6px; cursor: pointer; background: @(isSelected ? "rgba(226,184,87,0.15)" : "#111827"); border: 1px solid @(isSelected ? "#E2B857" : "#1e293b");">
-                                    <div style="display: flex; align-items: center; gap: 0.6rem; min-width: 0;">
+                                     style="display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0.65rem; border-radius: 6px; cursor: pointer; background: @(isSelected ? "rgba(226,184,87,0.15)" : "#111827"); border: 1px solid @(isSelected ? "#E2B857" : "#1e293b");">
+                                    <div style="display: flex; align-items: center; gap: 0.6rem;">
                                         @if (!string.IsNullOrWhiteSpace(myItem.ImageUrl))
                                         {
-                                            <img src="@myItem.ImageUrl" style="width: 34px; height: 34px; border-radius: 4px; object-fit: cover; flex-shrink: 0;" />
+                                            <img src="@myItem.ImageUrl" style="width: 34px; height: 34px; border-radius: 4px; object-fit: cover;" />
                                         }
-                                        <div style="min-width: 0;">
-                                            <div style="font-size: 0.82rem; color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@myItem.Title</div>
+                                        <div>
+                                            <div style="font-size: 0.82rem; color: #fff; font-weight: 600;">@myItem.Title</div>
                                             <div style="font-size: 0.68rem; color: #94A3B8;">@myItem.Category · @myItem.Status</div>
                                         </div>
                                     </div>
-                                    <span style="font-size: 0.78rem; color: #10b981; font-weight: 700; flex-shrink: 0;">
+                                    <span style="font-size: 0.78rem; color: #10b981; font-weight: 700;">
                                         @Currency.FormatUsd(myItem.EstimatedMarketPrice, "")
                                     </span>
                                 </div>
@@ -510,41 +493,36 @@
             }
             else
             {
-                <div style="font-size: 0.8rem; color: #94A3B8; padding: 0.75rem 1rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 14px;">
+                <div style="font-size: 0.8rem; color: #94A3B8; padding: 0.75rem 1rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 1rem;">
                     Cash purchase meetup selected
                     @(_targetItem.AskingPrice.HasValue ? $" — Asking price: {Currency.FormatUsd(_targetItem.AskingPrice)}" : " — Open to offers").
                 </div>
             }
 
-            <!-- Searchable Meetup Location & Map UI -->
-            <div class="form-group" style="margin-bottom: 14px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
-                    <label class="field-label" style="margin: 0;">Meetup Location *</label>
-                    <span style="font-size: 0.7rem; color: #64748B;">Search a place or tap/drag pin</span>
-                </div>
+            <!-- Searchable Location & Interactive Map -->
+            <div class="form-group">
+                <label class="field-label">Proposed Meetup Location *</label>
 
-                <div class="map-picker-shell">
-                    <!-- Search Bar + Autocomplete Suggestions -->
+                <div class="map-picker-shell" style="margin-bottom: 8px;">
                     <div class="map-search-bar">
                         <div class="map-search-row">
-                            <div class="map-search-input-box">
-                                <span class="marketplace-search-icon">
+                            <div class="map-search-input-wrap">
+                                <span class="map-search-icon">
                                     <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
                                 </span>
                                 <input type="text"
                                        class="map-search-input"
-                                       placeholder="Search mall, café, station (e.g., Uptown Mall, SM Aura)..."
+                                       placeholder="Search location (e.g., Market! Market!, SM Aura)..."
                                        value="@_placeSearchQuery"
                                        @oninput="OnPlaceSearchInputAsync"
                                        @onkeydown="OnPlaceSearchKeyDownAsync" />
                                 @if (!string.IsNullOrWhiteSpace(_placeSearchQuery))
                                 {
-                                    <button type="button" class="map-clear-btn" @onclick="ClearPlaceSearch" title="Clear search">
+                                    <button type="button" class="map-clear-btn" @onclick="ClearPlaceSearch">
                                         <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
                                     </button>
                                 }
                             </div>
-
                             <button type="button"
                                     class="btn-custom-secondary btn-sm"
                                     @onclick="RunPlaceSearchAsync"
@@ -566,7 +544,7 @@
                                             </div>
                                             @if (!string.IsNullOrWhiteSpace(place.Subtitle))
                                             {
-                                                <div style="font-size: 0.71rem; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                                <div style="font-size: 0.7rem; color: #94A3B8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                                                     @place.Subtitle
                                                 </div>
                                             }
@@ -577,9 +555,7 @@
                         }
                     </div>
 
-                    <!-- Quick Safe Meetup Spots -->
                     <div class="map-presets-row">
-                        <span style="font-size: 0.68rem; color: #64748B; font-weight: 600; flex-shrink: 0;">Quick spots:</span>
                         @foreach (var spot in _safeMeetupPresets)
                         {
                             <button type="button"
@@ -590,52 +566,85 @@
                         }
                     </div>
 
-                    <!-- Map Canvas + Floating Controls -->
-                    <div class="map-canvas-wrap">
+                    <div class="map-canvas-box">
                         <div id="@_meetupMapElementId" style="width: 100%; height: 100%;"></div>
-
-                        <div class="map-floating-controls">
-                            <button type="button" class="map-float-btn" @onclick="ToggleMapThemeAsync" title="Switch dark/street map">
+                        <div class="map-floating-btns">
+                            <button type="button" class="map-float-btn" @onclick="ToggleMapThemeAsync">
                                 @(_darkMapTheme ? "Street View" : "Dark View")
                             </button>
-                            <button type="button" class="map-float-btn" @onclick="UseCurrentLocationAsync" title="Center on my GPS">
+                            <button type="button" class="map-float-btn" @onclick="UseCurrentLocationAsync">
                                 My GPS
                             </button>
                         </div>
                     </div>
 
-                    <!-- Editable Selected Spot Label + Coordinates -->
-                    <div class="map-footer-bar">
-                        <input type="text"
-                               class="map-search-input"
-                               style="padding-left: 12px;"
-                               placeholder="Selected meetup spot (editable, e.g., Starbucks Ground Floor, Market! Market!)"
-                               @bind="_meetupLocation"
-                               @bind:event="oninput" />
+                    <div class="map-footer-note">
+                        <span>Tap landmarks, drag pin, or search a place</span>
+                        @if (_meetupLat.HasValue && _meetupLng.HasValue)
+                        {
+                            <span>@_meetupLat.Value.ToString("F5"), @_meetupLng.Value.ToString("F5")</span>
+                        }
+                    </div>
+                </div>
 
-                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; color: #64748B;">
-                            <span>Safe public meetup recommended</span>
-                            @if (_meetupLat.HasValue && _meetupLng.HasValue)
-                            {
-                                <span>@_meetupLat.Value.ToString("F5"), @_meetupLng.Value.ToString("F5")</span>
-                            }
-                        </div>
+                <MudTextField @bind-Value="_meetupLocation"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              FullWidth="true"
+                              Class="custom-input"
+                              Placeholder="e.g., Starbucks Market! Market!, BGC" />
+            </div>
+
+            <!-- Customizable Meetup Date, Time & Flexibility -->
+            <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <label class="field-label" style="margin: 0;">Proposed Meetup Date & Time *</label>
+                    <span style="font-size: 0.69rem; color: #64748B;">Exact or flexible</span>
+                </div>
+
+                <div class="schedule-picker-box">
+                    <div class="map-presets-row" style="padding: 0 0 4px 0; background: transparent; border-bottom: none;">
+                        @foreach (var preset in _timePresets)
+                        {
+                            var isActive = _selectedTimePreset == preset.Label;
+                            <button type="button"
+                                    class="map-preset-chip @(isActive ? "active" : "")"
+                                    @onclick="() => ApplyTimePreset(preset)">
+                                @preset.Label
+                            </button>
+                        }
+                    </div>
+
+                    <div class="schedule-controls-grid">
+                        <input type="datetime-local"
+                               class="schedule-datetime-input"
+                               min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")"
+                               value="@_meetupDateTime.ToString("yyyy-MM-ddTHH:mm")"
+                               @onchange="OnMeetupDateTimeChanged" />
+
+                        <select class="schedule-flex-select" @bind="_timeFlexibility">
+                            <option value="Exact time">Exact time</option>
+                            <option value="±15 mins">±15 mins</option>
+                            <option value="±30 mins">±30 mins</option>
+                            <option value="±1 hour">±1 hour</option>
+                            <option value="Flexible that day">Flexible that day</option>
+                        </select>
+                    </div>
+
+                    <div class="schedule-preview-bar">
+                        <span style="color: #E2B857; font-weight: 600;">
+                            @_meetupDateTime.ToString("ddd, MMM d · h:mm tt")
+                        </span>
+                        <span>@_timeFlexibility</span>
                     </div>
                 </div>
             </div>
 
-            <div class="form-group" style="margin-bottom: 14px;">
-                <label class="field-label">Proposed Meetup Date & Time *</label>
-                <input type="datetime-local"
-                       @bind="_meetupDateTime"
-                       style="width: 100%; padding: 0.6rem 0.75rem; background: #0b0f19; color: #F4F4F6; border: 1px solid #1E293B; border-radius: 8px; font-size: 0.875rem;" />
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin-top: 1.25rem;">
-                <button type="button" @onclick="CloseTradeModalAsync" class="btn-custom-secondary" style="justify-content: center;">
+            <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
+                <button type="button" @onclick="CloseTradeModalAsync" class="btn-custom-secondary" style="flex: 1; justify-content: center;">
                     Cancel
                 </button>
-                <button type="button" @onclick="SubmitTradeProposal" disabled="@_isSubmittingTrade" class="btn-custom-primary" style="justify-content: center; border: none;">
+                <button type="button" @onclick="SubmitTradeProposal" disabled="@_isSubmittingTrade" class="btn-custom-primary" style="flex: 1; justify-content: center; border: none;">
                     @(_isSubmittingTrade ? "Sending..." : (_proposalMode == "CASH" ? "Send Cash Offer" : "Send Trade Offer"))
                 </button>
             </div>
@@ -671,14 +680,22 @@
     }
 
     private sealed record SafeMeetupPreset(string ShortName, string FullName, double Lat, double Lng);
+    private sealed record MeetupTimePreset(string Label, int DaysOffset, int Hour, int Minute);
 
     private static readonly List<SafeMeetupPreset> _safeMeetupPresets = new()
     {
         new("Market! Market!", "Market! Market!, BGC, Taguig", 14.5498, 121.0558),
         new("Uptown Mall", "Uptown Mall, BGC, Taguig", 14.5567, 121.0543),
         new("SM Aura", "SM Aura Premier, BGC, Taguig", 14.5467, 121.0541),
-        new("High Street", "Bonifacio High Street, BGC, Taguig", 14.5508, 121.0505),
-        new("SM Megamall", "SM Megamall, Ortigas Center", 14.5844, 121.0567)
+        new("High Street", "Bonifacio High Street, BGC, Taguig", 14.5508, 121.0505)
+    };
+
+    private static readonly List<MeetupTimePreset> _timePresets = new()
+    {
+        new("Tomorrow 2 PM", 1, 14, 0),
+        new("Tomorrow 5 PM", 1, 17, 0),
+        new("This Weekend 1 PM", 2, 13, 0),
+        new("In 3 Days 3 PM", 3, 15, 0)
     };
 
     private const string _meetupMapElementId = "marketplaceMeetupPinMap";
@@ -703,7 +720,7 @@
     private ItemModel? _targetItem;
     private HashSet<Guid> _selectedOfferItemIds = new();
 
-    // Map & Searchable Location State
+    // Map & Search State
     private string _placeSearchQuery = string.Empty;
     private bool _isSearchingPlaces = false;
     private List<PlaceSuggestion> _placeSuggestions = new();
@@ -711,7 +728,12 @@
     private string _meetupLocation = string.Empty;
     private double? _meetupLat = 14.5498;
     private double? _meetupLng = 121.0558;
-    private DateTime _meetupDateTime = DateTime.Now.AddDays(1);
+
+    // Schedule State
+    private DateTime _meetupDateTime = DateTime.Today.AddDays(1).AddHours(14);
+    private string _timeFlexibility = "Exact time";
+    private string? _selectedTimePreset = "Tomorrow 2 PM";
+
     private DotNetObjectReference<Marketplace>? _mapDotNetRef;
 
     private IEnumerable<ItemModel> FilteredListings => _allAvailableItems
@@ -748,8 +770,28 @@
             }
             catch (JSException ex)
             {
-                Snackbar.Add($"Map error: {ex.Message} (manual entry still works)", Severity.Warning);
+                Snackbar.Add($"Map warning: {ex.Message} (you can still enter the location manually)", Severity.Warning);
             }
+        }
+    }
+
+    private void ApplyTimePreset(MeetupTimePreset preset)
+    {
+        var candidate = DateTime.Today.AddDays(preset.DaysOffset).AddHours(preset.Hour).AddMinutes(preset.Minute);
+        if (candidate <= DateTime.Now)
+        {
+            candidate = DateTime.Now.AddHours(2);
+        }
+        _meetupDateTime = candidate;
+        _selectedTimePreset = preset.Label;
+    }
+
+    private void OnMeetupDateTimeChanged(ChangeEventArgs e)
+    {
+        _selectedTimePreset = null;
+        if (DateTime.TryParse(e.Value?.ToString(), out var parsed))
+        {
+            _meetupDateTime = parsed;
         }
     }
 
@@ -890,7 +932,7 @@
         }
         catch
         {
-            Snackbar.Add("Couldn't read GPS location; search a place or drag the gold pin.", Severity.Info);
+            Snackbar.Add("Couldn't read GPS location; search a place or drag the pin.", Severity.Info);
         }
     }
 
@@ -1015,7 +1057,9 @@
         _meetupLocation = string.Empty;
         _meetupLat = 14.5498;
         _meetupLng = 121.0558;
-        _meetupDateTime = DateTime.Now.AddDays(1);
+        _timeFlexibility = "Exact time";
+        _selectedTimePreset = "Tomorrow 2 PM";
+        _meetupDateTime = DateTime.Today.AddDays(1).AddHours(14);
 
         if (_currentUserId.HasValue)
         {
@@ -1077,7 +1121,7 @@
 
         if (string.IsNullOrWhiteSpace(_meetupLocation))
         {
-            Snackbar.Add("Please search/pin a spot on the map or enter a safe public meetup location.", Severity.Warning);
+            Snackbar.Add("Please enter a safe public meetup location.", Severity.Warning);
             return;
         }
 
@@ -1099,11 +1143,15 @@
             var localMeetup = DateTime.SpecifyKind(_meetupDateTime, DateTimeKind.Local);
             var utcMeetup = new DateTimeOffset(localMeetup.ToUniversalTime(), TimeSpan.Zero);
 
+            var locationWithFlex = string.Equals(_timeFlexibility, "Exact time", StringComparison.Ordinal)
+                ? _meetupLocation.Trim()
+                : $"{_meetupLocation.Trim()} ({_timeFlexibility})";
+
             await SupabaseClient.Rpc("propose_trade", new Dictionary<string, object>
             {
                 ["p_target_item"] = _targetItem.Id,
                 ["p_offered_items"] = offeredArray,
-                ["p_meetup_location"] = _meetupLocation.Trim(),
+                ["p_meetup_location"] = locationWithFlex,
                 ["p_meetup_time"] = utcMeetup
             });
 
