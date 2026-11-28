@@ -1,4 +1,5 @@
 ﻿@page "/Marketplace"
+@using System.Globalization
 @using MudBlazor
 @using CollectorApp.Models
 @using CollectorApp.Services
@@ -791,7 +792,8 @@
                     _meetupLat,
                     _meetupLng,
                     _darkMapTheme,
-                    _mapDotNetRef);
+                    _mapDotNetRef,
+                    new { readOnly = false });
             }
             catch (JSException ex)
             {
@@ -1173,15 +1175,21 @@
             var localMeetup = DateTime.SpecifyKind(_meetupDateTime, DateTimeKind.Local);
             var utcMeetup = new DateTimeOffset(localMeetup.ToUniversalTime(), TimeSpan.Zero);
 
-            var locationWithFlex = string.Equals(_timeFlexibility, "Exact time", StringComparison.Ordinal)
-                ? _meetupLocation.Trim()
-                : $"{_meetupLocation.Trim()} ({_timeFlexibility})";
+            var coordSuffix = (_meetupLat.HasValue && _meetupLng.HasValue)
+                ? $" ({_meetupLat.Value.ToString("F5", CultureInfo.InvariantCulture)}, {_meetupLng.Value.ToString("F5", CultureInfo.InvariantCulture)})"
+                : string.Empty;
+
+            var flexSuffix = string.Equals(_timeFlexibility, "Exact time", StringComparison.Ordinal)
+                ? string.Empty
+                : $" [{_timeFlexibility}]";
+
+            var formattedLocation = $"{_meetupLocation.Trim()}{coordSuffix}{flexSuffix}";
 
             await SupabaseClient.Rpc("propose_trade", new Dictionary<string, object>
             {
                 ["p_target_item"] = _targetItem.Id,
                 ["p_offered_items"] = offeredArray,
-                ["p_meetup_location"] = locationWithFlex,
+                ["p_meetup_location"] = formattedLocation,
                 ["p_meetup_time"] = utcMeetup
             });
 

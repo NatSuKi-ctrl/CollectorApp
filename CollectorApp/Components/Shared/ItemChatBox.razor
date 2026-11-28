@@ -1,14 +1,25 @@
 ﻿@using CollectorApp.Models
 @using MudBlazor
+@using Supabase.Realtime
+@using Supabase.Realtime.PostgresChanges
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
+@implements IAsyncDisposable
 
 <div style="border: 1px solid #1E293B; border-radius: 10px; background: #0b0f19; overflow: hidden; display: flex; flex-direction: column;">
     <!-- Header -->
     <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #111827; border-bottom: 1px solid #1E293B;">
         <div>
-            <div style="font-size: 0.84rem; font-weight: 700; color: #F4F4F6;">
-                Chat with @(OtherPartyName ?? "Collector")
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 0.84rem; font-weight: 700; color: #F4F4F6;">
+                    Chat with @(OtherPartyName ?? "Collector")
+                </span>
+                <span style="font-size: 0.65rem; padding: 1px 6px; border-radius: 999px; font-weight: 600;
+                             color: @(_isRealtimeConnected ? "#10B981" : "#94A3B8");
+                             border: 1px solid @(_isRealtimeConnected ? "rgba(16,185,129,0.45)" : "#334155");
+                             background: @(_isRealtimeConnected ? "rgba(16,185,129,0.12)" : "transparent");">
+                    @(_isRealtimeConnected ? "Live" : "Sync")
+                </span>
             </div>
             <div style="font-size: 0.7rem; color: #94A3B8;">
                 Item: <span style="color: #E2B857;">@ItemTitle</span>
@@ -85,22 +96,32 @@
     [Parameter] public string? OtherPartyName { get; set; }
 
     private readonly List<ItemMessageModel> _messages = new();
+    private readonly HashSet<Guid> _seenMessageIds = new();
+
     private Guid? _currentUserId;
     private string _draftMessage = string.Empty;
-    private bool _isLoading = false;
-    private bool _isSending = false;
-    private Guid _loadedThreadKey;
+    private bool _isLoading;
+    private bool _isSending;
+    private bool _isRealtimeConnected;
+
+    private Guid _activeThreadKey;
+    private RealtimeChannel? _channel;
+    private CancellationTokenSource? _pollCts;
 
     protected override async Task OnParametersSetAsync()
     {
         var user = SupabaseClient.Auth.CurrentUser;
         _currentUserId = user != null && Guid.TryParse(user.Id, out var id) ? id : null;
 
-        var threadKey = CombineGuid(ItemId, BuyerId, SellerId);
-        if (threadKey != _loadedThreadKey && ItemId != Guid.Empty && BuyerId != Guid.Empty && SellerId != Guid.Empty)
+        if (ItemId == Guid.Empty || BuyerId == Guid.Empty || SellerId == Guid.Empty)
+            return;
+
+        var nextKey = CombineGuid(ItemId, BuyerId, SellerId);
+        if (nextKey != _activeThreadKey)
         {
-            _loadedThreadKey = threadKey;
+            _activeThreadKey = nextKey;
             await LoadMessagesAsync();
+            await StartLiveUpdatesAsync();
         }
     }
 
@@ -118,7 +139,15 @@
                 .Get();
 
             _messages.Clear();
-            _messages.AddRange(response.Models);
+            _seenMessageIds.Clear();
+
+            foreach (var msg in response.Models)
+            {
+                if (msg.Id == Guid.Empty || _seenMessageIds.Add(msg.Id))
+                {
+                    _messages.Add(msg);
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -129,6 +158,95 @@
             _isLoading = false;
             await InvokeAsync(StateHasChanged);
         }
+    }
+
+    private async Task RefreshNewMessagesQuietlyAsync()
+    {
+        if (ItemId == Guid.Empty || BuyerId == Guid.Empty || SellerId == Guid.Empty || _isLoading)
+            return;
+
+        try
+        {
+            var response = await SupabaseClient
+                .From<ItemMessageModel>()
+                .Where(x => x.ItemId == ItemId && x.BuyerId == BuyerId && x.SellerId == SellerId)
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Ascending)
+                .Get();
+
+            var addedAny = false;
+            foreach (var msg in response.Models)
+            {
+                if (msg.Id == Guid.Empty || _seenMessageIds.Add(msg.Id))
+                {
+                    _messages.Add(msg);
+                    addedAny = true;
+                }
+            }
+
+            if (addedAny)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch { }
+    }
+
+    private async Task StartLiveUpdatesAsync()
+    {
+        await StopLiveUpdatesAsync();
+
+        try
+        {
+            var channelName = $"item-chat-{ItemId:N}-{BuyerId:N}-{SellerId:N}";
+            var channel = SupabaseClient.Realtime.Channel(channelName);
+            channel.Register(new PostgresChangesOptions("public", "item_messages", filter: $"item_id=eq.{ItemId}"));
+            channel.AddMessageReceivedHandler((_, _) => _ = RefreshNewMessagesQuietlyAsync());
+            await channel.Subscribe();
+
+            _channel = channel;
+            _isRealtimeConnected = true;
+        }
+        catch
+        {
+            _isRealtimeConnected = false;
+        }
+
+        _pollCts = new CancellationTokenSource();
+        _ = PollLoopAsync(_pollCts.Token);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task PollLoopAsync(CancellationToken token)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                await RefreshNewMessagesQuietlyAsync();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task StopLiveUpdatesAsync()
+    {
+        _isRealtimeConnected = false;
+
+        if (_pollCts != null)
+        {
+            try { _pollCts.Cancel(); } catch { }
+            _pollCts.Dispose();
+            _pollCts = null;
+        }
+
+        if (_channel != null)
+        {
+            try { _channel.Unsubscribe(); } catch { }
+            _channel = null;
+        }
+
+        await Task.CompletedTask;
     }
 
     private async Task OnInputKeyDownAsync(KeyboardEventArgs e)
@@ -166,7 +284,11 @@
                 saved.CreatedAt = DateTime.UtcNow;
             }
 
-            _messages.Add(saved);
+            if (saved.Id == Guid.Empty || _seenMessageIds.Add(saved.Id))
+            {
+                _messages.Add(saved);
+            }
+
             _draftMessage = string.Empty;
         }
         catch (Exception ex)
@@ -178,6 +300,11 @@
             _isSending = false;
             await InvokeAsync(StateHasChanged);
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopLiveUpdatesAsync();
     }
 
     private static Guid CombineGuid(Guid a, Guid b, Guid c)

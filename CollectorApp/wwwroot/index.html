@@ -376,21 +376,23 @@
 
                     const poiMarker = window.L.marker([lat, lon], {
                         icon: createPoiIcon(name, tags),
-                        interactive: true
+                        interactive: !entry.readOnly
                     });
 
-                    poiMarker.on("click", async (ev) => {
-                        window.L.DomEvent.stopPropagation(ev);
-                        entry.suppressNextCenterSync = true;
-                        entry.map.flyTo([lat, lon], Math.max(entry.map.getZoom(), 16), { duration: 0.45 });
-                        setPinMoving(entry.elementId, false);
+                    if (!entry.readOnly) {
+                        poiMarker.on("click", async (ev) => {
+                            window.L.DomEvent.stopPropagation(ev);
+                            entry.suppressNextCenterSync = true;
+                            entry.map.flyTo([lat, lon], Math.max(entry.map.getZoom(), 16), { duration: 0.45 });
+                            setPinMoving(entry.elementId, false);
 
-                        if (entry.dotNetRef) {
-                            try {
-                                await entry.dotNetRef.invokeMethodAsync("OnPinChanged", lat, lon, name);
-                            } catch { }
-                        }
-                    });
+                            if (entry.dotNetRef) {
+                                try {
+                                    await entry.dotNetRef.invokeMethodAsync("OnPinChanged", lat, lon, name);
+                                } catch { }
+                            }
+                        });
+                    }
 
                     poiMarker.addTo(entry.poiLayer);
                 }
@@ -494,7 +496,7 @@
                 renderLandmarkList(entry, unique.slice(0, 35));
             }
 
-            function init(elementId, lat, lng, darkTheme, dotNetRef) {
+            function init(elementId, lat, lng, darkTheme, dotNetRef, options) {
                 destroy(elementId);
 
                 const el = document.getElementById(elementId);
@@ -506,12 +508,19 @@
                     throw new Error("Leaflet failed to load. Check internet connection.");
                 }
 
+                const isReadOnly = !!(options && options.readOnly);
                 const startLat = typeof lat === "number" && !Number.isNaN(lat) ? lat : 14.5498;
                 const startLng = typeof lng === "number" && !Number.isNaN(lng) ? lng : 121.0558;
 
                 const map = window.L.map(elementId, {
-                    tap: true,
-                    zoomControl: true
+                    tap: !isReadOnly,
+                    zoomControl: !isReadOnly,
+                    dragging: !isReadOnly,
+                    scrollWheelZoom: !isReadOnly,
+                    doubleClickZoom: !isReadOnly,
+                    touchZoom: !isReadOnly,
+                    boxZoom: !isReadOnly,
+                    keyboard: !isReadOnly
                 }).setView([startLat, startLng], 16);
 
                 const keyQuery = encodeURIComponent(CARTO_API_KEY);
@@ -543,38 +552,41 @@
                     darkLayer,
                     streetLayer,
                     dotNetRef,
+                    readOnly: isReadOnly,
                     moveTimer: null,
                     geocodeTimer: null,
                     suppressNextCenterSync: false
                 };
                 maps[elementId] = entry;
 
-                map.on("movestart", () => {
-                    setPinMoving(elementId, true);
-                });
+                if (!isReadOnly) {
+                    map.on("movestart", () => {
+                        setPinMoving(elementId, true);
+                    });
 
-                map.on("moveend", async () => {
-                    setPinMoving(elementId, false);
+                    map.on("moveend", async () => {
+                        setPinMoving(elementId, false);
 
-                    clearTimeout(entry.moveTimer);
-                    entry.moveTimer = setTimeout(() => loadNearbyLandmarks(entry), 350);
+                        clearTimeout(entry.moveTimer);
+                        entry.moveTimer = setTimeout(() => loadNearbyLandmarks(entry), 350);
 
-                    if (entry.suppressNextCenterSync) {
-                        entry.suppressNextCenterSync = false;
-                        return;
-                    }
-
-                    const center = map.getCenter();
-                    clearTimeout(entry.geocodeTimer);
-                    entry.geocodeTimer = setTimeout(async () => {
-                        const label = await reverseGeocode(center.lat, center.lng);
-                        if (entry.dotNetRef) {
-                            try {
-                                await entry.dotNetRef.invokeMethodAsync("OnPinChanged", center.lat, center.lng, label);
-                            } catch { }
+                        if (entry.suppressNextCenterSync) {
+                            entry.suppressNextCenterSync = false;
+                            return;
                         }
-                    }, 300);
-                });
+
+                        const center = map.getCenter();
+                        clearTimeout(entry.geocodeTimer);
+                        entry.geocodeTimer = setTimeout(async () => {
+                            const label = await reverseGeocode(center.lat, center.lng);
+                            if (entry.dotNetRef) {
+                                try {
+                                    await entry.dotNetRef.invokeMethodAsync("OnPinChanged", center.lat, center.lng, label);
+                                } catch { }
+                            }
+                        }, 300);
+                    });
+                }
 
                 setTimeout(() => {
                     if (maps[elementId]) {
@@ -605,7 +617,7 @@
 
             function movePin(elementId, lat, lng, label) {
                 const entry = maps[elementId];
-                if (!entry) return false;
+                if (!entry || entry.readOnly) return false;
                 entry.suppressNextCenterSync = true;
                 entry.map.flyTo([lat, lng], 16, { duration: 0.55 });
                 setPinMoving(elementId, false);
