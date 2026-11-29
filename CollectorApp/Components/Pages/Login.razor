@@ -32,6 +32,7 @@
                 <label class="field-label">Email Address</label>
                 <MudTextField @bind-Value="loginModel.Email"
                               Placeholder="Email"
+                              InputType="InputType.Email"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               FullWidth="true"
@@ -85,19 +86,39 @@
 
     private async Task HandleLogin()
     {
-        _isLoading = true;
-        var result = await AuthService.LoginAsync(loginModel.Email, loginModel.Password);
-        _isLoading = false;
+        if (_isLoading)
+            return;
 
-        if (result.Success)
+        _isLoading = true;
+        try
         {
-            Snackbar.Add("Login successful!", Severity.Success);
-            Nav.NavigateTo("/Dashboard");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var loginTask = AuthService.LoginAsync(loginModel.Email, loginModel.Password);
+            var completed = await Task.WhenAny(loginTask, Task.Delay(Timeout.Infinite, cts.Token));
+            if (completed != loginTask)
+            {
+                Snackbar.Add("Sign-in timed out. Please check your connection and try again.", Severity.Warning);
+                return;
+            }
+
+            var result = await loginTask;
+            if (result.Success)
+            {
+                Snackbar.Add("Login successful!", Severity.Success);
+                Nav.NavigateTo("/Dashboard");
+            }
+            else
+            {
+                Snackbar.Add("Invalid email or password. Please try again.", Severity.Error);
+            }
         }
-        else
+        catch
         {
-            // Changed from result.ErrorMessage to a clean generic message
-            Snackbar.Add("Invalid email or password. Please try again.", Severity.Error);
+            Snackbar.Add("Unable to sign in right now. Please try again.", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
         }
     }
 

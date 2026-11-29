@@ -10,52 +10,87 @@
     <TitleContent>
         <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600;">@(ItemToEdit != null ? "EDIT ITEM" : "ADD NEW ITEM")</MudText>
     </TitleContent>
-    
+
     <DialogContent>
-        <MudTextField @bind-Value="_newItem.Title" Label="Item Name" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4 custom-category-input" />
-        
-        <MudSelect T="string" @bind-Value="_newItem.Category" Label="Category" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-4 custom-category-input">
+        <MudTextField @bind-Value="_newItem.Title"
+                      Label="Item Name"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      Class="mb-3 custom-category-input" />
+
+        <MudSelect T="string"
+                   @bind-Value="_newItem.Category"
+                   Label="Category"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Class="mb-3 custom-category-input">
             <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
             <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
             <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
             <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
-            <MudSelectItem Value="@("VideoGames")">VideoGames</MudSelectItem>
+            <MudSelectItem Value="@("VideoGames")">Video Games</MudSelectItem>
             <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
             <MudSelectItem Value="@("Other")">Other</MudSelectItem>
         </MudSelect>
 
-        <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-top: 16px; margin-bottom: 8px;">Item Image</MudText>
-        
-        <div class="image-preview-box">
-            @if (string.IsNullOrEmpty(_previewUrl))
+        <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-top: 12px; margin-bottom: 8px;">Item Image</MudText>
+
+        <div class="image-preview-box" style="min-height: 140px; max-height: 220px;">
+            @if (_isReadingFile)
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
+                <div class="image-preview-text">Loading photo...</div>
+            }
+            else if (string.IsNullOrEmpty(_previewUrl))
             {
                 <MudIcon Icon="@Icons.Material.Outlined.CameraAlt" Size="Size.Large" Style="color: #475569;" />
                 <div class="image-preview-text">No image selected</div>
             }
             else
             {
-                <img src="@_previewUrl" alt="Preview" />
+                <img src="@_previewUrl" alt="Preview" style="max-height: 170px; width: auto; max-width: 100%; object-fit: contain; border-radius: 8px;" />
                 <div class="image-success-text">Image ready!</div>
             }
         </div>
-        
+
         <InputFile id="file-upload" OnChange="HandleFileSelected" style="display: none;" accept="image/*" />
 
-        <div class="camera-actions">
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.CameraAlt" OnClick="TriggerCamera" Class="btn-camera">Take Photo</MudButton>
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Folder" OnClick="TriggerFileExplorer" Class="btn-browse">Browse</MudButton>
+        <div class="camera-actions" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+            <MudButton Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Filled.CameraAlt"
+                       OnClick="TriggerCameraAsync"
+                       Disabled="@_isReadingFile"
+                       Class="btn-camera"
+                       Style="flex: 1 1 130px; min-height: 44px;">
+                Take Photo
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Filled.Folder"
+                       OnClick="TriggerFileExplorerAsync"
+                       Disabled="@_isReadingFile"
+                       Class="btn-browse"
+                       Style="flex: 1 1 110px; min-height: 44px;">
+                Browse
+            </MudButton>
         </div>
     </DialogContent>
-    
+
     <DialogActions>
-        <MudButton OnClick="Cancel" Style="color: #94A3B8;">Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Style="background-color: #E2B857; color: #000000; font-weight: 700;">
+        <MudButton OnClick="Cancel" Style="color: #94A3B8; min-height: 40px;">Cancel</MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@_isReadingFile"
+                   Style="background-color: #E2B857; color: #000000; font-weight: 700; min-height: 40px;">
             @(ItemToEdit != null ? "SAVE CHANGES" : "ADD ITEM")
         </MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
+    private const long MaxAllowedBytes = 10 * 1024 * 1024;
+    private static readonly TimeSpan FileReadTimeout = TimeSpan.FromSeconds(12);
+
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public CollectorItem? ItemToEdit { get; set; }
 
@@ -63,6 +98,7 @@
     private string? _previewUrl;
     private byte[]? _imageBytes;
     private string? _imageExtension;
+    private bool _isReadingFile;
 
     protected override void OnInitialized()
     {
@@ -80,39 +116,80 @@
         }
     }
 
-    private void TriggerCamera()
+    private async Task OpenFileInputAsync(bool useCamera)
     {
-        JS.InvokeVoidAsync("eval", @"
-            var input = document.getElementById('file-upload');
-            input.setAttribute('capture', 'environment');
-            input.click();
-        ");
+        try
+        {
+            const string script = """
+                (() => {
+                    const input = document.getElementById('file-upload');
+                    if (!input) return false;
+                    if (__USE_CAMERA__) {
+                        input.setAttribute('capture', 'environment');
+                    } else {
+                        input.removeAttribute('capture');
+                    }
+                    input.click();
+                    return true;
+                })()
+                """;
+            var jsCode = script.Replace("__USE_CAMERA__", useCamera ? "true" : "false");
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var task = JS.InvokeAsync<bool>("eval", jsCode).AsTask();
+            var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+            if (completed != task || !await task)
+            {
+                Snackbar.Add("Could not open file picker.", Severity.Warning);
+            }
+        }
+        catch
+        {
+            Snackbar.Add("Could not open file picker on this device.", Severity.Warning);
+        }
     }
 
-    private void TriggerFileExplorer()
-    {
-        JS.InvokeVoidAsync("eval", @"
-            var input = document.getElementById('file-upload');
-            input.removeAttribute('capture');
-            input.click();
-        ");
-    }
+    private Task TriggerCameraAsync() => OpenFileInputAsync(useCamera: true);
+
+    private Task TriggerFileExplorerAsync() => OpenFileInputAsync(useCamera: false);
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
         var file = e.File;
-        if (file != null)
+        if (file == null || _isReadingFile)
+            return;
+
+        _isReadingFile = true;
+        try
         {
-            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            using var cts = new CancellationTokenSource(FileReadTimeout);
+            using var stream = file.OpenReadStream(maxAllowedSize: MaxAllowedBytes, cancellationToken: cts.Token);
             using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-            
+
+            var copyTask = stream.CopyToAsync(ms, cts.Token);
+            var completed = await Task.WhenAny(copyTask, Task.Delay(Timeout.Infinite, cts.Token));
+            if (completed != copyTask)
+            {
+                Snackbar.Add("Timed out reading image. Try a smaller photo.", Severity.Warning);
+                return;
+            }
+
+            await copyTask;
+
             _imageBytes = ms.ToArray();
             _imageExtension = Path.GetExtension(file.Name);
             if (string.IsNullOrEmpty(_imageExtension)) _imageExtension = ".jpg";
 
             var base64 = Convert.ToBase64String(_imageBytes);
             _previewUrl = $"data:{file.ContentType};base64,{base64}";
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to read image: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isReadingFile = false;
         }
     }
 
@@ -138,7 +215,7 @@
             ImageBytes = _imageBytes,
             FileExtension = _imageExtension
         };
-        
+
         MudDialog.Close(DialogResult.Ok(result));
     }
 

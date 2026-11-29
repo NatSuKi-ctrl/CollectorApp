@@ -6,19 +6,8 @@
 
 @if (WindowService.IsWindows)
 {
-<div class="window-controls">
-    <button type="button" class="win-caption-btn" title="Minimize" @onclick="HandleMinimize">
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-            <path d="M0 5H10" stroke="currentColor" stroke-width="1" />
-        </svg>
-    </button>
-
-    <button type="button" class="win-caption-btn win-caption-close" title="Close" @onclick="HandleClose">
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-            <path d="M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5" stroke="currentColor" stroke-width="1" />
-        </svg>
-    </button>
-</div>
+    <WindowControls OnMinimizing="@(() => _windowAnimClass = "minimizing")"
+                    OnClosing="@(() => _windowAnimClass = "closing")" />
 }
 
 <MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
@@ -28,70 +17,56 @@
 <MudPopoverProvider />
 
 <div class="window-anim-wrapper @_windowAnimClass">
-    <MudLayout Class="bg-dark-app" Style="height: 100vh; margin: 0; padding: 0;">
+    <MudLayout Class="bg-dark-app" Style="min-height: 100dvh; margin: 0; padding: 0;">
         @Body
     </MudLayout>
 </div>
 
 @code {
-private string _windowAnimClass = string.Empty;
+    private string _windowAnimClass = string.Empty;
 
-private MudTheme _collectorTheme = new MudTheme()
-{
-PaletteDark = new PaletteDark()
-{
-Primary = "#8B5CF6",
-Secondary = "#10B981",
-Background = "#0C0D12",
-Surface = "#161822",
-AppbarBackground = "#0C0D12",
-DrawerBackground = "#11131A",
-TextPrimary = "#F9FAFB",
-TextSecondary = "#9CA3AF",
-LinesDefault = "rgba(255, 255, 255, 0.08)",
-TableLines = "rgba(255, 255, 255, 0.05)",
-ActionDefault = "#9CA3AF",
-ActionDisabled = "#4B5563",
-Success = "#10B981",
-Warning = "#F59E0B",
-Error = "#EF4444"
-},
-LayoutProperties = new LayoutProperties()
-{
-DefaultBorderRadius = "12px"
-}
-};
+    private MudTheme _collectorTheme = new MudTheme()
+    {
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#8B5CF6",
+            Secondary = "#10B981",
+            Background = "#0C0D12",
+            Surface = "#161822",
+            AppbarBackground = "#0C0D12",
+            DrawerBackground = "#11131A",
+            TextPrimary = "#F9FAFB",
+            TextSecondary = "#9CA3AF",
+            LinesDefault = "rgba(255, 255, 255, 0.08)",
+            TableLines = "rgba(255, 255, 255, 0.05)",
+            ActionDefault = "#9CA3AF",
+            ActionDisabled = "#4B5563",
+            Success = "#10B981",
+            Warning = "#F59E0B",
+            Error = "#EF4444"
+        },
+        LayoutProperties = new LayoutProperties()
+        {
+            DefaultBorderRadius = "12px"
+        }
+    };
 
-protected override void OnInitialized()
-{
-WindowService.OnWindowRestored += ResetWindowAnimation;
-}
+    protected override void OnInitialized()
+    {
+        WindowService.OnWindowRestored += ResetWindowAnimation;
+    }
 
-private async Task HandleMinimize()
-{
-_windowAnimClass = "minimizing";
-StateHasChanged();
-await WindowService.MinimizeWindowAsync();
-}
+    private void ResetWindowAnimation()
+    {
+        if (!string.IsNullOrEmpty(_windowAnimClass))
+        {
+            _windowAnimClass = string.Empty;
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
 
-private async Task HandleClose()
-{
-_windowAnimClass = "closing";
-StateHasChanged();
-await WindowService.CloseWindowAsync();
-}
-
-private void ResetWindowAnimation()
-{
-if (!string.IsNullOrEmpty(_windowAnimClass))
-{
-_windowAnimClass = string.Empty;
-InvokeAsync(StateHasChanged);
-}
-}
-
-public void Dispose()
-{
-WindowService.OnWindowRestored -= ResetWindowAnimation;
-}
+    public void Dispose()
+    {
+        WindowService.OnWindowRestored -= ResetWindowAnimation;
+    }
 }

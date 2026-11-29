@@ -11,22 +11,18 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-<div class="dashboard-container">
-    <!-- Top Header -->
-    <div class="dashboard-header" style="margin-bottom: 1.5rem;">
-        <div>
-            <h1 class="dashboard-title">Vault Dashboard</h1>
-            <p class="dashboard-subtitle">Overview of your collection value, price drops, and recent items.</p>
-        </div>
+<div class="vault-page-root">
+    <div class="vault-page-header">
+        <h1 class="vault-page-title">Vault Dashboard</h1>
 
-        <div class="btn-group">
-            <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary" disabled="@_isSyncing">
+        <div class="vault-page-actions">
+            <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary btn-sm" disabled="@_isSyncing">
                 @(_isSyncing ? "Syncing..." : "Sync Prices")
             </button>
-            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary">
+            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm">
                 Portfolio
             </button>
-            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Marketplace"))" class="btn-custom-primary" style="border: none;">
+            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Marketplace"))" class="btn-custom-primary btn-sm" style="border: none;">
                 Marketplace
             </button>
         </div>
@@ -34,60 +30,59 @@
 
     @if (_isLoading)
     {
-        <div style="display: flex; justify-content: center; padding: 4rem;">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4rem 1rem;">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            <span style="color: #94A3B8; font-size: 0.78rem;">Loading your vault overview...</span>
         </div>
     }
     else
     {
         <!-- Summary Metrics Row -->
-        <MudGrid Spacing="3" Class="mb-5">
-            <MudItem xs="12" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
-                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Total Items</div>
-                    <div style="font-size: 1.6rem; font-weight: 700; color: #F4F4F6; margin-top: 4px;">@_items.Count</div>
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Total Items</div>
+                    <div class="vault-metric-value" style="color: #F4F4F6;">@_items.Count</div>
                 </div>
             </MudItem>
 
-            <MudItem xs="12" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
-                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Est. Market Value</div>
-                    <div style="font-size: 1.6rem; font-weight: 700; color: #10B981; margin-top: 4px;">@Currency.FormatUsd(TotalMarketValue)</div>
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Est. Market Value</div>
+                    <div class="vault-metric-value" style="color: #10B981; overflow-wrap: anywhere;">@Currency.FormatUsd(TotalMarketValue)</div>
                 </div>
             </MudItem>
 
-            <MudItem xs="12" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
-                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Cost Basis</div>
-                    <div style="font-size: 1.6rem; font-weight: 700; color: #E2B857; margin-top: 4px;">@Currency.FormatUsd(TotalPurchaseValue)</div>
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Cost Basis</div>
+                    <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@Currency.FormatUsd(TotalPurchaseValue)</div>
                 </div>
             </MudItem>
 
-            <MudItem xs="12" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.15rem 1.25rem;">
-                    <div style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Listed Available</div>
-                    <div style="font-size: 1.6rem; font-weight: 700; color: #38BDF8; margin-top: 4px;">@AvailableCount</div>
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Listed Available</div>
+                    <div class="vault-metric-value" style="color: #38BDF8;">@AvailableCount</div>
                 </div>
             </MudItem>
         </MudGrid>
 
         <!-- Trading-Style Portfolio Valuation & Price Drop Graph -->
-        <div class="metric-card mb-5" style="padding: 1.35rem;">
+        <div class="metric-card mb-4" style="padding: 1.2rem;">
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 1rem;">
-                <div>
-                    <div style="font-size: 0.72rem; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600;">
-                        Total Portfolio Valuation
-                    </div>
-                    <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 2px;">
-                        <span style="font-size: 1.75rem; font-weight: 700; color: #F4F4F6;">@Currency.FormatUsd(DisplayedValuation)</span>
+                <div style="min-width: 0;">
+                    <div class="vault-metric-label">Total Portfolio Valuation</div>
+                    <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 3px;">
+                        <span style="font-size: 1.65rem; font-weight: 700; color: #F4F4F6; letter-spacing: -0.015em;">@Currency.FormatUsd(DisplayedValuation)</span>
                         <span style="font-size: 0.75rem; color: #E2B857; font-weight: 600;">@Currency.SelectedCurrency</span>
-                        <span style="font-size: 0.75rem; color: #EF4444; font-weight: 600; margin-left: 4px;">
+                        <span style="font-size: 0.75rem; color: #EF4444; font-weight: 600;">
                             · @_priceHistory.Count(h => h.IsPriceDrop) price @(_priceHistory.Count(h => h.IsPriceDrop) == 1 ? "drop" : "drops")
                         </span>
                     </div>
                 </div>
 
-                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; justify-content: flex-start;">
                     <div style="display: flex; gap: 4px;">
                         <button type="button" class="range-pill @(_rangeDays == 7 ? "active" : "")" @onclick="@(() => SetRangeAsync(7))">7D</button>
                         <button type="button" class="range-pill @(_rangeDays == 30 ? "active" : "")" @onclick="@(() => SetRangeAsync(30))">30D</button>
@@ -100,7 +95,7 @@
                                Variant="Variant.Outlined"
                                Margin="Margin.Dense"
                                Class="custom-input"
-                               Style="min-width: 195px; background-color: #0B0F19;">
+                               Style="flex: 1 1 190px; max-width: 260px; background-color: #0B0F19;">
                         <MudSelectItem Value="@("ALL")">All Vault Items</MudSelectItem>
                         @foreach (var item in _items)
                         {
@@ -110,27 +105,25 @@
                 </div>
             </div>
 
-            <div style="position: relative; height: 250px; width: 100%; background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 10px 12px 6px 8px; box-sizing: border-box;">
+            <div style="position: relative; height: 240px; width: 100%; background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 10px 12px 6px 8px; box-sizing: border-box;">
                 <canvas id="vaultPriceChart"></canvas>
             </div>
         </div>
 
-        <!-- Main 2-Column Content: Recent Items (No Photos) + Price Drops / Category Breakdown -->
+        <!-- Main 2-Column Content -->
         <MudGrid Spacing="3">
             <MudItem xs="12" lg="7">
-                <div class="metric-card" style="padding: 1.25rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                        <span style="font-size: 0.85rem; font-weight: 700; color: #F4F4F6; text-transform: uppercase; letter-spacing: 0.04em;">
-                            Recent Vault Items
-                        </span>
-                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary" style="padding: 4px 10px; font-size: 0.75rem;">
+                <div class="metric-card" style="padding: 1.2rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 1rem;">
+                        <span class="vault-section-title">Recent Vault Items</span>
+                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm">
                             View All
                         </button>
                     </div>
 
                     @if (!_items.Any())
                     {
-                        <div style="text-align: center; padding: 2.5rem 1rem; color: #64748B; font-size: 0.875rem;">
+                        <div style="text-align: center; padding: 2.5rem 1rem; color: #64748B; font-size: 0.84rem;">
                             No items in your vault yet. Head to Portfolio to add your first collectible.
                         </div>
                     }
@@ -145,10 +138,10 @@
 
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0.75rem 0.9rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
                                     <div style="min-width: 0;">
-                                        <div style="color: #F4F4F6; font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        <div style="color: #F4F4F6; font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                             @item.Title
                                         </div>
-                                        <div style="display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 0.72rem; color: #64748B;">
+                                        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 3px; font-size: 0.72rem; color: #64748B;">
                                             <span>@(string.IsNullOrWhiteSpace(item.Category) ? "Other" : item.Category)</span>
                                             <span>·</span>
                                             <span style="color: @statusColor; font-weight: 600;">@status</span>
@@ -163,7 +156,7 @@
                                     </div>
 
                                     <div style="text-align: right; flex-shrink: 0;">
-                                        <div style="font-weight: 700; font-size: 0.88rem; color: @(item.EstimatedMarketPrice.HasValue ? "#10B981" : "#64748B");">
+                                        <div style="font-weight: 700; font-size: 0.86rem; color: @(item.EstimatedMarketPrice.HasValue ? "#10B981" : "#64748B");">
                                             @Currency.FormatUsd(item.EstimatedMarketPrice, "Pending")
                                         </div>
                                         @if (item.PurchasePrice.HasValue)
@@ -181,14 +174,12 @@
             </MudItem>
 
             <MudItem xs="12" lg="5">
-                <div class="metric-card mb-4" style="padding: 1.25rem;">
-                    <div style="font-size: 0.85rem; font-weight: 700; color: #F4F4F6; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.85rem;">
-                        Recent Price Drops
-                    </div>
+                <div class="metric-card mb-4" style="padding: 1.2rem;">
+                    <div class="vault-section-title" style="margin-bottom: 0.85rem;">Recent Price Drops</div>
 
                     @if (!RecentPriceDrops.Any())
                     {
-                        <div style="text-align: center; padding: 1.5rem 1rem; color: #64748B; font-size: 0.82rem;">
+                        <div style="text-align: center; padding: 1.5rem 1rem; color: #64748B; font-size: 0.8rem;">
                             No price drops recorded yet.
                         </div>
                     }
@@ -198,7 +189,7 @@
                             @foreach (var drop in RecentPriceDrops.Take(4))
                             {
                                 var title = _items.FirstOrDefault(i => i.Id == drop.ItemId)?.Title ?? "Item";
-                                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.8rem; background: #0B0F19; border: 1px solid rgba(239,68,68,0.3); border-radius: 8px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0.65rem 0.8rem; background: #0B0F19; border: 1px solid rgba(239,68,68,0.3); border-radius: 8px;">
                                     <div style="min-width: 0;">
                                         <div style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@title</div>
                                         <div style="color: #64748B; font-size: 0.7rem;">
@@ -216,14 +207,12 @@
                     }
                 </div>
 
-                <div class="metric-card" style="padding: 1.25rem;">
-                    <div style="font-size: 0.85rem; font-weight: 700; color: #F4F4F6; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.85rem;">
-                        By Category
-                    </div>
+                <div class="metric-card" style="padding: 1.2rem;">
+                    <div class="vault-section-title" style="margin-bottom: 0.85rem;">By Category</div>
 
                     @if (!CategorySummary.Any())
                     {
-                        <div style="text-align: center; padding: 1.5rem 1rem; color: #64748B; font-size: 0.85rem;">
+                        <div style="text-align: center; padding: 1.5rem 1rem; color: #64748B; font-size: 0.82rem;">
                             No category data available.
                         </div>
                     }
@@ -232,12 +221,12 @@
                         <div style="display: flex; flex-direction: column; gap: 0.6rem;">
                             @foreach (var grp in CategorySummary)
                             {
-                                <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.8rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 8px;">
-                                    <div>
-                                        <div style="color: #F4F4F6; font-size: 0.84rem; font-weight: 600;">@grp.Category</div>
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0.65rem 0.8rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 8px;">
+                                    <div style="min-width: 0;">
+                                        <div style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600; overflow-wrap: anywhere;">@grp.Category</div>
                                         <div style="color: #64748B; font-size: 0.72rem;">@grp.Count @(grp.Count == 1 ? "item" : "items")</div>
                                     </div>
-                                    <div style="color: #E2B857; font-weight: 700; font-size: 0.85rem;">
+                                    <div style="color: #E2B857; font-weight: 700; font-size: 0.84rem; flex-shrink: 0;">
                                         @Currency.FormatUsd(grp.MarketValue)
                                     </div>
                                 </div>
@@ -258,10 +247,12 @@
         string Direction,
         string Subtitle);
 
+    private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
+
     private bool _isLoading = true;
     private bool _isSyncing = false;
     private bool _shouldRenderChart = false;
-    private int _rangeDays = 30; // 7, 30, or 0 (ALL)
+    private int _rangeDays = 30;
     private string _selectedItemFilter = "ALL";
     private List<ItemModel> _items = new();
     private List<PriceHistoryModel> _priceHistory = new();
@@ -311,6 +302,24 @@
         }
     }
 
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Request timed out.");
+        return await task;
+    }
+
+    private static async Task WithTimeoutAsync(Task task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Request timed out.");
+        await task;
+    }
+
     private void HandleCurrencyChanged()
     {
         _ = InvokeAsync(async () =>
@@ -340,7 +349,7 @@
         _isSyncing = true;
         try
         {
-            await AutoRefresh.RefreshNowAsync(syncMarketPrices: true);
+            await WithTimeoutAsync(AutoRefresh.RefreshNowAsync(syncMarketPrices: true), TimeSpan.FromSeconds(18));
             await LoadDashboardAsync();
             Snackbar.Add("Vault prices and exchange rate synced.", Severity.Success);
         }
@@ -379,15 +388,15 @@
                 return;
             }
 
-            _items = await PortfolioService.GetUserItemsAsync(userId) ?? new List<ItemModel>();
+            _items = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(userId), OperationTimeout) ?? new List<ItemModel>();
 
             try
             {
-                var historyRes = await SupabaseClient
+                var historyRes = await WithTimeoutAsync(SupabaseClient
                     .From<PriceHistoryModel>()
                     .Where(x => x.UserId == userId)
                     .Order("recorded_at", Supabase.Postgrest.Constants.Ordering.Descending)
-                    .Get();
+                    .Get(), OperationTimeout);
 
                 _priceHistory = historyRes.Models;
             }
@@ -410,120 +419,123 @@
 
     private async Task DrawChartAsync()
     {
-        var symbol = Currency.IsPhp ? "₱" : "$";
-        var cutoff = _rangeDays > 0 ? DateTimeOffset.UtcNow.AddDays(-_rangeDays) : DateTimeOffset.MinValue;
-
-        Guid filterItemId = Guid.Empty;
-        var hasSingleItemFilter = _selectedItemFilter != "ALL" && Guid.TryParse(_selectedItemFilter, out filterItemId);
-
-        var itemsInScope = hasSingleItemFilter
-            ? _items.Where(i => i.Id == filterItemId).ToList()
-            : _items.ToList();
-
-        var historyInScope = hasSingleItemFilter
-            ? _priceHistory.Where(h => h.ItemId == filterItemId).ToList()
-            : _priceHistory.ToList();
-
-        var currentPricesByItem = itemsInScope
-            .Where(i => i.EstimatedMarketPrice.HasValue)
-            .ToDictionary(i => i.Id, i => i.EstimatedMarketPrice!.Value);
-
-        var titlesById = _items.ToDictionary(i => i.Id, i => i.Title);
-
-        var descendingEvents = historyInScope
-            .Where(h => h.NewMarketPrice.HasValue)
-            .OrderByDescending(h => h.RecordedAt)
-            .ToList();
-
-        var pointsNewestFirst = new List<PortfolioChartPoint>();
-        decimal runningTotalUsd = currentPricesByItem.Values.Sum();
-
-        if (descendingEvents.Any())
+        try
         {
-            var workingPrices = new Dictionary<Guid, decimal>(currentPricesByItem);
-            var now = DateTimeOffset.UtcNow;
+            var symbol = Currency.IsPhp ? "₱" : "$";
+            var cutoff = _rangeDays > 0 ? DateTimeOffset.UtcNow.AddDays(-_rangeDays) : DateTimeOffset.MinValue;
 
-            if (now >= cutoff)
+            Guid filterItemId = Guid.Empty;
+            var hasSingleItemFilter = _selectedItemFilter != "ALL" && Guid.TryParse(_selectedItemFilter, out filterItemId);
+
+            var itemsInScope = hasSingleItemFilter
+                ? _items.Where(i => i.Id == filterItemId).ToList()
+                : _items.ToList();
+
+            var historyInScope = hasSingleItemFilter
+                ? _priceHistory.Where(h => h.ItemId == filterItemId).ToList()
+                : _priceHistory.ToList();
+
+            var currentPricesByItem = itemsInScope
+                .Where(i => i.EstimatedMarketPrice.HasValue)
+                .ToDictionary(i => i.Id, i => i.EstimatedMarketPrice!.Value);
+
+            var titlesById = _items.ToDictionary(i => i.Id, i => i.Title);
+
+            var descendingEvents = historyInScope
+                .Where(h => h.NewMarketPrice.HasValue)
+                .OrderByDescending(h => h.RecordedAt)
+                .ToList();
+
+            var pointsNewestFirst = new List<PortfolioChartPoint>();
+            decimal runningTotalUsd = currentPricesByItem.Values.Sum();
+
+            if (descendingEvents.Any())
             {
-                pointsNewestFirst.Add(new PortfolioChartPoint(
-                    now,
-                    Math.Max(0m, runningTotalUsd),
-                    "flat",
-                    hasSingleItemFilter ? (titlesById.GetValueOrDefault(filterItemId) ?? "Item") : "Portfolio Total"));
-            }
+                var workingPrices = new Dictionary<Guid, decimal>(currentPricesByItem);
+                var now = DateTimeOffset.UtcNow;
 
-            foreach (var ev in descendingEvents)
-            {
-                var itemTitle = titlesById.GetValueOrDefault(ev.ItemId) ?? "Item";
-                var newPrice = ev.NewMarketPrice!.Value;
-                var oldPrice = ev.OldMarketPrice ?? 0m;
-                var delta = ev.PriceDelta ?? (newPrice - oldPrice);
-
-                var dir = delta < 0m || ev.IsPriceDrop
-                    ? "down"
-                    : (delta > 0m ? "up" : "flat");
-
-                if (ev.RecordedAt >= cutoff)
+                if (now >= cutoff)
                 {
                     pointsNewestFirst.Add(new PortfolioChartPoint(
-                        ev.RecordedAt,
+                        now,
                         Math.Max(0m, runningTotalUsd),
-                        dir,
-                        itemTitle));
+                        "flat",
+                        hasSingleItemFilter ? (titlesById.GetValueOrDefault(filterItemId) ?? "Item") : "Portfolio Total"));
                 }
 
-                // Step backward in time to reconstruct prior total value
-                if (workingPrices.TryGetValue(ev.ItemId, out var currentItemPrice))
+                foreach (var ev in descendingEvents)
                 {
-                    if (ev.OldMarketPrice.HasValue)
+                    var itemTitle = titlesById.GetValueOrDefault(ev.ItemId) ?? "Item";
+                    var newPrice = ev.NewMarketPrice!.Value;
+                    var oldPrice = ev.OldMarketPrice ?? 0m;
+                    var delta = ev.PriceDelta ?? (newPrice - oldPrice);
+
+                    var dir = delta < 0m || ev.IsPriceDrop
+                        ? "down"
+                        : (delta > 0m ? "up" : "flat");
+
+                    if (ev.RecordedAt >= cutoff)
                     {
-                        runningTotalUsd += (oldPrice - currentItemPrice);
-                        workingPrices[ev.ItemId] = oldPrice;
+                        pointsNewestFirst.Add(new PortfolioChartPoint(
+                            ev.RecordedAt,
+                            Math.Max(0m, runningTotalUsd),
+                            dir,
+                            itemTitle));
                     }
-                    else
+
+                    if (workingPrices.TryGetValue(ev.ItemId, out var currentItemPrice))
                     {
-                        runningTotalUsd -= currentItemPrice;
-                        workingPrices.Remove(ev.ItemId);
+                        if (ev.OldMarketPrice.HasValue)
+                        {
+                            runningTotalUsd += (oldPrice - currentItemPrice);
+                            workingPrices[ev.ItemId] = oldPrice;
+                        }
+                        else
+                        {
+                            runningTotalUsd -= currentItemPrice;
+                            workingPrices.Remove(ev.ItemId);
+                        }
                     }
-                }
-                else if (ev.OldMarketPrice.HasValue)
-                {
-                    runningTotalUsd += ev.OldMarketPrice.Value;
-                    workingPrices[ev.ItemId] = ev.OldMarketPrice.Value;
+                    else if (ev.OldMarketPrice.HasValue)
+                    {
+                        runningTotalUsd += ev.OldMarketPrice.Value;
+                        workingPrices[ev.ItemId] = ev.OldMarketPrice.Value;
+                    }
                 }
             }
-        }
-        else if (currentPricesByItem.Any())
-        {
-            decimal cumulative = 0m;
-            foreach (var item in itemsInScope.Where(i => i.EstimatedMarketPrice.HasValue).OrderBy(i => i.CreatedAt))
+            else if (currentPricesByItem.Any())
             {
-                cumulative += item.EstimatedMarketPrice!.Value;
-                DateTimeOffset ts = item.CreatedAt ?? DateTimeOffset.UtcNow;
-
-                if (ts >= cutoff)
+                decimal cumulative = 0m;
+                foreach (var item in itemsInScope.Where(i => i.EstimatedMarketPrice.HasValue).OrderBy(i => i.CreatedAt))
                 {
-                    pointsNewestFirst.Add(new PortfolioChartPoint(
-                        ts,
-                        cumulative,
-                        "up",
-                        $"+ {item.Title}"));
+                    cumulative += item.EstimatedMarketPrice!.Value;
+                    DateTimeOffset ts = item.CreatedAt ?? DateTimeOffset.UtcNow;
+
+                    if (ts >= cutoff)
+                    {
+                        pointsNewestFirst.Add(new PortfolioChartPoint(
+                            ts,
+                            cumulative,
+                            "up",
+                            $"+ {item.Title}"));
+                    }
                 }
             }
+
+            var chronological = pointsNewestFirst
+                .OrderBy(p => p.Timestamp)
+                .ToList();
+
+            await JS.InvokeVoidAsync(
+                "vaultCharts.renderPriceHistory",
+                "vaultPriceChart",
+                chronological.Select(p => p.Timestamp.ToLocalTime().ToString("MMM d HH:mm")).ToArray(),
+                chronological.Select(p => Currency.ConvertFromUsd(p.TotalUsdValue)).ToArray(),
+                chronological.Select(p => p.Direction).ToArray(),
+                chronological.Select(p => p.Subtitle).ToArray(),
+                symbol);
         }
-
-        var chronological = pointsNewestFirst
-            .OrderBy(p => p.Timestamp)
-            .ToList();
-
-        await JS.InvokeVoidAsync(
-            "vaultCharts.renderPriceHistory",
-            "vaultPriceChart",
-            chronological.Select(p => p.Timestamp.ToLocalTime().ToString("MMM d HH:mm")).ToArray(),
-            chronological.Select(p => Currency.ConvertFromUsd(p.TotalUsdValue)).ToArray(),
-            chronological.Select(p => p.Direction).ToArray(),
-            chronological.Select(p => p.Subtitle).ToArray(),
-            symbol);
+        catch { }
     }
 
     public void Dispose()

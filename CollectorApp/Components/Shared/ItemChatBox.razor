@@ -6,12 +6,12 @@
 @inject ISnackbar Snackbar
 @implements IAsyncDisposable
 
-<div style="border: 1px solid #1E293B; border-radius: 10px; background: #0b0f19; overflow: hidden; display: flex; flex-direction: column;">
+<div style="border: 1px solid #1E293B; border-radius: 10px; background: #0b0f19; overflow: hidden; display: flex; flex-direction: column; min-width: 0;">
     <!-- Header -->
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #111827; border-bottom: 1px solid #1E293B;">
-        <div>
-            <div style="display: flex; align-items: center; gap: 6px;">
-                <span style="font-size: 0.84rem; font-weight: 700; color: #F4F4F6;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; background: #111827; border-bottom: 1px solid #1E293B;">
+        <div style="min-width: 0; flex: 1 1 160px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                <span style="font-size: 0.84rem; font-weight: 700; color: #F4F4F6; overflow-wrap: anywhere;">
                     Chat with @(OtherPartyName ?? "Collector")
                 </span>
                 <span style="font-size: 0.65rem; padding: 1px 6px; border-radius: 999px; font-weight: 600;
@@ -21,21 +21,20 @@
                     @(_isRealtimeConnected ? "Online" : "Sync")
                 </span>
             </div>
-            <div style="font-size: 0.7rem; color: #94A3B8;">
+            <div style="font-size: 0.7rem; color: #94A3B8; overflow-wrap: anywhere;">
                 Item: <span style="color: #E2B857;">@ItemTitle</span>
             </div>
         </div>
         <button type="button"
                 @onclick="LoadMessagesAsync"
-                class="btn-custom-secondary"
-                style="padding: 4px 10px; font-size: 0.72rem;"
+                class="btn-custom-secondary btn-sm"
                 disabled="@_isLoading">
             @(_isLoading ? "..." : "Sync")
         </button>
     </div>
 
     <!-- Messages Feed -->
-    <div style="height: 210px; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+    <div style="min-height: 170px; max-height: 36dvh; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
         @if (_isLoading && !_messages.Any())
         {
             <div style="color: #64748B; font-size: 0.78rem; text-align: center; margin: auto;">
@@ -55,7 +54,7 @@
                 var isMine = _currentUserId.HasValue && msg.SenderId == _currentUserId.Value;
 
                 <div style="display: flex; flex-direction: column; align-items: @(isMine ? "flex-end" : "flex-start");">
-                    <div style="max-width: 82%; padding: 8px 11px; border-radius: 10px; font-size: 0.8rem; line-height: 1.35; word-break: break-word;
+                    <div style="max-width: 85%; padding: 8px 11px; border-radius: 10px; font-size: 0.8rem; line-height: 1.35; overflow-wrap: anywhere; word-break: break-word;
                                 background: @(isMine ? "rgba(226, 184, 87, 0.18)" : "#111827");
                                 border: 1px solid @(isMine ? "#E2B857" : "#1E293B");
                                 color: #F4F4F6;">
@@ -76,19 +75,21 @@
                @bind="_draftMessage"
                @bind:event="oninput"
                @onkeydown="OnInputKeyDownAsync"
-               style="flex: 1; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #1E293B; background: #0b0f19; color: #F4F4F6; font-size: 0.82rem; outline: none;" />
+               style="flex: 1; min-width: 0; height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid #1E293B; background: #0b0f19; color: #F4F4F6; font-size: 0.85rem; outline: none;" />
 
         <button type="button"
                 @onclick="SendMessageAsync"
                 disabled="@(_isSending || string.IsNullOrWhiteSpace(_draftMessage))"
                 class="btn-custom-primary"
-                style="padding: 0 14px; height: 36px; border: none; font-size: 0.8rem;">
+                style="padding: 0 14px; min-height: 40px; border: none; font-size: 0.82rem; flex-shrink: 0;">
             @(_isSending ? "..." : "Send")
         </button>
     </div>
 </div>
 
 @code {
+    private static readonly TimeSpan ChatTimeout = TimeSpan.FromSeconds(10);
+
     [Parameter, EditorRequired] public Guid ItemId { get; set; }
     [Parameter] public string ItemTitle { get; set; } = "Item";
     [Parameter, EditorRequired] public Guid BuyerId { get; set; }
@@ -125,6 +126,15 @@
         }
     }
 
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Chat request timed out.");
+        return await task;
+    }
+
     public async Task LoadMessagesAsync()
     {
         if (ItemId == Guid.Empty || BuyerId == Guid.Empty || SellerId == Guid.Empty) return;
@@ -132,11 +142,13 @@
         _isLoading = true;
         try
         {
-            var response = await SupabaseClient
+            var queryTask = SupabaseClient
                 .From<ItemMessageModel>()
                 .Where(x => x.ItemId == ItemId && x.BuyerId == BuyerId && x.SellerId == SellerId)
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Ascending)
                 .Get();
+
+            var response = await WithTimeoutAsync(queryTask, ChatTimeout);
 
             _messages.Clear();
             _seenMessageIds.Clear();
@@ -179,11 +191,13 @@
 
         try
         {
-            var response = await SupabaseClient
+            var queryTask = SupabaseClient
                 .From<ItemMessageModel>()
                 .Where(x => x.ItemId == ItemId && x.BuyerId == BuyerId && x.SellerId == SellerId)
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Ascending)
                 .Get();
+
+            var response = await WithTimeoutAsync(queryTask, TimeSpan.FromSeconds(6));
 
             var addedAny = false;
             foreach (var msg in response.Models)
@@ -212,7 +226,7 @@
             var channel = SupabaseClient.Realtime.Channel(channelName);
             channel.Register(new PostgresChangesOptions("public", "item_messages", filter: $"item_id=eq.{ItemId}"));
             channel.AddMessageReceivedHandler((_, _) => _ = RefreshNewMessagesQuietlyAsync());
-            await channel.Subscribe();
+            await WithTimeoutAsync(channel.Subscribe(), TimeSpan.FromSeconds(6));
 
             _channel = channel;
             _isRealtimeConnected = true;
@@ -271,7 +285,8 @@
     private async Task SendMessageAsync()
     {
         var text = _draftMessage.Trim();
-        if (string.IsNullOrWhiteSpace(text) || !_currentUserId.HasValue || BuyerId == SellerId) return;
+        if (string.IsNullOrWhiteSpace(text) || !_currentUserId.HasValue || BuyerId == SellerId || _isSending)
+            return;
 
         _isSending = true;
         try
@@ -288,9 +303,11 @@
                 CreatedAt = DateTime.UtcNow
             };
 
-            var inserted = await SupabaseClient
+            var insertTask = SupabaseClient
                 .From<ItemMessageModel>()
                 .Insert(newMsg);
+
+            var inserted = await WithTimeoutAsync(insertTask, ChatTimeout);
 
             var saved = inserted.Models.FirstOrDefault() ?? newMsg;
             if (saved.Id == Guid.Empty)

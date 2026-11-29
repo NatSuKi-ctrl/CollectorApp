@@ -8,60 +8,56 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-    <MudStack Spacing="4">
+<div class="vault-page-root">
+    <div class="vault-page-header">
+        <h1 class="vault-page-title">Profile</h1>
 
-        <!-- Page header -->
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.NoWrap">
-            <MudStack Spacing="0">
-                <MudText Typo="Typo.h4" Style="color: #F4F4F6; font-weight: 700; letter-spacing: 0.04em;">PROFILE</MudText>
-                <MudText Typo="Typo.caption" Style="color: #94A3B8;">Your collector profile</MudText>
-            </MudStack>
-
-            @if (_profile is not null && !_isEditing)
-            {
-                <MudStack Row="true" Spacing="2">
-                    @if (string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
-                    {
-                        <MudButton Variant="Variant.Outlined"
-                                   StartIcon="@Icons.Material.Filled.Storefront"
-                                   OnClick="HandleBecomeSeller"
-                                   Disabled="@_isUpgradingRole"
-                                   Style="border-color: #E2B857; color: #E2B857; text-transform: none; font-weight: 700; border-radius: 10px;">
-                            @(_isUpgradingRole ? "Upgrading..." : "Become a seller")
-                        </MudButton>
-                    }
-
-                    <MudButton Variant="Variant.Filled"
-                               StartIcon="@Icons.Material.Filled.Edit"
-                               OnClick="StartEdit"
-                               Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px;">
-                        Edit profile
+        @if (_profile is not null && !_isEditing)
+        {
+            <div class="vault-page-actions">
+                @if (string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
+                {
+                    <MudButton Variant="Variant.Outlined"
+                               StartIcon="@Icons.Material.Filled.Storefront"
+                               OnClick="HandleBecomeSeller"
+                               Disabled="@_isUpgradingRole"
+                               Style="border-color: #E2B857; color: #E2B857; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
+                        @(_isUpgradingRole ? "Upgrading..." : "Become a seller")
                     </MudButton>
-                </MudStack>
-            }
-        </MudStack>
+                }
 
+                <MudButton Variant="Variant.Filled"
+                           StartIcon="@Icons.Material.Filled.Edit"
+                           OnClick="StartEdit"
+                           Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
+                    Edit profile
+                </MudButton>
+            </div>
+        }
+    </div>
+
+    <MudStack Spacing="4">
         @if (_isLoading)
         {
-            <div style="display: flex; justify-content: center; padding: 4rem;">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4rem 1rem;">
                 <MudProgressCircular Indeterminate="true" Style="color: #E2B857;" />
+                <span style="color: #94A3B8; font-size: 0.78rem;">Loading profile...</span>
             </div>
         }
         else if (_profile is null)
         {
             <MudPaper Class="pa-6" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px; text-align: center;">
-                <MudText Typo="Typo.h6" Style="color: #F4F4F6;">Couldn't load your profile</MudText>
+                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-size: 1rem; font-weight: 700;">Couldn't load your profile</MudText>
                 <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">Check your connection and try again.</MudText>
-                <MudButton Variant="Variant.Outlined" OnClick="LoadAll" Style="border-color: #E2B857; color: #E2B857; text-transform: none;">Try again</MudButton>
+                <MudButton Variant="Variant.Outlined" OnClick="LoadAll" Style="border-color: #E2B857; color: #E2B857; text-transform: none; min-height: 40px;">Try again</MudButton>
             </MudPaper>
         }
         else
         {
             <!-- Profile header card -->
-            <MudPaper Class="pa-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
-                    <MudAvatar Style="width: 96px; height: 96px; font-size: 2.2rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857;">
+            <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
+                    <MudAvatar Style="width: 80px; height: 80px; font-size: 2rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857; flex-shrink: 0;">
                         @if (!string.IsNullOrWhiteSpace(_profile.AvatarUrl))
                         {
                             <img src="@_profile.AvatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
@@ -72,19 +68,19 @@
                         }
                     </MudAvatar>
 
-                    <MudStack Spacing="1">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                            <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700;">@_profile.Username</MudText>
+                    <MudStack Spacing="1" Style="min-width: 0; flex: 1 1 200px;">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                            <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700; font-size: 1.25rem; letter-spacing: -0.015em; overflow-wrap: anywhere;">@_profile.Username</MudText>
                             <MudChip T="string" Size="Size.Small"
-                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #E2B857; font-weight: 700; font-size: 0.7rem;">
+                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #E2B857; font-weight: 700; font-size: 0.68rem;">
                                 @_profile.Role.ToUpperInvariant()
                             </MudChip>
                         </MudStack>
-                        <MudText Typo="Typo.body2" Style="color: #94A3B8;">@_profile.Email</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #94A3B8; overflow-wrap: anywhere;">@_profile.Email</MudText>
 
                         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857;" />
-                            <MudText Typo="Typo.body2" Style="color: #94A3B8;">
+                            <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857; flex-shrink: 0;" />
+                            <MudText Typo="Typo.body2" Style="color: #94A3B8; overflow-wrap: anywhere;">
                                 @(string.IsNullOrWhiteSpace(_profile.Location) ? "No location set" : _profile.Location)
                             </MudText>
                         </MudStack>
@@ -98,7 +94,7 @@
 
                 @if (!string.IsNullOrWhiteSpace(_profile.Bio))
                 {
-                    <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 16px;">@_profile.Bio</MudText>
+                    <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 16px; overflow-wrap: anywhere;">@_profile.Bio</MudText>
                 }
 
                 @if (_profile.FavoriteCategories.Count > 0)
@@ -119,14 +115,13 @@
             @if (_isEditing)
             {
                 <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
-                    <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 12px;">EDIT PROFILE</MudText>
+                    <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 12px;">Edit Profile</MudText>
                     <MudForm @ref="_form">
                         <MudGrid Spacing="2">
 
-                            <!-- Profile photo -->
                             <MudItem xs="12">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-                                    <MudAvatar Style="width: 72px; height: 72px; font-size: 1.6rem; font-weight: 700; background-color: #E2B857; color: #000000;">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
+                                    <MudAvatar Style="width: 72px; height: 72px; font-size: 1.6rem; font-weight: 700; background-color: #E2B857; color: #000000; flex-shrink: 0;">
                                         @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
                                         {
                                             <img src="@EditAvatarSrc" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
@@ -140,13 +135,13 @@
                                     <MudButton Variant="Variant.Outlined"
                                                StartIcon="@Icons.Material.Filled.Image"
                                                OnClick="PickPhoto"
-                                               Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none;">
+                                               Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; min-height: 40px;">
                                         @(string.IsNullOrWhiteSpace(EditAvatarSrc) ? "Choose photo" : "Change photo")
                                     </MudButton>
 
                                     @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
                                     {
-                                        <MudButton Variant="Variant.Text" OnClick="RemovePhoto" Style="color: #94A3B8; text-transform: none;">Remove</MudButton>
+                                        <MudButton Variant="Variant.Text" OnClick="RemovePhoto" Style="color: #94A3B8; text-transform: none; min-height: 40px;">Remove</MudButton>
                                     }
                                 </MudStack>
                             </MudItem>
@@ -177,9 +172,9 @@
                             </MudItem>
                         </MudGrid>
                         <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
-                            <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none;">Cancel</MudButton>
+                            <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none; min-height: 40px;">Cancel</MudButton>
                             <MudButton Variant="Variant.Filled" OnClick="SaveProfile" Disabled="@_isSaving"
-                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700;">
+                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; min-height: 40px;">
                                 @(_isSaving ? "Saving..." : "Save changes")
                             </MudButton>
                         </MudStack>
@@ -191,7 +186,7 @@
             @if (string.Equals(_profile.Role, "admin", StringComparison.OrdinalIgnoreCase))
             {
                 <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                    <MudText Typo="Typo.h6" Style="color: #E2B857; font-weight: 600; margin-bottom: 8px;">ADMIN ROLE MANAGEMENT</MudText>
+                    <MudText Typo="Typo.h6" Class="vault-section-title" Style="color: #E2B857; margin-bottom: 8px;">Admin Role Management</MudText>
                     <MudText Typo="Typo.caption" Style="color: #94A3B8; display: block; margin-bottom: 12px;">
                         Assign buyer, seller, or admin roles by user ID.
                     </MudText>
@@ -211,7 +206,7 @@
                                        FullWidth="true"
                                        OnClick="HandleAdminSetRole"
                                        Disabled="@_isUpdatingAdminRole"
-                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700;">
+                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; min-height: 40px;">
                                 @(_isUpdatingAdminRole ? "Updating..." : "Update role")
                             </MudButton>
                         </MudItem>
@@ -223,10 +218,10 @@
             <MudGrid Spacing="3">
                 @foreach (var stat in Stats)
                 {
-                    <MudItem xs="12" sm="6" md="3">
+                    <MudItem xs="6" sm="6" md="3">
                         <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                            <MudText Typo="Typo.caption" Style="color: #64748B; text-transform: uppercase;">@stat.Label</MudText>
-                            <MudText Typo="Typo.h5" Style="color: #E2B857; font-weight: 700;">@stat.Value</MudText>
+                            <div class="vault-metric-label">@stat.Label</div>
+                            <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@stat.Value</div>
                         </MudPaper>
                     </MudItem>
                 }
@@ -234,7 +229,7 @@
 
             <!-- Recent activity -->
             <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600; margin-bottom: 8px;">RECENT ACTIVITY</MudText>
+                <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 8px;">Recent Activity</MudText>
 
                 @if (_stats.Recent.Count == 0)
                 {
@@ -244,24 +239,24 @@
                 {
                     @foreach (var recent in _stats.Recent)
                     {
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2"
                                   Style="padding: 10px 0; border-top: 1px solid #1e293b;">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                <MudIcon Icon="@Icons.Material.Filled.AddCircle" Size="Size.Small" Style="color: #E2B857;" />
-                                <MudText Typo="Typo.body2" Style="color: #F4F4F6;">Added "@recent.Title" to your vault</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="min-width: 0;">
+                                <MudIcon Icon="@Icons.Material.Filled.AddCircle" Size="Size.Small" Style="color: #E2B857; flex-shrink: 0;" />
+                                <MudText Typo="Typo.body2" Style="color: #F4F4F6; overflow-wrap: anywhere;">Added "@recent.Title" to your vault</MudText>
                             </MudStack>
-                            <MudText Typo="Typo.caption" Style="color: #64748B;">@TimeAgo(recent.AddedAt)</MudText>
+                            <MudText Typo="Typo.caption" Style="color: #64748B; flex-shrink: 0;">@TimeAgo(recent.AddedAt)</MudText>
                         </MudStack>
                     }
                 }
             </MudPaper>
         }
-
     </MudStack>
-</MudContainer>
+</div>
 
 @code {
-    private const long MaxPhotoBytes = 5 * 1024 * 1024; // 5 MB
+    private const long MaxPhotoBytes = 5 * 1024 * 1024;
+    private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
 
     private static readonly string[] _allCategories =
         { "Toys", "Figures", "Plushies", "Cards", "VideoGames", "Comics", "Other" };
@@ -283,7 +278,6 @@
     private string _adminTargetUserId = string.Empty;
     private string _adminTargetRole = "seller";
 
-    // Photo chosen in the edit form (uploaded when you press Save changes)
     private byte[]? _pickedBytes;
     private string? _pickedExtension;
     private string? _pickedPreview;
@@ -292,7 +286,6 @@
     private string Initial =>
         string.IsNullOrWhiteSpace(_profile?.Username) ? "C" : _profile!.Username[0].ToString().ToUpperInvariant();
 
-    // What the edit form's avatar shows right now
     private string? EditAvatarSrc =>
         _pickedPreview ?? (_removePhoto ? null : _profile?.AvatarUrl);
 
@@ -320,13 +313,35 @@
         Currency.CurrencyChanged -= HandleCurrencyChanged;
     }
 
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Request timed out.");
+        return await task;
+    }
+
+    private static async Task WithTimeoutAsync(Task task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Request timed out.");
+        await task;
+    }
+
     private async Task LoadAll()
     {
         _isLoading = true;
         try
         {
-            _profile = await ProfileService.GetMyProfileAsync();
-            _stats = await ProfileService.GetMyStatsAsync();
+            var profileTask = ProfileService.GetMyProfileAsync();
+            var statsTask = ProfileService.GetMyStatsAsync();
+            await WithTimeoutAsync(Task.WhenAll(profileTask, statsTask), OperationTimeout);
+
+            _profile = profileTask.Result;
+            _stats = statsTask.Result ?? new ProfileStats();
         }
         catch (Exception ex)
         {
@@ -346,7 +361,7 @@
         _isUpgradingRole = true;
         try
         {
-            var (success, role, error) = await ProfileService.BecomeSellerAsync();
+            var (success, role, error) = await WithTimeoutAsync(ProfileService.BecomeSellerAsync(), OperationTimeout);
             if (!success)
             {
                 Snackbar.Add(error ?? "Could not upgrade to seller.", Severity.Error);
@@ -355,6 +370,10 @@
 
             _profile.Role = role;
             Snackbar.Add("You are now a SELLER!", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Upgrade failed: {ex.Message}", Severity.Error);
         }
         finally
         {
@@ -376,7 +395,7 @@
         _isUpdatingAdminRole = true;
         try
         {
-            var (success, error) = await ProfileService.AdminSetUserRoleAsync(targetId, _adminTargetRole);
+            var (success, error) = await WithTimeoutAsync(ProfileService.AdminSetUserRoleAsync(targetId, _adminTargetRole), OperationTimeout);
             if (!success)
             {
                 Snackbar.Add(error ?? "Could not update user role.", Severity.Error);
@@ -386,10 +405,14 @@
             if (_profile is not null && _profile.UserId == targetId)
             {
                 _profile.Role = _adminTargetRole;
-                _profile = await ProfileService.GetMyProfileAsync();
+                _profile = await WithTimeoutAsync(ProfileService.GetMyProfileAsync(), OperationTimeout);
             }
 
             Snackbar.Add($"Updated role to '{_adminTargetRole}'.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Role update failed: {ex.Message}", Severity.Error);
         }
         finally
         {
@@ -468,7 +491,7 @@
 
     private async Task SaveProfile()
     {
-        if (_form is null || _profile is null)
+        if (_form is null || _profile is null || _isSaving)
             return;
 
         await _form.ValidateAsync();
@@ -478,12 +501,13 @@
         _isSaving = true;
         try
         {
-            // 1. Profile photo (only if it changed)
             var newAvatarUrl = _profile.AvatarUrl;
 
             if (_pickedBytes is not null)
             {
-                var (uploaded, url, uploadError) = await ProfileService.UploadAvatarAsync(_pickedBytes, _pickedExtension ?? ".png");
+                var (uploaded, url, uploadError) = await WithTimeoutAsync(
+                    ProfileService.UploadAvatarAsync(_pickedBytes, _pickedExtension ?? ".png"),
+                    TimeSpan.FromSeconds(18));
                 if (!uploaded)
                 {
                     Snackbar.Add($"Could not upload your photo: {uploadError}", Severity.Error);
@@ -494,7 +518,7 @@
             }
             else if (_removePhoto && !string.IsNullOrWhiteSpace(_profile.AvatarUrl))
             {
-                var (removed, removeError) = await ProfileService.RemoveAvatarAsync();
+                var (removed, removeError) = await WithTimeoutAsync(ProfileService.RemoveAvatarAsync(), OperationTimeout);
                 if (!removed)
                 {
                     Snackbar.Add($"Could not remove your photo: {removeError}", Severity.Error);
@@ -504,10 +528,9 @@
                 newAvatarUrl = string.Empty;
             }
 
-            // 2. The rest of the profile
             var favorites = _editFavorites.ToList();
-            var (success, error) = await ProfileService.UpdateMyProfileAsync(
-                _editUsername, _editLocation, _editBio, favorites);
+            var (success, error) = await WithTimeoutAsync(ProfileService.UpdateMyProfileAsync(
+                _editUsername, _editLocation, _editBio, favorites), OperationTimeout);
 
             if (!success)
             {
@@ -524,6 +547,10 @@
             ResetPhotoChoice();
             _isEditing = false;
             Snackbar.Add("Profile updated.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error saving profile: {ex.Message}", Severity.Error);
         }
         finally
         {

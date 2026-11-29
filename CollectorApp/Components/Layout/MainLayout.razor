@@ -15,19 +15,8 @@
 
 @if (WindowService.IsWindows)
 {
-    <div class="window-controls">
-        <button type="button" class="win-caption-btn" title="Minimize" @onclick="HandleMinimize">
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                <path d="M0 5H10" stroke="currentColor" stroke-width="1" />
-            </svg>
-        </button>
-
-        <button type="button" class="win-caption-btn win-caption-close" title="Close" @onclick="HandleClose">
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                <path d="M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5" stroke="currentColor" stroke-width="1" />
-            </svg>
-        </button>
-    </div>
+    <WindowControls OnMinimizing="@(() => _windowAnimClass = "minimizing")"
+                    OnClosing="@(() => _windowAnimClass = "closing")" />
 }
 
 <MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
@@ -37,6 +26,20 @@
 <MudSnackbarProvider />
 
 <style>
+    .vault-app-root,
+    .vault-app-root *,
+    .vault-app-root .mud-typography,
+    .vault-app-root .mud-tab,
+    .vault-app-root .mud-input-slot,
+    .vault-app-root .mud-input-label,
+    .vault-app-root .mud-button-root,
+    .vault-app-root .mud-chip,
+    .vault-app-root button,
+    .vault-app-root input,
+    .vault-app-root select {
+        font-family: inherit !important;
+    }
+
     .sidebar-profile-link {
         display: block;
         padding: 10px 12px;
@@ -65,7 +68,6 @@
         border-color: #E2B857 !important;
     }
 
-    /* Chevron is hidden until you hover, then slides in */
     .sidebar-profile-chevron {
         opacity: 0;
         transform: translateX(-6px);
@@ -77,19 +79,180 @@
         opacity: 1;
         transform: translateX(0);
     }
+
+    .vault-role-pill {
+        display: inline-flex;
+        align-items: center;
+        align-self: flex-start;
+        margin-top: 3px;
+        padding: 2px 7px;
+        border-radius: 5px;
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        line-height: 1.15;
+    }
+
+    .vault-role-pill.role-admin {
+        color: #E2B857;
+        background: rgba(226, 184, 87, 0.12);
+        border: 1px solid rgba(226, 184, 87, 0.45);
+    }
+
+    .vault-role-pill.role-seller {
+        color: #10B981;
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+
+    .vault-role-pill.role-buyer {
+        color: #94A3B8;
+        background: rgba(148, 163, 184, 0.12);
+        border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    .vault-drawer-nav .mud-nav-link {
+        min-height: 42px;
+        border-radius: 10px;
+        margin-bottom: 3px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .vault-drawer-nav .mud-nav-link:hover {
+        background-color: rgba(255, 255, 255, 0.05) !important;
+        color: #F4F4F6 !important;
+    }
+
+    .vault-drawer-nav .mud-nav-link.active {
+        background-color: rgba(255, 255, 255, 0.08) !important;
+        color: #F4F4F6 !important;
+        font-weight: 700;
+    }
+
+    .vault-main-content {
+        background-color: #000000;
+        overflow-y: auto;
+        overflow-x: hidden;
+        position: relative;
+        min-height: 100dvh;
+        min-height: 100vh;
+        padding: 0 !important;
+    }
+
+    .vault-shell-frame {
+        min-height: 100dvh;
+        min-height: 100vh;
+        background: #070709;
+        border-top: 1px solid #1E1E24;
+        border-left: 1px solid #1E1E24;
+        border-right: none;
+        border-bottom: none;
+        border-top-left-radius: 18px;
+        border-bottom-left-radius: 0;
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+        padding: calc(16px + env(safe-area-inset-top, 0px)) calc(28px + env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) calc(28px + env(safe-area-inset-left, 0px));
+        min-width: 0;
+    }
+
+    .vault-page-root {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .vault-page-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 8px;
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid #1A1A20;
+    }
+
+    .vault-page-title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #F4F4F6;
+        letter-spacing: -0.015em;
+        margin: 0;
+        line-height: 1.25;
+    }
+
+    .vault-page-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .vault-section-title {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #F4F4F6;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        line-height: 1.25;
+    }
+
+    .vault-metric-label {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        line-height: 1.2;
+    }
+
+    .vault-metric-value {
+        font-size: 1.55rem;
+        font-weight: 700;
+        margin-top: 4px;
+        line-height: 1.15;
+        letter-spacing: -0.015em;
+    }
+
+    .vault-mobile-bar {
+        display: none;
+    }
+
+    @@media (max-width: 959px) {
+        .vault-shell-frame {
+            border-left: none;
+            border-top-left-radius: 0;
+            padding: calc(14px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+        }
+
+        .vault-mobile-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+    }
 </style>
 
-<div class="window-anim-wrapper @_windowAnimClass">
-    <!-- bg switched to premium black -->
-    <MudLayout Class="bg-dark-app" Style="height: 100vh; background-color: #000000 !important;">
-        <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Responsive" Width="220px" Style="background-color: #121214; border-right: 1px solid #2D2D34;">
-            <div style="display: flex; flex-direction: column; height: 100%;">
+<div class="window-anim-wrapper @_windowAnimClass vault-app-root">
+    <MudLayout Class="bg-dark-app" Style="min-height: 100dvh; background-color: #000000 !important;">
+        <MudDrawer @bind-Open="_drawerOpen"
+                   ClipMode="DrawerClipMode.Never"
+                   Variant="@DrawerVariant.Responsive"
+                   Width="236px"
+                   Style="background-color: #050507; border-right: none; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);">
+            <div style="display: flex; flex-direction: column; height: 100%; min-width: 0;">
                 <div>
-                    <div style="padding: 24px 16px 16px 16px;">
-                        <MudLink Href="/Profile" Underline="Underline.None" Class="sidebar-profile-link">
-                            <div style="display: flex; align-items: center; justify-content: space-between;">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                    <MudAvatar Color="Color.Dark" Style="width: 36px; height: 36px; background-color: #1A1A1E;">
+                    <div style="padding: 18px 14px 10px 14px;">
+                        <MudLink Href="/Profile" Underline="Underline.None" Class="sidebar-profile-link" @onclick="CloseDrawerOnMobile">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="min-width: 0;">
+                                    <MudAvatar Color="Color.Dark" Style="width: 36px; height: 36px; background-color: #1A1A1E; flex-shrink: 0;">
                                         @if (!string.IsNullOrWhiteSpace(_avatarUrl))
                                         {
                                             <img src="@_avatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
@@ -99,34 +262,34 @@
                                             <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
                                         }
                                     </MudAvatar>
-                                    <MudStack Spacing="0">
-                                        <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 13px;">@_username</MudText>
-                                        <span class="role-badge">@_role.ToUpperInvariant()</span>
+                                    <MudStack Spacing="0" Style="min-width: 0;">
+                                        <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@_username</MudText>
+                                        <span class="vault-role-pill @GetRoleBadgeClass(_role)">@_role.ToUpperInvariant()</span>
                                     </MudStack>
                                 </MudStack>
 
-                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="sidebar-profile-chevron" />
+                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="sidebar-profile-chevron" Style="flex-shrink: 0;" />
                             </div>
                         </MudLink>
                     </div>
 
-                    <MudNavMenu Class="px-2 mt-2">
-                        <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">DASHBOARD</MudNavLink>
-                        <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">MARKETPLACE</MudNavLink>
+                    <MudNavMenu Class="px-2 mt-1 vault-drawer-nav" @onclick="CloseDrawerOnMobile">
+                        <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8;">DASHBOARD</MudNavLink>
+                        <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8;">MARKETPLACE</MudNavLink>
                         @if (SupabaseClient.Auth.CurrentUser != null)
                         {
-                            <MudNavLink Href="/Trades" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.SwapHoriz" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">TRADE PROPOSALS</MudNavLink>
+                            <MudNavLink Href="/Trades" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.SwapHoriz" Style="color: #94A3B8;">TRADE PROPOSALS</MudNavLink>
                         }
-                        <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8; border-radius: 8px; margin-bottom: 2px; font-size: 12px;">WISHLIST</MudNavLink>
+                        <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8;">WISHLIST</MudNavLink>
 
                         @if (SupabaseClient.Auth.CurrentUser != null)
                         {
-                            <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset" Style="border-radius: 8px; margin-bottom: 2px; font-size: 12px;">PORTFOLIO</MudNavLink>
+                            <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset">PORTFOLIO</MudNavLink>
                         }
 
                         @if (string.Equals(_role, "admin", StringComparison.OrdinalIgnoreCase))
                         {
-                            <MudNavLink Href="/Admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857; border-radius: 8px; font-size: 12px;">ADMIN</MudNavLink>
+                            <MudNavLink Href="/Admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857;">ADMIN</MudNavLink>
                         }
                     </MudNavMenu>
                 </div>
@@ -136,6 +299,7 @@
                          aria-checked="@Currency.IsPhp"
                          tabindex="0"
                          class="currency-slider-row"
+                         style="min-height: 42px; font-size: 0.78rem; font-weight: 600;"
                          @onclick="@(() => Currency.ToggleCurrency())"
                          title="Switch between USD and PHP">
                         <span style="display: flex; align-items: center; gap: 8px; color: @(Currency.IsPhp ? "#E2B857" : "#94A3B8");">
@@ -148,7 +312,7 @@
                         </span>
                     </div>
 
-                    <button type="button" class="logout-btn" disabled="@_isLoggingOut" @onclick="HandleLogout">
+                    <button type="button" class="logout-btn" style="min-height: 42px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em;" disabled="@_isLoggingOut" @onclick="HandleLogout">
                         <MudIcon Icon="@Icons.Material.Outlined.Logout" Style="font-size: 18px;" />
                         <span>@(_isLoggingOut ? "LOGGING OUT..." : "LOG OUT")</span>
                     </button>
@@ -156,19 +320,21 @@
             </div>
         </MudDrawer>
 
-        <MudMainContent Class="pa-6" Style="background-color: #000000; overflow-y: auto; position: relative; min-height: 100vh;">
+        <MudMainContent Class="vault-main-content">
+            <div class="vault-shell-frame">
+                <div class="vault-mobile-bar" style="@(WindowService.IsWindows ? "padding-top: 16px;" : "")">
+                    <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                                   Color="Color.Default"
+                                   Style="color: #94A3B8; min-width: 44px; min-height: 44px; background: rgba(18,18,20,0.85); border: 1px solid #2D2D34; border-radius: 10px;"
+                                   OnClick="() => _drawerOpen = !_drawerOpen" />
+                </div>
 
-            <div style="position: absolute; top: 24px; left: 16px; z-index: 10;">
-                <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Default" Style="color: #94A3B8;" OnClick="() => _drawerOpen = !_drawerOpen" />
-            </div>
-
-            <div style="@($"padding-left: 48px; {(WindowService.IsWindows ? "padding-top: 24px;" : "")}")">
                 <ErrorBoundary @ref="_errorBoundary">
                     <ChildContent>
                         @Body
                     </ChildContent>
                     <ErrorContent Context="pageError">
-                        <div style="padding: 24px; color: #FCA5A5; font-family: monospace; white-space: pre-wrap;">
+                        <div class="metric-card" style="padding: 20px; color: #FCA5A5; font-family: monospace; white-space: pre-wrap; overflow-wrap: anywhere;">
                             <div style="font-weight: 700; margin-bottom: 8px;">This page crashed:</div>
                             @pageError.ToString()
                         </div>
@@ -180,13 +346,15 @@
 </div>
 
 @code {
-    private bool _drawerOpen = true;
+    private static readonly TimeSpan ProfileTimeout = TimeSpan.FromSeconds(10);
+
+    private bool _drawerOpen = false;
+    private bool _isMobileViewport = false;
     private bool _isLoggingOut = false;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
     private string _windowAnimClass = string.Empty;
     private ErrorBoundary? _errorBoundary;
 
-    // Looked up safely: if it isn't registered, the sidebar just shows the email name.
     private ProfileService? _profileService;
 
     private string _username = "USER NAME";
@@ -204,7 +372,7 @@
             Background = "#000000",
             Surface = "#121214",
             AppbarBackground = "#000000",
-            DrawerBackground = "#121214",
+            DrawerBackground = "#050507",
             TextPrimary = "#F4F4F6",
             TextSecondary = "#94A3B8",
             LinesDefault = "#2D2D34",
@@ -219,6 +387,13 @@
         {
             DefaultBorderRadius = "12px"
         }
+    };
+
+    private static string GetRoleBadgeClass(string? role) => (role ?? "buyer").Trim().ToLowerInvariant() switch
+    {
+        "admin" => "role-admin",
+        "seller" => "role-seller",
+        _ => "role-buyer"
     };
 
     protected override async Task OnInitializedAsync()
@@ -238,8 +413,15 @@
 
     protected override void OnParametersSet()
     {
-        // Clears a previous page crash when you navigate somewhere else.
         _errorBoundary?.Recover();
+    }
+
+    private void CloseDrawerOnMobile()
+    {
+        if (_isMobileViewport)
+        {
+            _drawerOpen = false;
+        }
     }
 
     private async Task LoadSidebarProfileAsync()
@@ -260,7 +442,13 @@
 
         try
         {
-            var profile = await _profileService.GetMyProfileAsync();
+            using var cts = new CancellationTokenSource(ProfileTimeout);
+            var task = _profileService.GetMyProfileAsync();
+            var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+            if (completed != task)
+                return;
+
+            var profile = await task;
             if (profile != null)
             {
                 if (!string.IsNullOrWhiteSpace(profile.Username))
@@ -273,7 +461,6 @@
         }
         catch
         {
-            // Keep the email-based fallback name.
         }
     }
 
@@ -282,7 +469,6 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    // Refreshes the sidebar name, photo, and role after profile or role changes.
     private void OnProfileChanged()
     {
         _ = InvokeAsync(async () =>
@@ -313,26 +499,12 @@
         }
     }
 
-    private async Task HandleMinimize()
-    {
-        _windowAnimClass = "minimizing";
-        StateHasChanged();
-        await WindowService.MinimizeWindowAsync();
-    }
-
-    private async Task HandleClose()
-    {
-        _windowAnimClass = "closing";
-        StateHasChanged();
-        await WindowService.CloseWindowAsync();
-    }
-
     private void ResetWindowAnimation()
     {
         if (!string.IsNullOrEmpty(_windowAnimClass))
         {
             _windowAnimClass = string.Empty;
-            InvokeAsync(StateHasChanged);
+            _ = InvokeAsync(StateHasChanged);
         }
     }
 
@@ -340,8 +512,12 @@
     {
         if (firstRender)
         {
-            _dotNetRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("registerGlobalWindowResize", _dotNetRef);
+            try
+            {
+                _dotNetRef = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("registerGlobalWindowResize", _dotNetRef);
+            }
+            catch { }
         }
     }
 
@@ -349,6 +525,19 @@
     public void NotifyWindowResize(int width, int height)
     {
         WindowService.UpdateDimensions(width, height);
+        var wasMobile = _isMobileViewport;
+        _isMobileViewport = width < 960;
+
+        if (!_isMobileViewport)
+        {
+            _drawerOpen = true;
+        }
+        else if (!wasMobile)
+        {
+            _drawerOpen = false;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
     }
 
     public async ValueTask DisposeAsync()

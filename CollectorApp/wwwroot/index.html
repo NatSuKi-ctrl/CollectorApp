@@ -2,16 +2,21 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>CollectorApp</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+    <title>CollectorApp — CurioVault</title>
     <base href="/" />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="CollectorApp.styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
         html, body {
@@ -21,6 +26,7 @@
             color: #F4F4F6;
             font-family: 'Roboto', sans-serif;
             -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
         }
 
         .status-bar-safe-area {
@@ -30,9 +36,10 @@
         }
 
         .vault-splash {
+            min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
             min-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
             width: 100%;
-            padding: 24px env(safe-area-inset-right) 24px env(safe-area-inset-left);
+            padding: 24px calc(20px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
@@ -70,6 +77,20 @@
             color: #94A3B8;
         }
 
+        .vault-splash-recovery {
+            display: none;
+            margin-top: 8px;
+            padding: 10px 16px;
+            min-height: 44px;
+            border-radius: 8px;
+            border: 1px solid #E2B857;
+            background: rgba(226, 184, 87, 0.14);
+            color: #E2B857;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
         @keyframes vaultSpin {
             to { transform: rotate(360deg); }
         }
@@ -96,9 +117,9 @@
             background: rgba(18, 18, 20, 0.92) !important;
             color: #F4F4F6 !important;
             border-bottom: 1px solid #2D2D34 !important;
-            width: 30px !important;
-            height: 30px !important;
-            line-height: 30px !important;
+            width: 36px !important;
+            height: 36px !important;
+            line-height: 36px !important;
         }
 
         .leaflet-control-zoom a:hover {
@@ -180,7 +201,7 @@
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            padding: 2px 7px 2px 5px;
+            padding: 3px 8px 3px 6px;
             border-radius: 999px;
             background: rgba(15, 20, 32, 0.92);
             border: 1px solid rgba(148, 163, 184, 0.28);
@@ -264,6 +285,16 @@
                     .replace(/"/g, "&quot;");
             }
 
+            async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                try {
+                    return await fetch(url, { ...options, signal: controller.signal });
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+
             function classifyPoi(tags) {
                 const t = tags || {};
                 const amenity = (t.amenity || "").toLowerCase();
@@ -310,14 +341,12 @@
 
             async function reverseGeocode(lat, lng) {
                 const now = Date.now();
-                if (now - lastGeocodeAt < 900) {
-                    return "";
-                }
+                if (now - lastGeocodeAt < 900) return "";
                 lastGeocodeAt = now;
 
                 try {
                     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
-                    const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+                    const resp = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } }, 5000);
                     if (!resp.ok) return "";
                     const data = await resp.json();
                     if (!data) return "";
@@ -343,7 +372,7 @@
 
                 try {
                     const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&limit=6`;
-                    const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+                    const resp = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } }, 5000);
                     if (!resp.ok) return [];
                     const json = await resp.json();
                     const features = Array.isArray(json.features) ? json.features : [];
@@ -403,14 +432,7 @@
 
                 for (const endpoint of OVERPASS_ENDPOINTS) {
                     try {
-                        const controller = new AbortController();
-                        const timer = setTimeout(() => controller.abort(), 5500);
-                        const resp = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, {
-                            method: "GET",
-                            signal: controller.signal
-                        });
-                        clearTimeout(timer);
-
+                        const resp = await fetchWithTimeout(`${endpoint}?data=${encodeURIComponent(query)}`, { method: "GET" }, 5500);
                         if (!resp.ok) continue;
                         const data = await resp.json();
                         const elements = Array.isArray(data.elements) ? data.elements : [];
@@ -426,8 +448,7 @@
                         }
 
                         if (results.length > 0) return results;
-                    } catch {
-                    }
+                    } catch { }
                 }
 
                 return [];
@@ -440,7 +461,7 @@
                 for (const kw of keywords) {
                     try {
                         const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(kw)}&lat=${encodeURIComponent(center.lat)}&lon=${encodeURIComponent(center.lng)}&limit=7`;
-                        const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+                        const resp = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } }, 4500);
                         if (!resp.ok) continue;
                         const json = await resp.json();
                         const features = Array.isArray(json.features) ? json.features : [];
@@ -460,8 +481,7 @@
 
                             combined.push({ name: p.name, lat, lon, tags });
                         }
-                    } catch {
-                    }
+                    } catch { }
                 }
 
                 return combined;
@@ -500,13 +520,8 @@
                 destroy(elementId);
 
                 const el = document.getElementById(elementId);
-                if (!el) {
-                    throw new Error(`Map container #${elementId} was not found in DOM.`);
-                }
-
-                if (typeof window.L === "undefined") {
-                    throw new Error("Leaflet failed to load. Check internet connection.");
-                }
+                if (!el) throw new Error(`Map container #${elementId} was not found in DOM.`);
+                if (typeof window.L === "undefined") throw new Error("Leaflet failed to load. Check internet connection.");
 
                 const isReadOnly = !!(options && options.readOnly);
                 const startLat = typeof lat === "number" && !Number.isNaN(lat) ? lat : 14.5498;
@@ -526,18 +541,12 @@
                 const keyQuery = encodeURIComponent(CARTO_API_KEY);
                 const darkLayer = window.L.tileLayer(
                     `https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${keyQuery}`,
-                    {
-                        maxZoom: 19,
-                        attribution: "&copy; OpenStreetMap &copy; CARTO"
-                    }
+                    { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" }
                 );
 
                 const streetLayer = window.L.tileLayer(
                     `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${keyQuery}`,
-                    {
-                        maxZoom: 19,
-                        attribution: "&copy; OpenStreetMap &copy; CARTO"
-                    }
+                    { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" }
                 );
 
                 const activeLayer = darkTheme !== false ? darkLayer : streetLayer;
@@ -560,9 +569,7 @@
                 maps[elementId] = entry;
 
                 if (!isReadOnly) {
-                    map.on("movestart", () => {
-                        setPinMoving(elementId, true);
-                    });
+                    map.on("movestart", () => setPinMoving(elementId, true));
 
                     map.on("moveend", async () => {
                         setPinMoving(elementId, false);
@@ -630,9 +637,7 @@
                 if (!entry) return;
                 clearTimeout(entry.moveTimer);
                 clearTimeout(entry.geocodeTimer);
-                try {
-                    entry.map.remove();
-                } catch { }
+                try { entry.map.remove(); } catch { }
                 delete maps[elementId];
             }
 
@@ -640,7 +645,6 @@
         })();
     </script>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         window.vaultCharts = window.vaultCharts || {};
 
@@ -663,7 +667,6 @@
                     : (dir === "up" ? "rgba(16, 185, 129, 0.35)" : "rgba(226, 184, 87, 0.35)");
 
                 ctx.save();
-
                 ctx.setLineDash([4, 4]);
                 ctx.lineWidth = 1;
                 ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
@@ -688,29 +691,36 @@
                 ctx.lineWidth = 2;
                 ctx.strokeStyle = accent;
                 ctx.stroke();
-
                 ctx.restore();
             }
         };
 
         window.vaultCharts.renderPriceHistory = function (canvasId, labels, marketValues, directions, subtitles, currencySymbol) {
             const symbol = currencySymbol || "$";
+            let attempts = 0;
 
             const draw = () => {
+                attempts += 1;
                 const canvas = document.getElementById(canvasId);
-                if (!canvas || typeof Chart === "undefined") return;
+                if (!canvas) return;
+                if (typeof Chart === "undefined") {
+                    if (attempts < 40) requestAnimationFrame(draw);
+                    return;
+                }
 
                 const rect = canvas.getBoundingClientRect();
                 if (rect.width === 0 || rect.height === 0) {
-                    requestAnimationFrame(draw);
+                    if (attempts < 40) requestAnimationFrame(draw);
                     return;
                 }
 
                 if (window.vaultCharts[canvasId]) {
-                    window.vaultCharts[canvasId].destroy();
+                    try { window.vaultCharts[canvasId].destroy(); } catch { }
                 }
 
                 const ctx = canvas.getContext("2d");
+                if (!ctx) return;
+
                 const gradient = ctx.createLinearGradient(0, 0, 0, rect.height || 250);
                 gradient.addColorStop(0, "rgba(226, 184, 87, 0.24)");
                 gradient.addColorStop(0.75, "rgba(226, 184, 87, 0.04)");
@@ -745,10 +755,7 @@
                         responsive: true,
                         maintainAspectRatio: false,
                         animation: { duration: 250 },
-                        interaction: {
-                            mode: "index",
-                            intersect: false
-                        },
+                        interaction: { mode: "index", intersect: false },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
@@ -784,19 +791,12 @@
                             x: {
                                 grid: { display: false },
                                 border: { display: false },
-                                ticks: {
-                                    color: "#64748B",
-                                    font: { size: 11 },
-                                    maxTicksLimit: 7
-                                }
+                                ticks: { color: "#64748B", font: { size: 11 }, maxTicksLimit: 7 }
                             },
                             y: {
                                 position: "left",
                                 border: { display: false },
-                                grid: {
-                                    color: "rgba(45, 45, 52, 0.45)",
-                                    tickBorderDash: [3, 3]
-                                },
+                                grid: { color: "rgba(45, 45, 52, 0.45)", tickBorderDash: [3, 3] },
                                 ticks: {
                                     color: "#64748B",
                                     font: { size: 11 },
@@ -832,10 +832,13 @@
 <div class="status-bar-safe-area"></div>
 
 <div id="app">
-    <div class="vault-splash">
+    <div class="vault-splash" id="vaultSplashFallback">
         <div class="vault-splash-brand">Curio<span>Vault</span></div>
         <div class="vault-spinner"></div>
-        <div class="vault-splash-text">Initializing Vault...</div>
+        <div class="vault-splash-text" id="vaultSplashStatus">Initializing Vault...</div>
+        <button type="button" class="vault-splash-recovery" id="vaultSplashReloadBtn" onclick="window.location.reload()">
+            Taking longer than usual — Reload
+        </button>
     </div>
 </div>
 
@@ -855,33 +858,26 @@
         window.addEventListener("resize", report);
     };
 
-    window.addEventListener("wheel", function (e) {
-        if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-        }
-    }, { passive: false });
+    (function monitorSplashStartup() {
+        const timer = setTimeout(() => {
+            const splash = document.getElementById("vaultSplashFallback");
+            const statusEl = document.getElementById("vaultSplashStatus");
+            const btnEl = document.getElementById("vaultSplashReloadBtn");
+            if (splash && document.body.contains(splash)) {
+                if (statusEl) statusEl.textContent = "Still preparing workspace...";
+                if (btnEl) btnEl.style.display = "inline-flex";
+            }
+        }, 7000);
 
-    window.addEventListener("keydown", function (e) {
-        if ((e.ctrlKey || e.metaKey) && (
-            e.key === "+" || e.key === "-" || e.key === "=" || e.key === "0" ||
-            e.code === "NumpadAdd" || e.code === "NumpadSubtract" || e.code === "Numpad0"
-        )) {
-            e.preventDefault();
-        }
-    });
+        window.addEventListener("error", function () {
+            const errUi = document.getElementById("blazor-error-ui");
+            if (errUi && !document.querySelector(".app-shell, .auth-wrapper")) {
+                errUi.style.display = "block";
+            }
+        });
 
-    let lastTouchEnd = 0;
-    document.addEventListener("touchend", function (e) {
-        const now = Date.now();
-        if (now - lastTouchEnd <= 300) {
-            e.preventDefault();
-        }
-        lastTouchEnd = now;
-    }, { passive: false });
-
-    document.addEventListener("gesturestart", function (e) {
-        e.preventDefault();
-    });
+        window.addEventListener("beforeunload", () => clearTimeout(timer));
+    })();
 </script>
 </body>
 </html>

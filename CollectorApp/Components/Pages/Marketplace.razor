@@ -45,8 +45,8 @@
 
     .map-search-input {
         width: 100%;
-        height: 36px;
-        padding: 0 30px 0 34px;
+        height: 40px;
+        padding: 0 34px 0 34px;
         border-radius: 8px;
         border: 1px solid #1E293B;
         background: #0b0f19;
@@ -72,9 +72,11 @@
 
     .map-clear-btn {
         position: absolute;
-        right: 6px;
+        right: 4px;
         top: 50%;
         transform: translateY(-50%);
+        min-width: 32px;
+        min-height: 32px;
         border: none;
         background: transparent;
         color: #64748B;
@@ -82,6 +84,7 @@
         padding: 3px;
         display: flex;
         align-items: center;
+        justify-content: center;
     }
 
     .map-clear-btn:hover {
@@ -103,7 +106,8 @@
     }
 
     .map-suggestion-item {
-        padding: 8px 10px;
+        padding: 10px;
+        min-height: 44px;
         cursor: pointer;
         border-bottom: 1px solid #1E293B;
         display: flex;
@@ -134,12 +138,13 @@
 
     .schedule-preset-chip {
         flex-shrink: 0;
-        padding: 3px 9px;
+        min-height: 34px;
+        padding: 4px 11px;
         border-radius: 999px;
         border: 1px solid #1E293B;
         background: #111827;
         color: #CBD5E1;
-        font-size: 0.7rem;
+        font-size: 0.72rem;
         font-weight: 500;
         cursor: pointer;
     }
@@ -168,13 +173,13 @@
     }
 
     .map-float-btn {
-        height: 28px;
-        padding: 0 9px;
+        min-height: 34px;
+        padding: 0 10px;
         border-radius: 7px;
         border: 1px solid #2D2D34;
         background: rgba(17, 24, 39, 0.92);
         color: #F4F4F6;
-        font-size: 0.7rem;
+        font-size: 0.72rem;
         font-weight: 600;
         cursor: pointer;
     }
@@ -186,8 +191,10 @@
 
     .map-footer-note {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
+        gap: 4px;
         padding: 6px 10px;
         background: #111827;
         border-top: 1px solid #1E293B;
@@ -211,10 +218,16 @@
         gap: 8px;
     }
 
+    @@media (max-width: 520px) {
+        .schedule-controls-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
     .schedule-datetime-input,
     .schedule-flex-select {
         width: 100%;
-        height: 36px;
+        height: 40px;
         padding: 0 10px;
         background: #111827;
         color: #F4F4F6;
@@ -231,6 +244,7 @@
 
     .schedule-preview-bar {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
         gap: 8px;
@@ -241,15 +255,12 @@
     }
 </style>
 
-<div class="dashboard-container">
+<div class="vault-page-root">
     <!-- Header & Search/Filter Controls -->
-    <div class="dashboard-header">
-        <div>
-            <h1 class="dashboard-title">Collector Marketplace</h1>
-            <p class="dashboard-subtitle">Browse camera-verified collectibles from local collectors and propose meetup trades or cash purchases.</p>
-        </div>
+    <div class="vault-page-header">
+        <h1 class="vault-page-title">Collector Marketplace</h1>
 
-        <div class="btn-group" style="flex-wrap: wrap;">
+        <div class="vault-page-actions" style="flex: 1 1 100%;">
             <MudTextField @bind-Value="_searchQuery"
                           Immediate="true"
                           Placeholder="Search cards, kits, watches..."
@@ -257,15 +268,15 @@
                           Margin="Margin.Dense"
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
-                          Class="custom-input"
-                          Style="width: 240px; background-color: #111827;" />
+                          Class="custom-input marketplace-search-field"
+                          Style="background-color: #111827;" />
 
             <MudSelect T="string"
                        @bind-Value="_selectedCategory"
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
                        Class="custom-input"
-                       Style="width: 190px; background-color: #111827;">
+                       Style="flex: 1 1 165px; max-width: 240px; background-color: #111827;">
                 <MudSelectItem Value="@("All")">All Categories</MudSelectItem>
                 <MudSelectItem Value="@("Trading Cards")">Trading Cards</MudSelectItem>
                 <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
@@ -282,16 +293,16 @@
 
             <button type="button"
                     @onclick="ToggleIncludeOwnListings"
-                    class="btn-custom-secondary"
+                    class="btn-custom-secondary btn-sm"
                     style="@(_includeOwnListings ? "border-color: #E2B857; color: #E2B857;" : "")">
                 @(_includeOwnListings ? "Showing Own Items" : "Hide Own Items")
             </button>
 
-            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="btn-custom-secondary">
+            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="btn-custom-secondary btn-sm">
                 Trade Proposals
             </button>
 
-            <button type="button" @onclick="LoadMarketplace" class="btn-custom-secondary">
+            <button type="button" @onclick="LoadMarketplace" class="btn-custom-secondary btn-sm">
                 Refresh
             </button>
         </div>
@@ -299,15 +310,16 @@
 
     @if (_isLoading)
     {
-        <div style="display: flex; justify-content: center; padding: 4rem;">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4rem 1rem;">
             <div style="width: 2.5rem; height: 2.5rem; border: 3px solid #1e293b; border-top-color: #E2B857; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+            <span style="color: #94A3B8; font-size: 0.78rem;">Loading marketplace listings...</span>
         </div>
     }
     else if (!FilteredListings.Any())
     {
-        <div class="metric-card" style="text-align: center; padding: 4rem 2rem;">
-            <div style="color: #94A3B8; font-size: 1.125rem; font-weight: 700; margin-bottom: 8px;">No marketplace listings found</div>
-            <div style="color: #64748b; font-size: 0.875rem;">
+        <div class="metric-card" style="text-align: center; padding: 3.5rem 1.5rem;">
+            <div style="color: #94A3B8; font-size: 1rem; font-weight: 700; margin-bottom: 8px;">No marketplace listings found</div>
+            <div style="color: #64748b; font-size: 0.84rem;">
                 Try clearing your search filters, enabling "Showing Own Items" to see your listed items, or mark an item as Available in Portfolio.
             </div>
         </div>
@@ -315,17 +327,16 @@
     else
     {
         <!-- Marketplace Grid -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 1.25rem;">
             @foreach (var item in FilteredListings)
             {
                 var seller = _profilesById.GetValueOrDefault(item.UserId);
                 var isWished = Wishlist.Contains(item.Id);
                 var isOwnItem = _currentUserId.HasValue && item.UserId == _currentUserId.Value;
-                var heartStyle = $"position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(11,15,25,0.85); color: {(isWished ? "#F43F5E" : "#F4F4F6")};";
+                var heartStyle = $"position: absolute; top: 0.5rem; right: 0.5rem; min-width: 40px; min-height: 40px; background: rgba(11,15,25,0.85); color: {(isWished ? "#F43F5E" : "#F4F4F6")};";
 
                 <div class="metric-card" style="padding: 0; display: flex; flex-direction: column; overflow: hidden;">
-                    <!-- Camera-Verified Photo -->
-                    <div style="position: relative; height: 210px; background: #0b0f19;">
+                    <div style="position: relative; height: 205px; background: #0b0f19;">
                         @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
                         {
                             <img src="@item.ImageUrl" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover;" />
@@ -341,46 +352,43 @@
                             @(string.IsNullOrWhiteSpace(item.Category) ? "Other" : item.Category)
                         </span>
 
-                        <!-- Wishlist heart -->
                         <MudIconButton Icon="@(isWished ? Icons.Material.Filled.Favorite : Icons.Material.Filled.FavoriteBorder)"
                                        Size="Size.Small"
                                        OnClick="@(() => ToggleWishlist(item, seller))"
                                        Style="@heartStyle" />
                     </div>
 
-                    <!-- Listing Details -->
-                    <div style="padding: 1.25rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div style="padding: 1.15rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
                         <div>
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-                                <span style="font-size: 0.75rem; color: #94A3B8; font-weight: 600;">
-                                    @@@(seller?.Username ?? "Collector") @(isOwnItem ? "(You)" : "")
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 0.35rem;">
+                                <span style="font-size: 0.74rem; color: #94A3B8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    @@@seller?.Username ?? "Collector") @(isOwnItem ? "(You)" : "")
                                 </span>
                                 @if (!string.IsNullOrWhiteSpace(seller?.Location))
                                 {
-                                    <span style="font-size: 0.7rem; color: #64748B;">
+                                    <span style="font-size: 0.7rem; color: #64748B; flex-shrink: 0;">
                                         @seller.Location
                                     </span>
                                 }
                             </div>
 
-                            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #fff;">@item.Title</h3>
+                            <h3 style="margin: 0; font-size: 1rem; font-weight: 700; color: #fff;">@item.Title</h3>
                             <p style="font-size: 0.78rem; color: #94A3B8; margin: 0.35rem 0 1rem 0; line-height: 1.4;">
                                 @(string.IsNullOrWhiteSpace(item.Description) ? "No condition notes provided." : item.Description)
                             </p>
                         </div>
 
                         <div>
-                            <!-- Asking Price vs Market Value Comparison -->
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid #1e293b; margin-bottom: 1rem;">
-                                <div>
-                                    <span style="font-size: 0.65rem; color: #64748B; text-transform: uppercase;">Asking Price</span>
-                                    <div style="font-weight: 700; color: #E2B857; font-size: 1rem;">
+                                <div style="min-width: 0;">
+                                    <span class="vault-metric-label">Asking Price</span>
+                                    <div style="font-weight: 700; color: #E2B857; font-size: 0.94rem; overflow-wrap: anywhere;">
                                         @Currency.FormatUsd(item.AskingPrice, "Open to Offers")
                                     </div>
                                 </div>
-                                <div>
-                                    <span style="font-size: 0.65rem; color: #64748B; text-transform: uppercase;">Est. Market Value</span>
-                                    <div style="font-weight: 700; color: #10b981; font-size: 1rem;">
+                                <div style="min-width: 0;">
+                                    <span class="vault-metric-label">Est. Market Value</span>
+                                    <div style="font-weight: 700; color: #10b981; font-size: 0.94rem; overflow-wrap: anywhere;">
                                         @Currency.FormatUsd(item.EstimatedMarketPrice, "Unrated")
                                     </div>
                                 </div>
@@ -389,7 +397,7 @@
                             @if (isOwnItem)
                             {
                                 <button type="button"
-                                        class="btn-custom-secondary"
+                                        class="btn-custom-secondary btn-sm"
                                         style="width: 100%; justify-content: center; opacity: 0.75; cursor: default;"
                                         disabled>
                                     Your Listing
@@ -397,17 +405,17 @@
                             }
                             else
                             {
-                                <div style="display: flex; gap: 0.5rem;">
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
                                     <button type="button"
                                             @onclick="@(() => OpenItemChat(item, seller))"
-                                            class="btn-custom-secondary"
+                                            class="btn-custom-secondary btn-sm"
                                             style="justify-content: center;">
                                         Message
                                     </button>
                                     <button type="button"
                                             @onclick="() => OpenTradeModal(item)"
-                                            class="btn-custom-primary"
-                                            style="flex: 1; justify-content: center; border: none;">
+                                            class="btn-custom-primary btn-sm"
+                                            style="flex: 1 1 140px; justify-content: center; border: none;">
                                         Propose Meetup / Trade
                                     </button>
                                 </div>
@@ -423,14 +431,13 @@
 <!-- Buyer <-> Seller Item Chat Modal -->
 @if (_showChatModal && _chatItem != null && _currentUserId.HasValue && _chatItem.UserId != _currentUserId.Value)
 {
-    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1600; display: flex; align-items: center; justify-content: center; padding: 1rem;">
-        <div class="auth-card" style="max-width: 460px; width: 100%; padding: 20px !important;">
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1600; display: flex; align-items: center; justify-content: center; padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;">
+        <div class="auth-card" style="max-width: 460px; width: 100%; max-height: 88dvh; overflow-y: auto; padding: 20px !important;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <h3 style="margin: 0; color: #fff; font-size: 1.05rem;">Item Chat</h3>
                 <button type="button"
                         @onclick="CloseItemChat"
-                        class="btn-custom-secondary"
-                        style="padding: 4px 10px; font-size: 0.75rem;">
+                        class="btn-custom-secondary btn-sm">
                     Close
                 </button>
             </div>
@@ -447,15 +454,14 @@
 <!-- Propose Trade / Cash Meetup Modal -->
 @if (_showTradeModal && _targetItem != null)
 {
-    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 1rem;">
-        <div class="auth-card" style="max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 28px !important;">
-            <h2 style="margin: 0 0 0.5rem 0; color: #fff; font-size: 1.25rem;">Propose Meetup</h2>
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;">
+        <div class="auth-card" style="max-width: 520px; width: 100%; max-height: 88dvh; overflow-y: auto; padding: 22px !important;">
+            <h2 style="margin: 0 0 0.5rem 0; color: #fff; font-size: 1.2rem;">Propose Meetup</h2>
             <p style="font-size: 0.8rem; color: #94A3B8; margin: 0 0 1.25rem 0;">
                 Requesting <strong style="color: #E2B857;">@_targetItem.Title</strong>
                 @(_targetItem.AskingPrice.HasValue ? $"({Currency.FormatUsd(_targetItem.AskingPrice)})" : "")
             </p>
 
-            <!-- Proposal Type Choice: Trade with Portfolio Item OR Buy with Cash -->
             <div class="form-group">
                 <label class="field-label">How do you want to propose?</label>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -477,15 +483,15 @@
             @if (_proposalMode == "TRADE")
             {
                 <div class="form-group">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
                         <label class="field-label" style="margin: 0;">
                             @(_allowMultipleOfferItems ? "Select Item(s) from Your Portfolio *" : "Select 1 Item from Your Portfolio *")
                         </label>
 
                         <button type="button"
                                 @onclick="ToggleMultipleOfferMode"
-                                class="btn-custom-secondary"
-                                style="padding: 3px 9px; font-size: 0.72rem; @(_allowMultipleOfferItems ? "border-color: #E2B857; color: #E2B857;" : "")">
+                                class="btn-custom-secondary btn-sm"
+                                style="@(_allowMultipleOfferItems ? "border-color: #E2B857; color: #E2B857;" : "")">
                             @(_allowMultipleOfferItems ? "Multiple: ON" : "Single Only")
                         </button>
                     </div>
@@ -503,18 +509,18 @@
                             {
                                 var isSelected = _selectedOfferItemIds.Contains(myItem.Id);
                                 <div @onclick="() => ToggleOfferItem(myItem.Id)"
-                                     style="display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0.65rem; border-radius: 6px; cursor: pointer; background: @(isSelected ? "rgba(226,184,87,0.15)" : "#111827"); border: 1px solid @(isSelected ? "#E2B857" : "#1e293b");">
-                                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                                     style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0.55rem 0.65rem; border-radius: 6px; cursor: pointer; background: @(isSelected ? "rgba(226,184,87,0.15)" : "#111827"); border: 1px solid @(isSelected ? "#E2B857" : "#1e293b");">
+                                    <div style="display: flex; align-items: center; gap: 0.6rem; min-width: 0;">
                                         @if (!string.IsNullOrWhiteSpace(myItem.ImageUrl))
                                         {
-                                            <img src="@myItem.ImageUrl" style="width: 34px; height: 34px; border-radius: 4px; object-fit: cover;" />
+                                            <img src="@myItem.ImageUrl" style="width: 36px; height: 36px; border-radius: 4px; object-fit: cover; flex-shrink: 0;" />
                                         }
-                                        <div>
-                                            <div style="font-size: 0.82rem; color: #fff; font-weight: 600;">@myItem.Title</div>
+                                        <div style="min-width: 0;">
+                                            <div style="font-size: 0.82rem; color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@myItem.Title</div>
                                             <div style="font-size: 0.68rem; color: #94A3B8;">@myItem.Category · @myItem.Status</div>
                                         </div>
                                     </div>
-                                    <span style="font-size: 0.78rem; color: #10b981; font-weight: 700;">
+                                    <span style="font-size: 0.78rem; color: #10b981; font-weight: 700; flex-shrink: 0;">
                                         @Currency.FormatUsd(myItem.EstimatedMarketPrice, "")
                                     </span>
                                 </div>
@@ -531,7 +537,6 @@
                 </div>
             }
 
-            <!-- Searchable Location & Center-Pin Map -->
             <div class="form-group">
                 <label class="field-label">Proposed Meetup Location *</label>
 
@@ -590,7 +595,6 @@
                     <div class="map-canvas-box">
                         <div id="@_meetupMapElementId" style="width: 100%; height: 100%;"></div>
 
-                        <!-- Fixed center pin: only the map moves beneath it -->
                         <div class="vault-center-pin" aria-hidden="true">
                             <div class="vault-center-pin-head">
                                 <div class="vault-center-pin-core"></div>
@@ -625,7 +629,6 @@
                               Placeholder="Enter or adjust meetup spot name" />
             </div>
 
-            <!-- Customizable Meetup Date, Time & Flexibility -->
             <div class="form-group">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                     <label class="field-label" style="margin: 0;">Proposed Meetup Date & Time *</label>
@@ -670,11 +673,11 @@
                 </div>
             </div>
 
-            <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
-                <button type="button" @onclick="CloseTradeModalAsync" class="btn-custom-secondary" style="flex: 1; justify-content: center;">
+            <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem;">
+                <button type="button" @onclick="CloseTradeModalAsync" class="btn-custom-secondary" style="flex: 1 1 120px; justify-content: center;">
                     Cancel
                 </button>
-                <button type="button" @onclick="SubmitTradeProposal" disabled="@_isSubmittingTrade" class="btn-custom-primary" style="flex: 1; justify-content: center; border: none;">
+                <button type="button" @onclick="SubmitTradeProposal" disabled="@_isSubmittingTrade" class="btn-custom-primary" style="flex: 1 1 140px; justify-content: center; border: none;">
                     @(_isSubmittingTrade ? "Sending..." : (_proposalMode == "CASH" ? "Send Cash Offer" : "Send Trade Offer"))
                 </button>
             </div>
@@ -719,6 +722,7 @@
         new("In 3 Days 3 PM", 3, 15, 0)
     };
 
+    private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
     private const string _meetupMapElementId = "marketplaceMeetupPinMap";
 
     private bool _isLoading = true;
@@ -731,22 +735,19 @@
     private List<ItemModel> _myPortfolioItems = new();
     private Dictionary<Guid, PublicSellerProfileModel> _profilesById = new();
 
-    // Buyer <-> Seller Chat Modal State
     private bool _showChatModal = false;
     private ItemModel? _chatItem;
     private PublicSellerProfileModel? _chatSeller;
 
-    // Trade / Cash Modal State
     private bool _showTradeModal = false;
     private bool _shouldInitMap = false;
     private bool _darkMapTheme = true;
     private bool _isSubmittingTrade = false;
     private bool _allowMultipleOfferItems = false;
-    private string _proposalMode = "TRADE"; // "TRADE" or "CASH"
+    private string _proposalMode = "TRADE";
     private ItemModel? _targetItem;
     private HashSet<Guid> _selectedOfferItemIds = new();
 
-    // Map & Search State
     private string _placeSearchQuery = string.Empty;
     private bool _isSearchingPlaces = false;
     private List<PlaceSuggestion> _placeSuggestions = new();
@@ -755,7 +756,6 @@
     private double? _meetupLat = 14.5498;
     private double? _meetupLng = 121.0558;
 
-    // Schedule State
     private DateTime _meetupDateTime = DateTime.Today.AddDays(1).AddHours(14);
     private string _timeFlexibility = "Exact time";
     private string? _selectedTimePreset = "Tomorrow 2 PM";
@@ -799,7 +799,26 @@
             {
                 Snackbar.Add($"Map warning: {ex.Message} (you can still enter the location manually)", Severity.Warning);
             }
+            catch { }
         }
+    }
+
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Request timed out.");
+        return await task;
+    }
+
+    private static async Task WithTimeoutAsync(Task task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Request timed out.");
+        await task;
     }
 
     private void OpenItemChat(ItemModel item, PublicSellerProfileModel? seller)
@@ -885,11 +904,11 @@
         _isSearchingPlaces = true;
         try
         {
-            var results = await JS.InvokeAsync<List<PlaceSuggestion>>(
+            var results = await WithTimeoutAsync(JS.InvokeAsync<List<PlaceSuggestion>>(
                 "vaultMeetupMap.searchPlaces",
                 q,
                 _meetupLat,
-                _meetupLng);
+                _meetupLng).AsTask(), TimeSpan.FromSeconds(8));
 
             _placeSuggestions = results ?? new List<PlaceSuggestion>();
         }
@@ -1029,18 +1048,25 @@
                 ? parsedId
                 : null;
 
-            var itemsResponse = await SupabaseClient
+            var itemsTask = SupabaseClient
                 .From<ItemModel>()
                 .Where(x => x.Status == "AVAILABLE")
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
                 .Get();
 
-            _allAvailableItems = itemsResponse.Models;
+            var profilesTask = SupabaseClient
+                .From<PublicSellerProfileModel>()
+                .Get();
+
+            await WithTimeoutAsync(Task.WhenAll(itemsTask, profilesTask), OperationTimeout);
+
+            _allAvailableItems = itemsTask.Result.Models;
+            _profilesById = profilesTask.Result.Models.ToDictionary(p => p.UserId, p => p);
 
             if (_currentUserId.HasValue)
             {
-                var portfolioItems = await PortfolioService.GetUserItemsAsync(_currentUserId.Value);
-                _myPortfolioItems = portfolioItems
+                var portfolioItems = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(_currentUserId.Value), OperationTimeout);
+                _myPortfolioItems = (portfolioItems ?? new List<ItemModel>())
                     .Where(i => i.Id != _targetItem?.Id && !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
                     .ToList();
             }
@@ -1048,12 +1074,6 @@
             {
                 _myPortfolioItems = new List<ItemModel>();
             }
-
-            var profilesResponse = await SupabaseClient
-                .From<PublicSellerProfileModel>()
-                .Get();
-
-            _profilesById = profilesResponse.Models.ToDictionary(p => p.UserId, p => p);
         }
         catch (Exception ex)
         {
@@ -1095,10 +1115,17 @@
 
         if (_currentUserId.HasValue)
         {
-            var portfolioItems = await PortfolioService.GetUserItemsAsync(_currentUserId.Value);
-            _myPortfolioItems = portfolioItems
-                .Where(i => i.Id != item.Id && !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            try
+            {
+                var portfolioItems = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(_currentUserId.Value), OperationTimeout);
+                _myPortfolioItems = (portfolioItems ?? new List<ItemModel>())
+                    .Where(i => i.Id != item.Id && !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+            catch
+            {
+                _myPortfolioItems = new List<ItemModel>();
+            }
         }
 
         _proposalMode = _myPortfolioItems.Any() ? "TRADE" : "CASH";
@@ -1143,7 +1170,7 @@
 
     private async Task SubmitTradeProposal()
     {
-        if (_targetItem == null) return;
+        if (_targetItem == null || _isSubmittingTrade) return;
 
         if (_proposalMode == "TRADE" && !_selectedOfferItemIds.Any())
         {
@@ -1185,13 +1212,13 @@
 
             var formattedLocation = $"{_meetupLocation.Trim()}{coordSuffix}{flexSuffix}";
 
-            await SupabaseClient.Rpc("propose_trade", new Dictionary<string, object>
+            await WithTimeoutAsync(SupabaseClient.Rpc("propose_trade", new Dictionary<string, object>
             {
                 ["p_target_item"] = _targetItem.Id,
                 ["p_offered_items"] = offeredArray,
                 ["p_meetup_location"] = formattedLocation,
                 ["p_meetup_time"] = utcMeetup
-            });
+            }), OperationTimeout);
 
             Snackbar.Add(
                 _proposalMode == "CASH" ? "Cash meetup proposal sent!" : "Trade meetup proposal sent!",

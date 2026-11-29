@@ -11,17 +11,14 @@
 @inject IDialogService DialogService
 @implements IDisposable
 
-<div class="portfolio-container">
-    <div class="portfolio-header">
-        <div>
-            <h1 class="portfolio-title">Portfolio Collection</h1>
-            <p class="portfolio-subtitle">Track your physical collectibles, market valuations, and portfolio performance.</p>
-        </div>
+<div class="vault-page-root">
+    <div class="vault-page-header">
+        <h1 class="vault-page-title">Portfolio Collection</h1>
 
-        <div class="portfolio-controls">
+        <div class="vault-page-actions">
             <MudSelect T="string" @bind-Value="_selectedCategory" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true"
                        Margin="Margin.None"
-                       Style="width: 200px;">
+                       Style="flex: 1 1 155px; max-width: 200px;">
                 <MudSelectItem Value="@("All")">All</MudSelectItem>
                 <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
                 <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
@@ -34,12 +31,12 @@
 
             @if (!_canListItems && SupabaseClient.Auth.CurrentUser != null)
             {
-                <button type="button" @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="portfolio-add-btn" style="background-color: transparent; color: #E2B857; border: 1px solid #E2B857;">
+                <button type="button" @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="btn-custom-secondary btn-sm" style="border-color: #E2B857; color: #E2B857;">
                     @(_isUpgrading ? "UPGRADING..." : "BECOME SELLER")
                 </button>
             }
 
-            <button type="button" @onclick="OpenAddDialog" class="portfolio-add-btn">
+            <button type="button" @onclick="OpenAddDialog" class="btn-custom-primary btn-sm" style="border: none;">
                 +ADD ITEM
             </button>
         </div>
@@ -47,16 +44,17 @@
 
     @if (_isLoading)
     {
-        <div style="display: flex; justify-content: center; padding: 3rem;">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 3.5rem 1rem;">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            <span style="color: #94A3B8; font-size: 0.78rem;">Loading your collection...</span>
         </div>
     }
     else if (_items == null || !_items.Any())
     {
         <div class="portfolio-empty-state">
             <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Large" Style="color: #475569; font-size: 48px; margin-bottom: 16px;" />
-            <div style="color: #94A3B8; font-size: 1.125rem; font-weight: 700; margin-bottom: 8px;">Nothing here yet...</div>
-            <div style="color: #64748b; font-size: 0.875rem;">Click "+ADD ITEM" to start building your collection.</div>
+            <div style="color: #94A3B8; font-size: 1rem; font-weight: 700; margin-bottom: 8px;">Nothing here yet...</div>
+            <div style="color: #64748b; font-size: 0.84rem;">Click "+ADD ITEM" to start building your collection.</div>
         </div>
     }
     else
@@ -64,25 +62,25 @@
         <MudGrid Spacing="3">
             @foreach (var item in _items.Where(i => _selectedCategory == "All" || (!string.IsNullOrEmpty(i.Category) && i.Category.Equals(_selectedCategory, StringComparison.OrdinalIgnoreCase))))
             {
-                <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudItem xs="6" sm="6" md="4" lg="3">
                     <MudCard Elevation="0" Class="portfolio-card">
 
                         <div class="portfolio-image-box" style="position: relative;">
                             @if (!string.IsNullOrEmpty(item.ImageUrl))
                             {
-                                <img src="@item.ImageUrl" style="width: 100%; height: 100%; object-fit: cover; border-radius: 11px;" />
+                                <img src="@item.ImageUrl" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover; border-radius: 11px;" />
                             }
                             else
                             {
                                 <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #1c1c21 !important;" />
                             }
 
-                            <div style="position: absolute; top: 4px; right: 4px;">
+                            <div style="position: absolute; top: 6px; right: 6px;">
                                 <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                                         Size="Size.Small"
+                                         Size="Size.Medium"
                                          AnchorOrigin="Origin.BottomRight"
                                          TransformOrigin="Origin.TopRight"
-                                         Style="color: #F4F4F6; background: rgba(11,15,25,0.75); border-radius: 4px;">
+                                         Style="color: #F4F4F6; background: rgba(11,15,25,0.82); border-radius: 8px; min-width: 36px; min-height: 36px;">
 
                                     <MudMenuItem OnClick="@(() => OpenEditDialog(item))" Icon="@Icons.Material.Outlined.Edit">
                                         Edit Item
@@ -127,8 +125,8 @@
                         </MudText>
 
                         <div style="margin-top: 6px;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <span style="font-size: 0.62rem; color: #64748B; text-transform: uppercase; letter-spacing: 0.06em;">
+                            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
+                                <span class="vault-metric-label" style="font-size: 0.62rem;">
                                     Condition / Notes
                                 </span>
 
@@ -153,8 +151,8 @@
                             }
                         </div>
 
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
-                            <MudChip T="string" Size="Size.Small" Style="background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; font-size: 0.7rem; height: 22px; font-weight: 500; border-radius: 0.375rem;">
+                        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-top: 8px;">
+                            <MudChip T="string" Size="Size.Small" Style="background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; font-size: 0.68rem; height: 22px; font-weight: 500; border-radius: 0.375rem;">
                                 @(string.IsNullOrEmpty(item.Category) ? "UNCATEGORIZED" : item.Category.ToUpper())
                             </MudChip>
 
@@ -170,15 +168,15 @@
     }
 </div>
 
-<!-- Notes & Condition popup (opens after adding an item, or from the card menu) -->
+<!-- Notes & Condition popup -->
 @if (_detailsItem != null)
 {
-    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px; padding: 24px; box-shadow: 0px 10px 30px rgba(0,0,0,0.9);">
-            <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-weight: 600;">NOTES &amp; CONDITION</MudText>
-            <MudText Typo="Typo.caption" Style="color: #94A3B8; display: block; margin-bottom: 16px;">@_detailsItem.Title</MudText>
+    <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;">
+        <div style="width: 100%; max-width: 440px; max-height: 88dvh; overflow-y: auto; background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px; padding: 22px; box-shadow: 0px 10px 30px rgba(0,0,0,0.9);">
+            <MudText Typo="Typo.h6" Class="vault-section-title">Notes &amp; Condition</MudText>
+            <MudText Typo="Typo.caption" Style="color: #94A3B8; display: block; margin-top: 2px; margin-bottom: 16px;">@_detailsItem.Title</MudText>
 
-            <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-bottom: 8px;">Condition</MudText>
+            <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-bottom: 8px; font-size: 0.8rem;">Condition</MudText>
             <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
                 @foreach (var option in ConditionOptions)
                 {
@@ -199,13 +197,13 @@
                           Class="custom-category-input" />
 
             <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px;">
-                <MudButton OnClick="CloseDetails" Style="color: #94A3B8;">
+                <MudButton OnClick="CloseDetails" Style="color: #94A3B8; min-height: 40px;">
                     @(_detailsIsNew ? "Skip" : "Cancel")
                 </MudButton>
                 <MudButton Variant="Variant.Filled"
                            OnClick="SaveDetails"
                            Disabled="@_isSavingDetails"
-                           Style="background-color: #E2B857; color: #000000; font-weight: 700;">
+                           Style="background-color: #E2B857; color: #000000; font-weight: 700; min-height: 40px;">
                     @(_isSavingDetails ? "SAVING..." : "SAVE")
                 </MudButton>
             </div>
@@ -215,6 +213,7 @@
 
 @code {
     private static readonly string[] ConditionOptions = { "Mint", "Near Mint", "Good", "Fair", "Poor" };
+    private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
 
     private List<ItemModel> _items = new();
     private bool _isLoading = true;
@@ -223,7 +222,6 @@
     private string _currentRole = "buyer";
     private bool _canListItems = false;
 
-    // Notes & Condition popup state
     private ItemModel? _detailsItem;
     private string? _detailsCondition;
     private string _detailsDescription = string.Empty;
@@ -247,20 +245,33 @@
         Currency.CurrencyChanged -= HandleCurrencyChanged;
     }
 
+    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Request timed out.");
+        return await task;
+    }
+
     private async Task RefreshRoleAsync()
     {
-        if (ProfileService.IsSignedIn)
+        try
         {
-            var profile = await ProfileService.GetMyProfileAsync();
-            if (profile != null)
+            if (ProfileService.IsSignedIn)
             {
-                _currentRole = string.IsNullOrWhiteSpace(profile.Role)
-                    ? "buyer"
-                    : profile.Role.Trim().ToLowerInvariant();
-                _canListItems = _currentRole is "seller" or "admin";
-                return;
+                var profile = await WithTimeoutAsync(ProfileService.GetMyProfileAsync(), OperationTimeout);
+                if (profile != null)
+                {
+                    _currentRole = string.IsNullOrWhiteSpace(profile.Role)
+                        ? "buyer"
+                        : profile.Role.Trim().ToLowerInvariant();
+                    _canListItems = _currentRole is "seller" or "admin";
+                    return;
+                }
             }
         }
+        catch { }
 
         _currentRole = ProfileService.CurrentRole;
         _canListItems = ProfileService.CanListItems;
@@ -274,7 +285,7 @@
         _isUpgrading = true;
         try
         {
-            var (success, role, error) = await ProfileService.BecomeSellerAsync();
+            var (success, role, error) = await WithTimeoutAsync(ProfileService.BecomeSellerAsync(), OperationTimeout);
             if (success)
             {
                 _currentRole = role;
@@ -286,6 +297,10 @@
                 Snackbar.Add(error ?? "Could not upgrade to seller.", Severity.Error);
             }
         }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Upgrade failed: {ex.Message}", Severity.Error);
+        }
         finally
         {
             _isUpgrading = false;
@@ -295,8 +310,6 @@
     private async Task LoadItems()
     {
         _isLoading = true;
-        StateHasChanged();
-
         try
         {
             _items = new List<ItemModel>();
@@ -304,7 +317,7 @@
             var user = SupabaseClient.Auth.CurrentUser;
             if (user != null && Guid.TryParse(user.Id, out var userGuid))
             {
-                _items = await PortfolioService.GetUserItemsAsync(userGuid) ?? new List<ItemModel>();
+                _items = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(userGuid), OperationTimeout) ?? new List<ItemModel>();
             }
         }
         catch (Exception ex)
@@ -314,11 +327,8 @@
         finally
         {
             _isLoading = false;
-            StateHasChanged();
         }
     }
-
-    // ---------- Notes & Condition popup ----------
 
     private void OpenDetails(ItemModel item, bool isNew)
     {
@@ -335,7 +345,6 @@
 
     private void SelectCondition(string option)
     {
-        // Tap again to clear the condition.
         _detailsCondition = _detailsCondition == option ? null : option;
     }
 
@@ -352,7 +361,7 @@
                 : _detailsDescription.Trim();
             _detailsItem.Condition = _detailsCondition;
 
-            var updated = await PortfolioService.UpdateItemAsync(_detailsItem);
+            var updated = await WithTimeoutAsync(PortfolioService.UpdateItemAsync(_detailsItem), OperationTimeout);
 
             if (updated != null)
             {
@@ -395,11 +404,9 @@
     {
         var color = ConditionColor(option);
         return selected
-            ? $"padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; background: {color}26; color: {color}; border: 1px solid {color};"
-            : "padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; background: transparent; color: #94A3B8; border: 1px solid #2D2D34;";
+            ? $"min-height: 36px; padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; background: {color}26; color: {color}; border: 1px solid {color};"
+            : "min-height: 36px; padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer; background: transparent; color: #94A3B8; border: 1px solid #2D2D34;";
     }
-
-    // ---------- Add / edit / sync ----------
 
     private async Task OpenAddDialog()
     {
@@ -431,21 +438,24 @@
                     if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
                     {
                         var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
-                        var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
+                        var imageUrl = await WithTimeoutAsync(PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName), OperationTimeout);
                         if (!string.IsNullOrEmpty(imageUrl)) newItem.ImageUrl = imageUrl;
                     }
 
                     if (string.IsNullOrEmpty(newItem.ImageUrl)) newItem.ImageUrl = string.Empty;
 
-                    var savedItem = await PortfolioService.AddItemAsync(newItem);
+                    var savedItem = await WithTimeoutAsync(PortfolioService.AddItemAsync(newItem), OperationTimeout);
 
                     if (savedItem != null)
                     {
                         Snackbar.Add("Item added! Syncing market price...", Severity.Info);
-                        await PortfolioService.SyncItemPriceAsync(savedItem.Id, savedItem.Title);
+                        try
+                        {
+                            await WithTimeoutAsync(PortfolioService.SyncItemPriceAsync(savedItem.Id, savedItem.Title), OperationTimeout);
+                        }
+                        catch { }
                         await LoadItems();
 
-                        // Ask for notes & condition. Use the freshly loaded copy so the synced price isn't overwritten.
                         var freshItem = _items.FirstOrDefault(i => i.Id == savedItem.Id) ?? savedItem;
                         OpenDetails(freshItem, true);
                         StateHasChanged();
@@ -495,11 +505,11 @@
                 if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
                 {
                     var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
-                    var imageUrl = await PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName);
+                    var imageUrl = await WithTimeoutAsync(PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName), OperationTimeout);
                     if (!string.IsNullOrEmpty(imageUrl)) itemToEdit.ImageUrl = imageUrl;
                 }
 
-                var updatedItem = await PortfolioService.UpdateItemAsync(itemToEdit);
+                var updatedItem = await WithTimeoutAsync(PortfolioService.UpdateItemAsync(itemToEdit), OperationTimeout);
 
                 if (updatedItem != null)
                 {
@@ -521,15 +531,22 @@
     private async Task ManualSyncItem(ItemModel item)
     {
         Snackbar.Add($"Syncing price for '{item.Title}'...", Severity.Info);
-        var syncResult = await PortfolioService.SyncItemPriceAsync(item.Id, item.Title);
-        if (syncResult.Success)
+        try
         {
-            Snackbar.Add("Market price updated!", Severity.Success);
-            await LoadItems();
+            var syncResult = await WithTimeoutAsync(PortfolioService.SyncItemPriceAsync(item.Id, item.Title), OperationTimeout);
+            if (syncResult.Success)
+            {
+                Snackbar.Add("Market price updated!", Severity.Success);
+                await LoadItems();
+            }
+            else
+            {
+                Snackbar.Add($"Sync failed: {syncResult.Message}", Severity.Warning);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            Snackbar.Add($"Sync failed: {syncResult.Message}", Severity.Warning);
+            Snackbar.Add($"Sync failed: {ex.Message}", Severity.Warning);
         }
     }
 
@@ -544,7 +561,7 @@
         try
         {
             item.Status = newStatus;
-            var updatedItem = await PortfolioService.UpdateItemAsync(item);
+            var updatedItem = await WithTimeoutAsync(PortfolioService.UpdateItemAsync(item), OperationTimeout);
 
             if (updatedItem != null)
             {
@@ -570,7 +587,7 @@
     {
         try
         {
-            var success = await PortfolioService.DeleteItemAsync(item.Id);
+            var success = await WithTimeoutAsync(PortfolioService.DeleteItemAsync(item.Id), OperationTimeout);
             if (success)
             {
                 Snackbar.Add("Item deleted!", Severity.Success);
