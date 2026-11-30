@@ -8,9 +8,154 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
+<style>
+    .activity-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+
+    .activity-chip {
+        min-height: 34px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid #2D2D34;
+        background: transparent;
+        color: #94A3B8;
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .activity-chip:hover {
+        border-color: #E2B857;
+        color: #E2B857;
+    }
+
+    .activity-chip.active {
+        border-color: #E2B857;
+        color: #E2B857;
+        background: rgba(226, 184, 87, 0.12);
+    }
+
+    .activity-chip-count {
+        font-size: 0.65rem;
+        opacity: 0.8;
+    }
+
+    .activity-refresh {
+        min-width: 34px;
+        min-height: 34px;
+        border-radius: 8px;
+        border: 1px solid #2D2D34;
+        background: transparent;
+        color: #94A3B8;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .activity-refresh:hover {
+        border-color: #E2B857;
+        color: #E2B857;
+    }
+
+    .activity-day {
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 16px 0 4px;
+    }
+
+    .activity-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-top: 1px solid #1e293b;
+    }
+
+    .activity-thumb {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+    }
+
+    .activity-thumb img,
+    .activity-thumb .tile {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        object-fit: cover;
+        background: #0b0f19;
+        border: 1px solid #2D2D34;
+        box-sizing: border-box;
+    }
+
+    .activity-thumb .tile {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .activity-kind {
+        position: absolute;
+        right: -5px;
+        bottom: -5px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #121214;
+        box-sizing: border-box;
+    }
+
+    .activity-main {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .activity-headline {
+        color: #F4F4F6;
+        font-size: 0.84rem;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    .activity-sub {
+        color: #64748B;
+        font-size: 0.74rem;
+        margin-top: 2px;
+        overflow-wrap: anywhere;
+    }
+
+    .activity-side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        flex-shrink: 0;
+    }
+
+    .activity-time {
+        color: #64748B;
+        font-size: 0.72rem;
+    }
+</style>
+
 <div class="vault-page-root">
     <div class="vault-page-header">
-        <h1 class="vault-page-title">Profile</h1>
+        <h1 class="vault-page-title">PROFILE</h1>
 
         @if (_profile is not null && !_isEditing)
         {
@@ -229,24 +374,106 @@
 
             <!-- Recent activity -->
             <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 8px;">Recent Activity</MudText>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
+                    <MudText Typo="Typo.h6" Class="vault-section-title">Recent Activity</MudText>
 
-                @if (_stats.Recent.Count == 0)
+                    <button type="button" class="activity-refresh" title="Refresh" @onclick="LoadActivityAsync" disabled="@_isLoadingActivity">
+                        <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="activity-filters">
+                    @foreach (var filter in ActivityFilters)
+                    {
+                        <button type="button"
+                                class="activity-chip @(_activityFilter == filter ? "active" : "")"
+                                @onclick="() => SetFilter(filter)">
+                            @filter
+                            <span class="activity-chip-count">@CountFor(filter)</span>
+                        </button>
+                    }
+                </div>
+
+                @if (_isLoadingActivity && _activity.Count == 0)
                 {
-                    <MudText Typo="Typo.body2" Style="color: #64748B;">Nothing yet. Add an item in your Portfolio to see it here.</MudText>
+                    <div style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2rem 0;">
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
+                        <span style="color: #94A3B8; font-size: 0.78rem;">Loading activity...</span>
+                    </div>
                 }
                 else
                 {
-                    @foreach (var recent in _stats.Recent)
+                    var filtered = FilterEntries(_activityFilter).ToList();
+                    var visible = filtered.Take(_visibleActivity).ToList();
+
+                    if (filtered.Count == 0)
                     {
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2"
-                                  Style="padding: 10px 0; border-top: 1px solid #1e293b;">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="min-width: 0;">
-                                <MudIcon Icon="@Icons.Material.Filled.AddCircle" Size="Size.Small" Style="color: #E2B857; flex-shrink: 0;" />
-                                <MudText Typo="Typo.body2" Style="color: #F4F4F6; overflow-wrap: anywhere;">Added "@recent.Title" to your vault</MudText>
-                            </MudStack>
-                            <MudText Typo="Typo.caption" Style="color: #64748B; flex-shrink: 0;">@TimeAgo(recent.AddedAt)</MudText>
-                        </MudStack>
+                        <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
+                            @(_activityFilter == "All"
+                                ? "Nothing yet. Add an item in your Portfolio to see it here."
+                                : $"No {_activityFilter.ToLowerInvariant()} activity yet.")
+                        </MudText>
+                    }
+                    else
+                    {
+                        @foreach (var group in visible.GroupBy(e => DayLabel(e.When)))
+                        {
+                            <div class="activity-day">@group.Key</div>
+
+                            @foreach (var entry in group)
+                            {
+                                var color = KindColor(entry.Kind);
+                                var subLine = SubLine(entry);
+
+                                <div class="activity-row">
+                                    <div class="activity-thumb">
+                                        @if (!string.IsNullOrWhiteSpace(entry.ImageUrl))
+                                        {
+                                            <img src="@entry.ImageUrl" alt="" />
+                                        }
+                                        else
+                                        {
+                                            <div class="tile">
+                                                <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Style="color: #475569;" />
+                                            </div>
+                                        }
+
+                                        <span class="activity-kind" style="@($"background: {color};")">
+                                            <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
+                                        </span>
+                                    </div>
+
+                                    <div class="activity-main">
+                                        <div class="activity-headline">@Headline(entry)</div>
+
+                                        @if (!string.IsNullOrWhiteSpace(subLine))
+                                        {
+                                            <div class="activity-sub">@subLine</div>
+                                        }
+                                    </div>
+
+                                    <div class="activity-side">
+                                        <span class="activity-time">@TimeAgo(entry.When)</span>
+
+                                        @if (entry.Kind == ActivityKind.Trade)
+                                        {
+                                            <span style="@TradeBadgeStyle(entry.TradeStatus)">@TradeStatusLabel(entry.TradeStatus)</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+
+                        @if (filtered.Count > _visibleActivity)
+                        {
+                            <div style="display: flex; justify-content: center; padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 4px;">
+                                <MudButton Variant="Variant.Outlined"
+                                           OnClick="ShowMore"
+                                           Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
+                                    Show more (@(filtered.Count - _visibleActivity))
+                                </MudButton>
+                            </div>
+                        }
                     }
                 }
             </MudPaper>
@@ -257,9 +484,12 @@
 @code {
     private const long MaxPhotoBytes = 5 * 1024 * 1024;
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan ActivityTimeout = TimeSpan.FromSeconds(25);
 
     private static readonly string[] _allCategories =
         { "Toys", "Figures", "Plushies", "Cards", "VideoGames", "Comics", "Other" };
+
+        private static readonly string[] ActivityFilters = { "All", "Items", "Trades" };
 
     private ProfileData? _profile;
     private ProfileStats _stats = new();
@@ -268,7 +498,14 @@
     private bool _isSaving;
     private bool _isUpgradingRole;
     private bool _isUpdatingAdminRole;
+    private bool _disposed;
     private MudForm? _form;
+
+    // Activity feed
+    private List<ActivityEntry> _activity = new();
+    private bool _isLoadingActivity = true;
+    private string _activityFilter = "All";
+    private int _visibleActivity = 10;
 
     private string _editUsername = string.Empty;
     private string _editLocation = string.Empty;
@@ -301,6 +538,9 @@
     {
         Currency.CurrencyChanged += HandleCurrencyChanged;
         await LoadAll();
+
+        // The activity feed loads in the background so the profile shows right away.
+        _ = LoadActivityAsync();
     }
 
     private void HandleCurrencyChanged()
@@ -310,6 +550,7 @@
 
     public void Dispose()
     {
+        _disposed = true;
         Currency.CurrencyChanged -= HandleCurrencyChanged;
     }
 
@@ -352,6 +593,165 @@
             _isLoading = false;
         }
     }
+
+    // ---------- Activity feed ----------
+
+    private async Task LoadActivityAsync()
+    {
+        _isLoadingActivity = true;
+        try
+        {
+                _activity = (await WithTimeoutAsync(ProfileService.GetMyActivityAsync(), ActivityTimeout)
+                ?? new List<ActivityEntry>())
+                .Where(e => e.Kind != ActivityKind.PriceUp && e.Kind != ActivityKind.PriceDown)
+                .ToList();
+        }
+        catch
+        {
+            // Keep whatever was showing before.
+        }
+        finally
+        {
+            _isLoadingActivity = false;
+        }
+
+        if (!_disposed)
+        {
+            try { await InvokeAsync(StateHasChanged); } catch { }
+        }
+    }
+
+    private IEnumerable<ActivityEntry> FilterEntries(string filter) => filter switch
+    {
+        "Items" => _activity.Where(e => e.Kind == ActivityKind.ItemAdded),
+        "Prices" => _activity.Where(e => e.Kind == ActivityKind.PriceUp || e.Kind == ActivityKind.PriceDown),
+        "Trades" => _activity.Where(e => e.Kind == ActivityKind.Trade),
+        _ => _activity
+    };
+
+    private int CountFor(string filter) => FilterEntries(filter).Count();
+
+    private void SetFilter(string filter)
+    {
+        _activityFilter = filter;
+        _visibleActivity = 10;
+    }
+
+    private void ShowMore()
+    {
+        _visibleActivity += 10;
+    }
+
+    private static string DayLabel(DateTime whenUtc)
+    {
+        var day = whenUtc.ToLocalTime().Date;
+        var today = DateTime.Today;
+
+        if (day == today) return "Today";
+        if (day == today.AddDays(-1)) return "Yesterday";
+        return "Earlier";
+    }
+
+    private static string KindColor(ActivityKind kind) => kind switch
+    {
+        ActivityKind.PriceUp => "#10B981",
+        ActivityKind.PriceDown => "#EF4444",
+        ActivityKind.Trade => "#38BDF8",
+        _ => "#E2B857"
+    };
+
+    private static string KindIcon(ActivityKind kind) => kind switch
+    {
+        ActivityKind.PriceUp => Icons.Material.Filled.TrendingUp,
+        ActivityKind.PriceDown => Icons.Material.Filled.TrendingDown,
+        ActivityKind.Trade => Icons.Material.Filled.SwapHoriz,
+        _ => Icons.Material.Filled.Add
+    };
+
+    private string Headline(ActivityEntry e)
+    {
+        switch (e.Kind)
+        {
+            case ActivityKind.ItemAdded:
+                return $"Added \"{e.ItemTitle}\" to your vault";
+
+            case ActivityKind.PriceUp:
+                return $"\"{e.ItemTitle}\" went up {Currency.FormatUsd((e.NewPrice ?? 0m) - (e.OldPrice ?? 0m))}";
+
+            case ActivityKind.PriceDown:
+                return $"\"{e.ItemTitle}\" dropped {Currency.FormatUsd((e.OldPrice ?? 0m) - (e.NewPrice ?? 0m))}";
+
+            case ActivityKind.Trade:
+                return TradeHeadline(e);
+
+            default:
+                return e.ItemTitle;
+        }
+    }
+
+    private static string TradeHeadline(ActivityEntry e)
+    {
+        var who = string.IsNullOrWhiteSpace(e.Counterparty) ? "a collector" : "@" + e.Counterparty;
+        var known = e.ItemTitle != "an item";
+
+        if (e.IsIncoming)
+        {
+            var yourItem = known ? $"your \"{e.ItemTitle}\"" : "one of your items";
+            return e.IsCash
+                ? $"{who} sent you a cash offer for {yourItem}"
+                : $"{who} proposed a trade for {yourItem}";
+        }
+
+        var theirItem = known ? $"\"{e.ItemTitle}\"" : "an item";
+        return e.IsCash
+            ? $"You sent {who} a cash offer for {theirItem}"
+            : $"You proposed a trade with {who} for {theirItem}";
+    }
+
+    private string SubLine(ActivityEntry e)
+    {
+        switch (e.Kind)
+        {
+            case ActivityKind.ItemAdded:
+                return e.NewPrice.HasValue ? $"Est. value {Currency.FormatUsd(e.NewPrice)}" : string.Empty;
+
+            case ActivityKind.PriceUp:
+            case ActivityKind.PriceDown:
+                return $"Now {Currency.FormatUsd(e.NewPrice)} (was {Currency.FormatUsd(e.OldPrice)})";
+
+            case ActivityKind.Trade:
+                if (e.IsCash)
+                    return "Cash purchase";
+                return string.IsNullOrWhiteSpace(e.OfferedTitles) ? "Item trade" : $"Offered: {e.OfferedTitles}";
+
+            default:
+                return string.Empty;
+        }
+    }
+
+    private static string TradeStatusLabel(string? status)
+    {
+        var s = (status ?? "PENDING").Trim();
+        if (s.Length == 0) return "Pending";
+        return char.ToUpperInvariant(s[0]) + s[1..].ToLowerInvariant();
+    }
+
+    private static string TradeStatusColor(string? status) => (status ?? "PENDING").Trim().ToUpperInvariant() switch
+    {
+        "ACCEPTED" or "CONFIRMED" or "COMPLETED" => "#10B981",
+        "DECLINED" or "REJECTED" => "#EF4444",
+        "CANCELLED" or "CANCELED" => "#64748B",
+        "PENDING" => "#F59E0B",
+        _ => "#94A3B8"
+    };
+
+    private static string TradeBadgeStyle(string? status)
+    {
+        var color = TradeStatusColor(status);
+        return $"font-size: 0.62rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; color: {color}; border: 1px solid {color}; background: {color}1A;";
+    }
+
+    // ---------- Profile actions ----------
 
     private async Task HandleBecomeSeller()
     {

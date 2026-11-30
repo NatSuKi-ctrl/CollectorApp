@@ -30,6 +30,39 @@ public class ProfileStats
     public List<RecentItem> Recent { get; set; } = new();
 }
 
+// ---------- Activity feed ----------
+
+public enum ActivityKind
+{
+    ItemAdded,
+    PriceUp,
+    PriceDown,
+    Trade
+}
+
+public class ActivityEntry
+{
+    public ActivityKind Kind { get; set; }
+
+    // Always UTC
+    public DateTime When { get; set; }
+
+    // The item (for trades: the item being asked for)
+    public string ItemTitle { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+
+    // Items: NewPrice is the current estimated value. Price changes: old and new price (USD).
+    public decimal? OldPrice { get; set; }
+    public decimal? NewPrice { get; set; }
+
+    // Trades
+    public string Counterparty { get; set; } = string.Empty;
+    public bool IsIncoming { get; set; }
+    public bool IsCash { get; set; }
+    public string OfferedTitles { get; set; } = string.Empty;
+    public string TradeStatus { get; set; } = "PENDING";
+}
+
 // ---------- Database rows (kept in this file so they don't clash with your other models) ----------
 
 // Used for reading and updating profiles.
@@ -99,6 +132,70 @@ public class ItemStatRecord : BaseModel
 
     [Column("created_at")]
     public DateTime? CreatedAt { get; set; }
+
+    [Column("image_url")]
+    public string? ImageUrl { get; set; }
+}
+
+[Table("price_history")]
+public class PriceHistoryRecord : BaseModel
+{
+    [PrimaryKey("id")]
+    public long Id { get; set; }
+
+    [Column("item_id")]
+    public Guid ItemId { get; set; }
+
+    [Column("price")]
+    public decimal Price { get; set; }
+
+    [Column("recorded_at")]
+    public DateTime? RecordedAt { get; set; }
+}
+
+[Table("trades")]
+public class TradeActivityRecord : BaseModel
+{
+    [PrimaryKey("id")]
+    public Guid Id { get; set; }
+
+    [Column("proposer_id")]
+    public Guid ProposerId { get; set; }
+
+    [Column("receiver_id")]
+    public Guid ReceiverId { get; set; }
+
+    [Column("status")]
+    public string? Status { get; set; }
+
+    [Column("created_at")]
+    public DateTime? CreatedAt { get; set; }
+}
+
+[Table("trade_items")]
+public class TradeItemActivityRecord : BaseModel
+{
+    [PrimaryKey("id")]
+    public Guid Id { get; set; }
+
+    [Column("trade_id")]
+    public Guid TradeId { get; set; }
+
+    [Column("item_id")]
+    public Guid ItemId { get; set; }
+
+    [Column("offered_by_user_id")]
+    public Guid OfferedByUserId { get; set; }
+}
+
+[Table("public_profiles")]
+public class PublicNameRecord : BaseModel
+{
+    [PrimaryKey("user_id")]
+    public Guid UserId { get; set; }
+
+    [Column("username")]
+    public string Username { get; set; } = string.Empty;
 }
 
 // ---------- The service ----------
@@ -341,7 +438,192 @@ public class ProfileService
         return stats;
     }
 
+    // ---------- Activity feed ----------
+
+    /// Builds the activity feed from items you added, price changes, and trades.
+    /// Each part is loaded on its own, so if one fails the others still show.
+    public async Task<List<ActivityEntry>> GetMyActivityAsync()
+    {
+        var entries = new List<ActivityEntry>();
+
+        var user = _supabase.Auth.CurrentUser;
+        if (user?.Id is null || !Guid.TryParse(user.Id, out var userId))
+            return entries;
+
+        // ----- Items you added -----
+        var myItems = new List<ItemStatRecord>();
+        try
+        {
+            var itemsResponse = await _supabase
+                .From<ItemStatRecord>()
+                .Select("id,title,status,estimated_market_price,created_at,image_url")
+                .Filter("user_id", Supabase.Postgrest.Constants.Operator.Equals, user.Id)
+                .Get();
+
+            myItems = itemsResponse.Models;
+        }
+        catch
+        {
+            // Keep going with the other parts.
+        }
+
+        foreach (var item in myItems.Where(i => i.CreatedAt.HasValue))
+        {
+            entries.Add(new ActivityEntry
+            {
+                Kind = ActivityKind.ItemAdded,
+                When = AsUtc(item.CreatedAt!.Value),
+                ItemTitle = item.Title,
+                ImageUrl = item.ImageUrl,
+                NewPrice = item.EstimatedMarketPrice
+            });
+        }
+
+        var itemLookup = new Dictionary<Guid, ItemStatRecord>();
+        foreach (var item in myItems)
+            itemLookup[item.Id] = item;
+
+
+        // ----- Trades -----
+        try
+        {
+            var asProposer = await _supabase
+                .From<TradeActivityRecord>()
+                .Select("id,proposer_id,receiver_id,status,created_at")
+                .Filter("proposer_id", Supabase.Postgrest.Constants.Operator.Equals, user.Id)
+                .Get();
+
+            var asReceiver = await _supabase
+                .From<TradeActivityRecord>()
+                .Select("id,proposer_id,receiver_id,status,created_at")
+                .Filter("receiver_id", Supabase.Postgrest.Constants.Operator.Equals, user.Id)
+                .Get();
+
+            var trades = asProposer.Models
+                .Concat(asReceiver.Models)
+                .GroupBy(t => t.Id)
+                .Select(g => g.First())
+                .Where(t => t.CreatedAt.HasValue)
+                .OrderByDescending(t => t.CreatedAt)
+                .Take(40)
+                .ToList();
+
+            if (trades.Count > 0)
+            {
+                var tradeIds = trades.Select(t => (object)t.Id.ToString()).ToList();
+
+                var tradeItemsResponse = await _supabase
+                    .From<TradeItemActivityRecord>()
+                    .Select("id,trade_id,item_id,offered_by_user_id")
+                    .Filter("trade_id", Supabase.Postgrest.Constants.Operator.In, tradeIds)
+                    .Get();
+
+                var tradeItems = tradeItemsResponse.Models;
+
+                // Titles and pictures of items that aren't yours
+                var missingIds = tradeItems
+                    .Select(x => x.ItemId)
+                    .Distinct()
+                    .Where(id => !itemLookup.ContainsKey(id))
+                    .Select(id => (object)id.ToString())
+                    .ToList();
+
+                if (missingIds.Count > 0)
+                {
+                    try
+                    {
+                        var missingResponse = await _supabase
+                            .From<ItemStatRecord>()
+                            .Select("id,title,image_url")
+                            .Filter("id", Supabase.Postgrest.Constants.Operator.In, missingIds)
+                            .Get();
+
+                        foreach (var item in missingResponse.Models)
+                            itemLookup[item.Id] = item;
+                    }
+                    catch
+                    {
+                        // Those items will show as "an item".
+                    }
+                }
+
+                // Usernames of the people you traded with
+                var names = new Dictionary<Guid, string>();
+                var otherIds = trades
+                    .Select(t => t.ProposerId == userId ? t.ReceiverId : t.ProposerId)
+                    .Distinct()
+                    .Select(id => (object)id.ToString())
+                    .ToList();
+
+                try
+                {
+                    var namesResponse = await _supabase
+                        .From<PublicNameRecord>()
+                        .Select("user_id,username")
+                        .Filter("user_id", Supabase.Postgrest.Constants.Operator.In, otherIds)
+                        .Get();
+
+                    foreach (var person in namesResponse.Models)
+                        names[person.UserId] = person.Username;
+                }
+                catch
+                {
+                    // They will show as "a collector".
+                }
+
+                string TitleOf(TradeItemActivityRecord row) =>
+                    itemLookup.TryGetValue(row.ItemId, out var found) && !string.IsNullOrWhiteSpace(found.Title)
+                        ? found.Title
+                        : "an item";
+
+                foreach (var trade in trades)
+                {
+                    var incoming = trade.ReceiverId == userId;
+                    var otherId = incoming ? trade.ProposerId : trade.ReceiverId;
+
+                    var rows = tradeItems.Where(x => x.TradeId == trade.Id).ToList();
+                    var targetRows = rows.Where(x => x.OfferedByUserId == trade.ReceiverId).ToList();
+                    var offeredRows = rows.Where(x => x.OfferedByUserId == trade.ProposerId).ToList();
+
+                    var targetTitles = targetRows.Select(TitleOf).ToList();
+
+                    var image = targetRows
+                        .Select(r => itemLookup.TryGetValue(r.ItemId, out var found) ? found.ImageUrl : null)
+                        .FirstOrDefault(u => !string.IsNullOrWhiteSpace(u));
+
+                    entries.Add(new ActivityEntry
+                    {
+                        Kind = ActivityKind.Trade,
+                        When = AsUtc(trade.CreatedAt!.Value),
+                        ItemTitle = targetTitles.Count > 0 ? string.Join(", ", targetTitles) : "an item",
+                        ImageUrl = image,
+                        Counterparty = names.TryGetValue(otherId, out var otherName) ? otherName : string.Empty,
+                        IsIncoming = incoming,
+                        IsCash = offeredRows.Count == 0,
+                        OfferedTitles = string.Join(", ", offeredRows.Select(TitleOf)),
+                        TradeStatus = string.IsNullOrWhiteSpace(trade.Status) ? "PENDING" : trade.Status!
+                    });
+                }
+            }
+        }
+        catch
+        {
+            // Trades are optional; the rest of the feed still shows.
+        }
+
+        return entries
+            .OrderByDescending(e => e.When)
+            .Take(150)
+            .ToList();
+    }
+
     // ---------- helpers ----------
+
+    // Database dates without a time zone are treated as UTC.
+    private static DateTime AsUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            : value.ToUniversalTime();
 
     private static string NormalizeRole(string? role) =>
         role?.Trim().ToLowerInvariant() switch
