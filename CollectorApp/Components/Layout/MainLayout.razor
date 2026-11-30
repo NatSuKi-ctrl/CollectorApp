@@ -26,6 +26,8 @@
 <MudSnackbarProvider />
 
 <style>
+    @@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
     .vault-app-root,
     .vault-app-root *,
     .vault-app-root .mud-typography,
@@ -38,6 +40,18 @@
     .vault-app-root input,
     .vault-app-root select {
         font-family: inherit !important;
+    }
+
+    /* Page titles (Vault Dashboard, Collector Marketplace, ...) */
+    .vault-app-root h1 {
+        font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+        letter-spacing: -0.02em;
+    }
+
+    /* Removes the gold box Blazor puts around the title after navigating */
+    .vault-app-root h1:focus,
+    .vault-app-root h1:focus-visible {
+        outline: none !important;
     }
 
     .sidebar-profile-link {
@@ -57,6 +71,12 @@
 
     .sidebar-profile-link:active {
         transform: scale(0.98);
+    }
+
+    .sidebar-profile-divider {
+        height: 1px;
+        margin: 8px 18px 10px;
+        background-color: #2D2D34;
     }
 
     .sidebar-profile-link .mud-avatar {
@@ -119,18 +139,20 @@
         font-size: 0.75rem;
         font-weight: 600;
         letter-spacing: 0.04em;
-        transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
-    }
-
-    .vault-drawer-nav .mud-nav-link:hover {
-        background-color: rgba(255, 255, 255, 0.05) !important;
-        color: #F4F4F6 !important;
+        transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
     }
 
     .vault-drawer-nav .mud-nav-link.active {
         background-color: rgba(255, 255, 255, 0.08) !important;
         color: #F4F4F6 !important;
         font-weight: 700;
+    }
+
+    .vault-drawer-nav .mud-nav-link:hover {
+        background-color: rgba(226, 184, 87, 0.18) !important;
+        color: #E2B857 !important;
+        transform: translateX(3px);
+        box-shadow: inset 3px 0 #E2B857;
     }
 
     .vault-main-content {
@@ -159,6 +181,11 @@
         min-width: 0;
     }
 
+    /* Windows: leave room under the minimize / close buttons */
+    .vault-shell-frame.has-window-controls {
+        padding-top: calc(44px + env(safe-area-inset-top, 0px));
+    }
+
     .vault-page-root {
         width: 100%;
         min-width: 0;
@@ -169,20 +196,20 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        padding-top: 8px;
-        padding-bottom: 12px;
-        margin-bottom: 16px;
+        gap: 12px 16px;
+        padding-top: 4px;
+        padding-bottom: 16px;
+        margin-bottom: 20px;
         border-bottom: 1px solid #1A1A20;
     }
 
     .vault-page-title {
-        font-size: 1.2rem;
-        font-weight: 700;
+        font-size: 1.6rem;
+        font-weight: 800;
         color: #F4F4F6;
-        letter-spacing: -0.015em;
+        letter-spacing: -0.025em;
         margin: 0;
-        line-height: 1.25;
+        line-height: 1.2;
     }
 
     .vault-page-actions {
@@ -273,6 +300,8 @@
                         </MudLink>
                     </div>
 
+                    <div class="sidebar-profile-divider" aria-hidden="true"></div>
+
                     <MudNavMenu Class="px-2 mt-1 vault-drawer-nav" @onclick="CloseDrawerOnMobile">
                         <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8;">DASHBOARD</MudNavLink>
                         <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8;">MARKETPLACE</MudNavLink>
@@ -321,8 +350,8 @@
         </MudDrawer>
 
         <MudMainContent Class="vault-main-content">
-            <div class="vault-shell-frame">
-                <div class="vault-mobile-bar" style="@(WindowService.IsWindows ? "padding-top: 16px;" : "")">
+            <div class="vault-shell-frame @(WindowService.IsWindows ? "has-window-controls" : "")">
+                <div class="vault-mobile-bar">
                     <MudIconButton Icon="@Icons.Material.Filled.Menu"
                                    Color="Color.Default"
                                    Style="color: #94A3B8; min-width: 44px; min-height: 44px; background: rgba(18,18,20,0.85); border: 1px solid #2D2D34; border-radius: 10px;"
@@ -550,4 +579,4 @@
 
         _dotNetRef?.Dispose();
     }
-}
+}   

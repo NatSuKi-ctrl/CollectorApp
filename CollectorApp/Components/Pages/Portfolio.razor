@@ -11,14 +11,76 @@
 @inject IDialogService DialogService
 @implements IDisposable
 
+<style>
+    /* Category dropdown list: wider, roomier items, no wrapping or cut-off text */
+    .category-select-popover {
+        min-width: 210px !important;
+    }
+
+    .category-select-popover .mud-list-item {
+        padding: 10px 18px !important;
+        white-space: nowrap;
+    }
+
+    /* Three-dots button on each card: normal size */
+    .portfolio-menu-btn .mud-icon-button {
+        padding: 4px !important;
+    }
+
+    /* Header controls: category dropdown, BECOME SELLER and +ADD ITEM all the same height */
+    .portfolio-action-btn {
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 18px !important;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        line-height: 1;
+        box-sizing: border-box;
+    }
+
+    .portfolio-category-select {
+        width: 150px;
+        flex: 0 0 150px;
+    }
+
+    .portfolio-category-select .mud-input-control {
+        margin: 0 !important;
+    }
+
+    /* Outer box: a 40px flex row, so the text and the arrow sit side by side and centered */
+    .portfolio-category-select .mud-input.mud-input-outlined {
+        height: 40px !important;
+        min-height: 40px !important;
+        display: flex !important;
+        align-items: center !important;
+    }
+
+    /* Only the text line ("All") is centered, using line-height. Nothing else is changed. */
+    .portfolio-category-select .mud-input-slot {
+        height: 40px !important;
+        min-height: 40px !important;
+        line-height: 40px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        box-sizing: border-box;
+    }
+
+    .portfolio-category-select .mud-input-adornment {
+        align-self: center !important;
+    }
+</style>
+
 <div class="vault-page-root">
     <div class="vault-page-header">
-        <h1 class="vault-page-title">Portfolio Collection</h1>
+        <h1 class="vault-page-title">PORTFOLIO COLLECTION</h1>
 
         <div class="vault-page-actions">
-            <MudSelect T="string" @bind-Value="_selectedCategory" Class="custom-category-input" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true"
-                       Margin="Margin.None"
-                       Style="flex: 1 1 155px; max-width: 200px;">
+            <MudSelect T="string" @bind-Value="_selectedCategory" Class="custom-category-input portfolio-category-select" Placeholder="CATEGORY" Variant="Variant.Outlined" Dense="true"
+                       Margin="Margin.Dense"
+                       PopoverClass="category-select-popover"
+                       MaxHeight="420">
                 <MudSelectItem Value="@("All")">All</MudSelectItem>
                 <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
                 <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
@@ -31,12 +93,12 @@
 
             @if (!_canListItems && SupabaseClient.Auth.CurrentUser != null)
             {
-                <button type="button" @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="btn-custom-secondary btn-sm" style="border-color: #E2B857; color: #E2B857;">
+                <button type="button" @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="btn-custom-secondary btn-sm portfolio-action-btn" style="border-color: #E2B857; color: #E2B857;">
                     @(_isUpgrading ? "UPGRADING..." : "BECOME SELLER")
                 </button>
             }
 
-            <button type="button" @onclick="OpenAddDialog" class="btn-custom-primary btn-sm" style="border: none;">
+            <button type="button" @onclick="OpenAddDialog" class="btn-custom-primary btn-sm portfolio-action-btn" style="border: none;">
                 +ADD ITEM
             </button>
         </div>
@@ -75,12 +137,13 @@
                                 <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #1c1c21 !important;" />
                             }
 
-                            <div style="position: absolute; top: 6px; right: 6px;">
+                            <div style="position: absolute; top: 8px; right: 8px;">
                                 <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                                         Size="Size.Medium"
+                                         Size="Size.Small"
+                                         Class="portfolio-menu-btn"
                                          AnchorOrigin="Origin.BottomRight"
                                          TransformOrigin="Origin.TopRight"
-                                         Style="color: #F4F4F6; background: rgba(11,15,25,0.82); border-radius: 8px; min-width: 36px; min-height: 36px;">
+                                         Style="color: #F4F4F6; background: rgba(11,15,25,0.82); border-radius: 8px;">
 
                                     <MudMenuItem OnClick="@(() => OpenEditDialog(item))" Icon="@Icons.Material.Outlined.Edit">
                                         Edit Item

@@ -258,7 +258,7 @@
 <div class="vault-page-root">
     <!-- Header & Search/Filter Controls -->
     <div class="vault-page-header">
-        <h1 class="vault-page-title">Collector Marketplace</h1>
+        <h1 class="vault-page-title">COLLECTOR MARKETPLACE</h1>
 
         <div class="vault-page-actions" style="flex: 1 1 100%;">
             <MudTextField @bind-Value="_searchQuery"
@@ -362,7 +362,7 @@
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 0.35rem;">
                                 <span style="font-size: 0.74rem; color: #94A3B8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                    @@@seller?.Username ?? "Collector") @(isOwnItem ? "(You)" : "")
+                                    @@@(seller?.Username ?? "Collector") @(isOwnItem ? "(You)" : "")
                                 </span>
                                 @if (!string.IsNullOrWhiteSpace(seller?.Location))
                                 {
@@ -372,7 +372,15 @@
                                 }
                             </div>
 
-                            <h3 style="margin: 0; font-size: 1rem; font-weight: 700; color: #fff;">@item.Title</h3>
+                            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+                                <h3 style="margin: 0; font-size: 1rem; font-weight: 700; color: #fff;">@item.Title</h3>
+
+                                @if (!string.IsNullOrWhiteSpace(item.Condition))
+                                {
+                                    <span style="@ConditionBadgeStyle(item.Condition)">@item.Condition</span>
+                                }
+                            </div>
+
                             <p style="font-size: 0.78rem; color: #94A3B8; margin: 0.35rem 0 1rem 0; line-height: 1.4;">
                                 @(string.IsNullOrWhiteSpace(item.Description) ? "No condition notes provided." : item.Description)
                             </p>
@@ -724,6 +732,23 @@
 
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
     private const string _meetupMapElementId = "marketplaceMeetupPinMap";
+
+    // Condition badge colors (same as the Portfolio page)
+    private static string ConditionColor(string? condition) => condition switch
+    {
+        "Mint" => "#10B981",
+        "Near Mint" => "#34D399",
+        "Good" => "#E2B857",
+        "Fair" => "#F59E0B",
+        "Poor" => "#EF4444",
+        _ => "#64748B"
+    };
+
+    private static string ConditionBadgeStyle(string condition)
+    {
+        var color = ConditionColor(condition);
+        return $"font-size: 0.62rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; color: {color}; border: 1px solid {color}; background: {color}1A;";
+    }
 
     private bool _isLoading = true;
     private bool _includeOwnListings = true;

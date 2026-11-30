@@ -75,6 +75,7 @@ public class PortfolioService
                 .Where(x => x.Id == updatedItem.Id)
                 .Set(x => x.Title, updatedItem.Title)
                 .Set(x => x.Description, updatedItem.Description)
+                .Set(x => x.Condition, updatedItem.Condition)
                 .Set(x => x.Category, updatedItem.Category)
                 .Set(x => x.ImageUrl, updatedItem.ImageUrl)
                 .Set(x => x.PurchasePrice, updatedItem.PurchasePrice)
