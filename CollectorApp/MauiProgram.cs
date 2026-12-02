@@ -101,7 +101,6 @@ public static class MauiProgram
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             })
             .ConfigureLifecycleEvents(events =>
             {
@@ -154,6 +153,20 @@ public static class MauiProgram
                     System.Diagnostics.Debug.WriteLine($"Supabase init error: {ex.Message}");
                 }
             });
+            return client;
+        });
+        
+        builder.Services.AddSingleton(provider =>
+        {
+            var options = new SupabaseOptions
+            {
+                AutoRefreshToken = true,
+                AutoConnectRealtime = true,
+                SessionHandler = new MauiSessionPersistence()
+            };
+
+            var client = new Supabase.Client(supabaseUrl, supabaseAnonKey, options);
+            client.Auth.LoadSession();
             return client;
         });
 

@@ -297,11 +297,11 @@
                                 </div>
 
                                 <button type="button"
-                                        disabled="@_isBusy"
-                                        @onclick="@(() => DeleteItemAsAdminAsync(item.Id, item.Title))"
+                                        disabled="@(_isBusy || st == "DRAFT")"
+                                        @onclick="@(() => DelistItemAsAdminAsync(item.Id, item.Title))"
                                         class="btn-custom-secondary btn-sm"
-                                        style="border-color: #EF4444; color: #EF4444; font-weight: 600;">
-                                    Delete
+                                        style="border-color: #E2B857; color: #E2B857; font-weight: 600;">
+                                    @(st == "DRAFT" ? "Unlisted" : "Remove from Market")
                                 </button>
                             </div>
                         }
@@ -519,23 +519,26 @@
         }
     }
 
-    private async Task DeleteItemAsAdminAsync(Guid itemId, string title)
+    private async Task DelistItemAsAdminAsync(Guid itemId, string title)
     {
         if (_isBusy) return;
         _isBusy = true;
         try
         {
-            await WithTimeoutAsync(SupabaseClient
-                .From<ItemModel>()
-                .Where(x => x.Id == itemId)
-                .Delete(), OperationTimeout);
+            await WithTimeoutAsync(SupabaseClient.Rpc("admin_delist_item", new Dictionary<string, object>
+            {
+                ["p_item"] = itemId
+            }), OperationTimeout);
 
-            _allItems.RemoveAll(i => i.Id == itemId);
-            Snackbar.Add($"Deleted listing \"{title}\".", Severity.Success);
+            var item = _allItems.FirstOrDefault(i => i.Id == itemId);
+            if (item != null)
+                item.Status = "DRAFT";
+
+            Snackbar.Add($"Removed \"{title}\" from Marketplace (kept in portfolio).", Severity.Success);
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Delete failed: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Failed to remove from Marketplace: {ex.Message}", Severity.Error);
         }
         finally
         {

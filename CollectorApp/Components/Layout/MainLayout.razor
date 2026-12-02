@@ -437,7 +437,33 @@
         if (_profileService != null)
             _profileService.ProfileChanged += OnProfileChanged;
 
+        await RestorePersistedSessionAsync();
         await LoadSidebarProfileAsync();
+    }
+
+    private async Task RestorePersistedSessionAsync()
+    {
+        try
+        {
+            await SupabaseClient.InitializeAsync();
+            SupabaseClient.Auth.LoadSession();
+
+            var session = SupabaseClient.Auth.CurrentSession;
+            if (session != null && !string.IsNullOrWhiteSpace(session.RefreshToken))
+            {
+                try
+                {
+                    await SupabaseClient.Auth.RefreshSession();
+                }
+                catch
+                {
+                    await SupabaseClient.Auth.SignOut();
+                }
+            }
+        }
+        catch
+        {
+        }
     }
 
     protected override void OnParametersSet()
@@ -579,4 +605,4 @@
 
         _dotNetRef?.Dispose();
     }
-}   
+}
