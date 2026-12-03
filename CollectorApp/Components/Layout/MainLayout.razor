@@ -6,6 +6,7 @@
 @inject WindowService WindowService
 @inject Supabase.Client SupabaseClient
 @inject AuthService AuthService
+@inject ProfileService ProfileService
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
@@ -20,7 +21,6 @@
 }
 
 <MudThemeProvider Theme="_collectorTheme" IsDarkMode="true" />
-@* HaoCame added dis for sidebar *@
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -42,16 +42,46 @@
         font-family: inherit !important;
     }
 
-    /* Page titles (Vault Dashboard, Collector Marketplace, ...) */
     .vault-app-root h1 {
         font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif !important;
         letter-spacing: -0.02em;
     }
 
-    /* Removes the gold box Blazor puts around the title after navigating */
     .vault-app-root h1:focus,
     .vault-app-root h1:focus-visible {
         outline: none !important;
+    }
+
+    .suspension-lockout-backdrop,
+    .suspension-lockout-backdrop * {
+        pointer-events: auto !important;
+        user-select: text !important;
+    }
+
+    .suspension-lockout-backdrop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: #0B0F19;
+        z-index: 2147483647;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .suspension-lockout-card {
+        max-width: 440px;
+        width: 100%;
+        background: #121214;
+        border: 1px solid #2D2D34;
+        border-radius: 16px;
+        padding: 32px;
+        text-align: center;
+        position: relative;
+        z-index: 2147483647;
     }
 
     .sidebar-profile-link {
@@ -181,7 +211,6 @@
         min-width: 0;
     }
 
-    /* Windows: leave room under the minimize / close buttons */
     .vault-shell-frame.has-window-controls {
         padding-top: calc(44px + env(safe-area-inset-top, 0px));
     }
@@ -267,115 +296,163 @@
 </style>
 
 <div class="window-anim-wrapper @_windowAnimClass vault-app-root">
-    <MudLayout Class="bg-dark-app" Style="min-height: 100dvh; background-color: #000000 !important;">
-        <MudDrawer @bind-Open="_drawerOpen"
-                   ClipMode="DrawerClipMode.Never"
-                   Variant="@DrawerVariant.Responsive"
-                   Width="236px"
-                   Style="background-color: #050507; border-right: none; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);">
-            <div style="display: flex; flex-direction: column; height: 100%; min-width: 0;">
-                <div>
-                    <div style="padding: 18px 14px 10px 14px;">
-                        <MudLink Href="/Profile" Underline="Underline.None" Class="sidebar-profile-link" @onclick="CloseDrawerOnMobile">
-                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="min-width: 0;">
-                                    <MudAvatar Color="Color.Dark" Style="width: 36px; height: 36px; background-color: #1A1A1E; flex-shrink: 0;">
-                                        @if (!string.IsNullOrWhiteSpace(_avatarUrl))
-                                        {
-                                            <img src="@_avatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
-                                        }
-                                        else
-                                        {
-                                            <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
-                                        }
-                                    </MudAvatar>
-                                    <MudStack Spacing="0" Style="min-width: 0;">
-                                        <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@_username</MudText>
-                                        <span class="vault-role-pill @GetRoleBadgeClass(_role)">@_role.ToUpperInvariant()</span>
+    @if (_isSuspended)
+    {
+        <!-- Full-screen suspension lockout overlay -->
+        <div class="suspension-lockout-backdrop">
+            <div class="suspension-lockout-card">
+                <MudIcon Icon="@Icons.Material.Filled.Block" Style="color: #EF4444; font-size: 48px; margin-bottom: 16px;" />
+                <h2 style="color: #F4F4F6; font-size: 1.2rem; font-weight: 700; margin-bottom: 8px;">Account Suspended</h2>
+                <p style="color: #94A3B8; font-size: 0.85rem; line-height: 1.5; margin-bottom: 20px;">
+                    Your account access has been restricted by an administrator.
+                </p>
+
+                @if (!string.IsNullOrWhiteSpace(_suspensionReason))
+                {
+                    <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 10px; padding: 14px; margin-bottom: 20px; text-align: left;">
+                        <span style="font-size: 0.72rem; font-weight: 700; color: #EF4444; text-transform: uppercase; display: block; margin-bottom: 4px;">Reason for Suspension:</span>
+                        <span style="color: #F4F4F6; font-size: 0.84rem; line-height: 1.4;">@_suspensionReason</span>
+                    </div>
+                }
+
+                <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid #2D2D34; border-radius: 10px; padding: 14px; margin-bottom: 20px; text-align: left;">
+                    <span style="font-size: 0.72rem; font-weight: 700; color: #E2B857; text-transform: uppercase; display: block; margin-bottom: 6px;">How to Appeal (Due within 1 week):</span>
+                    <p style="color: #94A3B8; font-size: 0.8rem; line-height: 1.4; margin-bottom: 10px;">
+                        To request account reinstatement, please send your appeal statement via email within 1 week of this notice.
+                    </p>
+                    <div style="font-size: 0.85rem; font-weight: 700; color: #E2B857; background: #000; padding: 10px; border-radius: 6px; text-align: center; user-select: text;">
+                        supportcuriovault@gmail.com
+                    </div>
+                </div>
+
+                <MudButton Variant="Variant.Filled" 
+                           FullWidth="true" 
+                           Style="margin-bottom: 10px; font-weight: 700; background-color: #E2B857; color: #000; text-transform: none;"
+                           OnClick="CopyAppealInfoAsync">
+                    Copy Appeal Email Template
+                </MudButton>
+
+                <MudButton Variant="Variant.Outlined" 
+                           FullWidth="true" 
+                           Style="border-color: #2D2D34; color: #94A3B8; text-transform: none;"
+                           OnClick="SignOutAsync">
+                    Sign Out
+                </MudButton>
+            </div>
+        </div>
+    }
+    else
+    {
+        <MudLayout Class="bg-dark-app" Style="min-height: 100dvh; background-color: #000000 !important;">
+            <MudDrawer @bind-Open="_drawerOpen"
+                       ClipMode="DrawerClipMode.Never"
+                       Variant="@DrawerVariant.Responsive"
+                       Width="236px"
+                       Style="background-color: #050507; border-right: none; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);">
+                <div style="display: flex; flex-direction: column; height: 100%; min-width: 0;">
+                    <div>
+                        <div style="padding: 18px 14px 10px 14px;">
+                            <MudLink Href="/Profile" Underline="Underline.None" Class="sidebar-profile-link" @onclick="CloseDrawerOnMobile">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0;">
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="min-width: 0;">
+                                        <MudAvatar Color="Color.Dark" Style="width: 36px; height: 36px; background-color: #1A1A1E; flex-shrink: 0;">
+                                            @if (!string.IsNullOrWhiteSpace(_avatarUrl))
+                                            {
+                                                <img src="@_avatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
+                                            }
+                                            else
+                                            {
+                                                <MudIcon Icon="@Icons.Material.Outlined.Person" Style="color: #94A3B8; font-size: 20px;" />
+                                            }
+                                        </MudAvatar>
+                                        <MudStack Spacing="0" Style="min-width: 0;">
+                                            <MudText Typo="Typo.body1" Style="color: #F4F4F6; font-weight: 600; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@_username</MudText>
+                                            <span class="vault-role-pill @GetRoleBadgeClass(_role)">@_role.ToUpperInvariant()</span>
+                                        </MudStack>
                                     </MudStack>
-                                </MudStack>
 
-                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="sidebar-profile-chevron" Style="flex-shrink: 0;" />
-                            </div>
-                        </MudLink>
-                    </div>
-
-                    <div class="sidebar-profile-divider" aria-hidden="true"></div>
-
-                    <MudNavMenu Class="px-2 mt-1 vault-drawer-nav" @onclick="CloseDrawerOnMobile">
-                        <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8;">DASHBOARD</MudNavLink>
-                        <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8;">MARKETPLACE</MudNavLink>
-
-                        @if (!IsAdmin)
-                        {
-                            if (SupabaseClient.Auth.CurrentUser != null)
-                            {
-                                <MudNavLink Href="/Trades" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.SwapHoriz" Style="color: #94A3B8;">TRADE PROPOSALS</MudNavLink>
-                            }
-
-                            <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8;">WISHLIST</MudNavLink>
-
-                            if (SupabaseClient.Auth.CurrentUser != null)
-                            {
-                                <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset">PORTFOLIO</MudNavLink>
-                            }
-                        }
-                        else
-                        {
-                            <MudNavLink Href="/Admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857;">ADMIN</MudNavLink>
-                        }
-                    </MudNavMenu>
-                </div>
-
-                <div style="margin-top: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
-                    <div role="switch"
-                         aria-checked="@Currency.IsPhp"
-                         tabindex="0"
-                         class="currency-slider-row"
-                         style="min-height: 42px; font-size: 0.78rem; font-weight: 600;"
-                         @onclick="@(() => Currency.ToggleCurrency())"
-                         title="Switch between USD and PHP">
-                        <span style="display: flex; align-items: center; gap: 8px; color: @(Currency.IsPhp ? "#E2B857" : "#94A3B8");">
-                            <MudIcon Icon="@Icons.Material.Outlined.CurrencyExchange" Style="font-size: 17px;" />
-                            <span>@(Currency.IsPhp ? "PHP" : "USD")</span>
-                        </span>
-
-                        <span class="vault-switch-track @(Currency.IsPhp ? "on" : "")">
-                            <span class="vault-switch-thumb"></span>
-                        </span>
-                    </div>
-
-                    <button type="button" class="logout-btn" style="min-height: 42px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em;" disabled="@_isLoggingOut" @onclick="HandleLogout">
-                        <MudIcon Icon="@Icons.Material.Outlined.Logout" Style="font-size: 18px;" />
-                        <span>@(_isLoggingOut ? "LOGGING OUT..." : "LOG OUT")</span>
-                    </button>
-                </div>
-            </div>
-        </MudDrawer>
-
-        <MudMainContent Class="vault-main-content">
-            <div class="vault-shell-frame @(WindowService.IsWindows ? "has-window-controls" : "")">
-                <div class="vault-mobile-bar">
-                    <MudIconButton Icon="@Icons.Material.Filled.Menu"
-                                   Color="Color.Default"
-                                   Style="color: #94A3B8; min-width: 44px; min-height: 44px; background: rgba(18,18,20,0.85); border: 1px solid #2D2D34; border-radius: 10px;"
-                                   OnClick="() => _drawerOpen = !_drawerOpen" />
-                </div>
-
-                <ErrorBoundary @ref="_errorBoundary">
-                    <ChildContent>
-                        @Body
-                    </ChildContent>
-                    <ErrorContent Context="pageError">
-                        <div class="metric-card" style="padding: 20px; color: #FCA5A5; font-family: monospace; white-space: pre-wrap; overflow-wrap: anywhere;">
-                            <div style="font-weight: 700; margin-bottom: 8px;">This page crashed:</div>
-                            @pageError.ToString()
+                                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="sidebar-profile-chevron" Style="flex-shrink: 0;" />
+                                </div>
+                            </MudLink>
                         </div>
-                    </ErrorContent>
-                </ErrorBoundary>
-            </div>
-        </MudMainContent>
-    </MudLayout>
+
+                        <div class="sidebar-profile-divider" aria-hidden="true"></div>
+
+                        <MudNavMenu Class="px-2 mt-1 vault-drawer-nav" @onclick="CloseDrawerOnMobile">
+                            <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8;">DASHBOARD</MudNavLink>
+                            <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8;">MARKETPLACE</MudNavLink>
+
+                            @if (!IsAdmin)
+                            {
+                                if (SupabaseClient.Auth.CurrentUser != null)
+                                {
+                                    <MudNavLink Href="/Trades" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.SwapHoriz" Style="color: #94A3B8;">TRADE PROPOSALS</MudNavLink>
+                                }
+
+                                <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8;">WISHLIST</MudNavLink>
+
+                                if (SupabaseClient.Auth.CurrentUser != null)
+                                {
+                                    <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset">PORTFOLIO</MudNavLink>
+                                }
+                            }
+                            else
+                            {
+                                <MudNavLink Href="/Admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857;">ADMIN</MudNavLink>
+                            }
+                        </MudNavMenu>
+                    </div>
+
+                    <div style="margin-top: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+                        <div role="switch"
+                             aria-checked="@Currency.IsPhp"
+                             tabindex="0"
+                             class="currency-slider-row"
+                             style="min-height: 42px; font-size: 0.78rem; font-weight: 600;"
+                             @onclick="@(() => Currency.ToggleCurrency())"
+                             title="Switch between USD and PHP">
+                            <span style="display: flex; align-items: center; gap: 8px; color: @(Currency.IsPhp ? "#E2B857" : "#94A3B8");">
+                                <MudIcon Icon="@Icons.Material.Outlined.CurrencyExchange" Style="font-size: 17px;" />
+                                <span>@(Currency.IsPhp ? "PHP" : "USD")</span>
+                            </span>
+
+                            <span class="vault-switch-track @(Currency.IsPhp ? "on" : "")">
+                                <span class="vault-switch-thumb"></span>
+                            </span>
+                        </div>
+
+                        <button type="button" class="logout-btn" style="min-height: 42px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em;" disabled="@_isLoggingOut" @onclick="HandleLogout">
+                            <MudIcon Icon="@Icons.Material.Outlined.Logout" Style="font-size: 18px;" />
+                            <span>@(_isLoggingOut ? "LOGGING OUT..." : "LOG OUT")</span>
+                        </button>
+                    </div>
+                </div>
+            </MudDrawer>
+
+            <MudMainContent Class="vault-main-content">
+                <div class="vault-shell-frame @(WindowService.IsWindows ? "has-window-controls" : "")">
+                    <div class="vault-mobile-bar">
+                        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                                       Color="Color.Default"
+                                       Style="color: #94A3B8; min-width: 44px; min-height: 44px; background: rgba(18,18,20,0.85); border: 1px solid #2D2D34; border-radius: 10px;"
+                                       OnClick="() => _drawerOpen = !_drawerOpen" />
+                    </div>
+
+                    <ErrorBoundary @ref="_errorBoundary">
+                        <ChildContent>
+                            @Body
+                        </ChildContent>
+                        <ErrorContent Context="pageError">
+                            <div class="metric-card" style="padding: 20px; color: #FCA5A5; font-family: monospace; white-space: pre-wrap; overflow-wrap: anywhere;">
+                                <div style="font-weight: 700; margin-bottom: 8px;">This page crashed:</div>
+                                @pageError.ToString()
+                            </div>
+                        </ErrorContent>
+                    </ErrorBoundary>
+                </div>
+            </MudMainContent>
+        </MudLayout>
+    }
 </div>
 
 @code {
@@ -388,13 +465,15 @@
     private string _windowAnimClass = string.Empty;
     private ErrorBoundary? _errorBoundary;
 
-    private ProfileService? _profileService;
-
     private string _username = "USER NAME";
     private string _email = "EMAIL@DOMAIN.COM";
     private string _avatarUrl = string.Empty;
     private string _role = "buyer";
     private bool _canListItems = false;
+
+    private bool _isSuspended = false;
+    private string? _suspensionReason;
+    private string _appealStatus = "NONE";
 
     private MudTheme _collectorTheme = new MudTheme()
     {
@@ -429,7 +508,6 @@
         _ => "role-buyer"
     };
 
-    // Admins are moderator-only: collector pages are hidden from the sidebar and blocked by URL.
     private static readonly string[] AdminBlockedRoutes = { "/trades", "/wishlist", "/portfolio" };
 
     private bool IsAdmin => string.Equals(_role, "admin", StringComparison.OrdinalIgnoreCase);
@@ -451,9 +529,7 @@
 
         WindowService.OnWindowRestored += ResetWindowAnimation;
 
-        _profileService = Services.GetService(typeof(ProfileService)) as ProfileService;
-        if (_profileService != null)
-            _profileService.ProfileChanged += OnProfileChanged;
+        ProfileService.ProfileChanged += OnProfileChanged;
 
         await RestorePersistedSessionAsync();
         await LoadSidebarProfileAsync();
@@ -491,19 +567,17 @@
         {
             _role = "buyer";
             _canListItems = false;
+            _isSuspended = false;
             return;
         }
 
         _email = user.Email ?? "NO EMAIL";
         _username = _email.Split('@')[0];
 
-        if (_profileService == null)
-            return;
-
         try
         {
             using var cts = new CancellationTokenSource(ProfileTimeout);
-            var task = _profileService.GetMyProfileAsync();
+            var task = ProfileService.GetMyProfileAsync();
             var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
             if (completed != task)
                 return;
@@ -511,6 +585,17 @@
             var profile = await task;
             if (profile != null)
             {
+                if (profile.IsSuspended)
+                {
+                    _isSuspended = true;
+                    _suspensionReason = profile.SuspensionReason;
+                    _appealStatus = profile.AppealStatus;
+                    StateHasChanged();
+                    return;
+                }
+
+                _isSuspended = false;
+
                 if (!string.IsNullOrWhiteSpace(profile.Username))
                     _username = profile.Username;
 
@@ -523,6 +608,33 @@
         catch
         {
         }
+    }
+
+    private async Task CopyAppealInfoAsync()
+    {
+        var email = SupabaseClient.Auth.CurrentUser?.Email ?? "Unknown";
+        
+        var template = $"To: supportcuriovault@gmail.com\nSubject: Account Appeal - {email}\n\nAccount Email: {email}\nReason for Appeal: [Write your reason here]";
+
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", template);
+            Snackbar.Add("Appeal template copied to clipboard!", Severity.Success);
+        }
+        catch
+        {
+            Snackbar.Add("Failed to copy template. Please email supportcuriovault@gmail.com manually.", Severity.Error);
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        try
+        {
+            await SupabaseClient.Auth.SignOut();
+        }
+        catch { }
+        Navigation.NavigateTo("/", forceLoad: true);
     }
 
     private void HandleCurrencyChanged()
@@ -606,8 +718,7 @@
         Currency.CurrencyChanged -= HandleCurrencyChanged;
         WindowService.OnWindowRestored -= ResetWindowAnimation;
 
-        if (_profileService != null)
-            _profileService.ProfileChanged -= OnProfileChanged;
+        ProfileService.ProfileChanged -= OnProfileChanged;
 
         _dotNetRef?.Dispose();
     }

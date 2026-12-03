@@ -646,10 +646,15 @@
         string? reason = null;
         if (suspend)
         {
-            var confirmed = await ConfirmAsync("Suspend User Account", "Are you sure you want to suspend this user account? This will restrict their access.", "Suspend");
-            if (!confirmed) return;
-            
-            reason = "Violation of marketplace guidelines or terms of service.";
+            var parameters = new DialogParameters<SuspensionReasonDialog>();
+            var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small };
+            var dialog = await DialogService.ShowAsync<SuspensionReasonDialog>("Select Suspension Reason", parameters, options);
+            var result = await dialog.Result;
+
+            if (result == null || result.Canceled || result.Data is not string selectedReason)
+                return;
+
+            reason = selectedReason;
         }
         else
         {
@@ -660,13 +665,12 @@
         _isBusy = true;
         try
         {
-            await WithTimeoutAsync(SupabaseClient
-                .From<AdminProfileRow>()
-                .Where(x => x.UserId == targetUserId)
-                .Set(x => x.IsSuspended, suspend)
-                .Set(x => x.SuspensionReason, suspend ? reason : null)
-                .Set(x => x.AppealStatus, suspend ? "NONE" : "NONE")
-                .Update(), OperationTimeout);
+            await WithTimeoutAsync(SupabaseClient.Rpc("admin_set_suspension", new Dictionary<string, object>
+            {
+                ["p_user"] = targetUserId,
+                ["p_suspended"] = suspend,
+                ["p_reason"] = (object?)reason ?? DBNull.Value
+            }), OperationTimeout);
 
             var usr = _users.FirstOrDefault(u => u.UserId == targetUserId);
             if (usr != null)

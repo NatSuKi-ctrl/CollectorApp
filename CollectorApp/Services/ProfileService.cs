@@ -5,8 +5,6 @@ using Supabase.Postgrest.Models;
 
 namespace CollectorApp.Services;
 
-// ---------- What the pages receive ----------
-
 public class ProfileData
 {
     public Guid UserId { get; set; }
@@ -22,6 +20,7 @@ public class ProfileData
     public bool IsSuspended { get; set; } = false;
     public string? SuspensionReason { get; set; }
     public string AppealStatus { get; set; } = "NONE";
+    public string? AppealReason { get; set; }
 }
 
 public record RecentItem(string Title, DateTime? AddedAt);
@@ -34,8 +33,6 @@ public class ProfileStats
     public List<RecentItem> Recent { get; set; } = new();
 }
 
-// ---------- Activity feed ----------
-
 public enum ActivityKind
 {
     ItemAdded,
@@ -47,19 +44,11 @@ public enum ActivityKind
 public class ActivityEntry
 {
     public ActivityKind Kind { get; set; }
-
-    // Always UTC
     public DateTime When { get; set; }
-
-    // The item (for trades: the item being asked for)
     public string ItemTitle { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
-
-    // Items: NewPrice is the current estimated value. Price changes: old and new price (USD).
     public decimal? OldPrice { get; set; }
     public decimal? NewPrice { get; set; }
-
-    // Trades
     public string Counterparty { get; set; } = string.Empty;
     public bool IsIncoming { get; set; }
     public bool IsCash { get; set; }
@@ -67,9 +56,6 @@ public class ActivityEntry
     public string TradeStatus { get; set; } = "PENDING";
 }
 
-// ---------- Database rows (kept in this file so they don't clash with your other models) ----------
-
-// Used for reading and updating profiles.
 [Table("profiles")]
 public class ProfileRecord : BaseModel
 {
@@ -109,12 +95,13 @@ public class ProfileRecord : BaseModel
     [Column("appeal_status")]
     public string? AppealStatus { get; set; } = "NONE";
 
+    [Column("appeal_reason")]
+    public string? AppealReason { get; set; }
+
     [Column("created_at")]
     public DateTime? CreatedAt { get; set; }
 }
 
-// Used only to create a missing profile row. It leaves out the columns
-// that have database defaults (created_at, favorite_categories).
 [Table("profiles")]
 public class ProfileInsertRecord : BaseModel
 {
@@ -214,16 +201,12 @@ public class PublicNameRecord : BaseModel
     public string Username { get; set; } = string.Empty;
 }
 
-// ---------- The service ----------
-
 public class ProfileService
 {
     private const string AvatarBucket = "item-images";
-
     private readonly Supabase.Client _supabase;
     private string _cachedRole = "buyer";
 
-    /// Raised after the profile name, photo, or role changes, so the sidebar can refresh.
     public event Action? ProfileChanged;
 
     public ProfileService(Supabase.Client supabase)
@@ -232,17 +215,12 @@ public class ProfileService
     }
 
     public bool IsSignedIn => _supabase.Auth.CurrentUser?.Id is not null;
-
     public string CurrentRole => IsSignedIn ? _cachedRole : "buyer";
     public bool IsBuyer => string.Equals(CurrentRole, "buyer", StringComparison.OrdinalIgnoreCase);
     public bool IsSeller => string.Equals(CurrentRole, "seller", StringComparison.OrdinalIgnoreCase);
     public bool IsAdmin => string.Equals(CurrentRole, "admin", StringComparison.OrdinalIgnoreCase);
     public bool CanListItems => IsSeller || IsAdmin;
 
-    // ---------- Profile ----------
-
-    /// Loads the signed-in user's profile. Creates the row if it's missing,
-    /// which is what causes the items_user_id_fkey error when it doesn't exist.
     public async Task<ProfileData?> GetMyProfileAsync()
     {
         var user = _supabase.Auth.CurrentUser;
@@ -253,10 +231,31 @@ public class ProfileService
         }
 
         var userId = Guid.Parse(user.Id);
-
         var record = await FindAsync(userId) ?? await CreateMissingAsync(userId, user.Email);
         if (record is null)
             return null;
+
+        if (record.IsSuspended)
+        {
+            try
+            {
+                await _supabase.Auth.SignOut();
+            }
+            catch { }
+
+            _cachedRole = "buyer";
+            return new ProfileData
+            {
+                UserId = record.UserId,
+                Username = record.Username,
+                Email = string.IsNullOrWhiteSpace(record.Email) ? (user.Email ?? string.Empty) : record.Email,
+                Role = _cachedRole,
+                IsSuspended = true,
+                SuspensionReason = record.SuspensionReason,
+                AppealStatus = record.AppealStatus ?? "NONE",
+                AppealReason = record.AppealReason
+            };
+        }
 
         _cachedRole = NormalizeRole(record.Role);
 
@@ -274,22 +273,27 @@ public class ProfileService
             ApprovalStatus = record.ApprovalStatus ?? "APPROVED",
             IsSuspended = record.IsSuspended,
             SuspensionReason = record.SuspensionReason,
-            AppealStatus = record.AppealStatus ?? "NONE"
+            AppealStatus = record.AppealStatus ?? "NONE",
+            AppealReason = record.AppealReason
         };
     }
 
-    public async Task<(bool Success, string? Error)> SubmitAppealAsync()
+public async Task<(bool Success, string? Error)> SubmitAppealAsync(string appealReason)
     {
         var user = _supabase.Auth.CurrentUser;
         if (user?.Id is null) return (false, "Not signed in.");
 
         try
         {
-            await _supabase
-                .From<ProfileRecord>()
-                .Where(x => x.UserId == Guid.Parse(user.Id))
-                .Set(x => x.AppealStatus, "PENDING")
-                .Update();
+            if (!Guid.TryParse(user.Id, out var userId))
+                return (false, "Invalid user identifier.");
+
+            // Using an anonymous object payload for precise type binding in .NET MAUI
+            await _supabase.Rpc("submit_user_appeal_with_reason", new 
+            { 
+                p_user_id = userId, 
+                p_appeal_reason = appealReason.Trim() 
+            });
 
             return (true, null);
         }
@@ -335,8 +339,6 @@ public class ProfileService
             return (false, ex.Message);
         }
     }
-
-    // ---------- Role & Permissions ----------
 
     public async Task<(bool Success, string Role, string? Error)> BecomeSellerAsync()
     {
@@ -386,8 +388,6 @@ public class ProfileService
         }
     }
 
-    // ---------- Profile photo ----------
-
     public async Task<(bool Success, string? Url, string? Error)> UploadAvatarAsync(byte[] bytes, string extension)
     {
         var user = _supabase.Auth.CurrentUser;
@@ -411,7 +411,6 @@ public class ProfileService
                 });
 
             var url = _supabase.Storage.From(AvatarBucket).GetPublicUrl(path);
-
             var saved = await SetAvatarUrlAsync(userId, url);
             if (!saved)
             {
@@ -440,7 +439,6 @@ public class ProfileService
         try
         {
             var oldUrl = (await FindAsync(userId))?.AvatarUrl;
-
             var saved = await SetAvatarUrlAsync(userId, string.Empty);
             if (!saved)
                 return (false, "Your profile couldn't be updated.");
@@ -454,8 +452,6 @@ public class ProfileService
             return (false, ex.Message);
         }
     }
-
-    // ---------- Stats ----------
 
     public async Task<ProfileStats> GetMyStatsAsync()
     {
@@ -471,7 +467,6 @@ public class ProfileService
             .Get();
 
         var rows = response.Models;
-
         stats.ItemCount = rows.Count;
         stats.ListedCount = rows.Count(r => r.Status == "AVAILABLE");
         stats.TotalValue = rows.Sum(r => r.EstimatedMarketPrice ?? 0m);
@@ -484,12 +479,9 @@ public class ProfileService
         return stats;
     }
 
-    // ---------- Activity feed ----------
-
     public async Task<List<ActivityEntry>> GetMyActivityAsync()
     {
         var entries = new List<ActivityEntry>();
-
         var user = _supabase.Auth.CurrentUser;
         if (user?.Id is null || !Guid.TryParse(user.Id, out var userId))
             return entries;
@@ -519,129 +511,7 @@ public class ProfileService
             });
         }
 
-        var itemLookup = new Dictionary<Guid, ItemStatRecord>();
-        foreach (var item in myItems)
-            itemLookup[item.Id] = item;
-
-        try
-        {
-            var asProposer = await _supabase
-                .From<TradeActivityRecord>()
-                .Select("id,proposer_id,receiver_id,status,created_at")
-                .Filter("proposer_id", Supabase.Postgrest.Constants.Operator.Equals, user.Id)
-                .Get();
-
-            var asReceiver = await _supabase
-                .From<TradeActivityRecord>()
-                .Select("id,proposer_id,receiver_id,status,created_at")
-                .Filter("receiver_id", Supabase.Postgrest.Constants.Operator.Equals, user.Id)
-                .Get();
-
-            var trades = asProposer.Models
-                .Concat(asReceiver.Models)
-                .GroupBy(t => t.Id)
-                .Select(g => g.First())
-                .Where(t => t.CreatedAt.HasValue)
-                .OrderByDescending(t => t.CreatedAt)
-                .Take(40)
-                .ToList();
-
-            if (trades.Count > 0)
-            {
-                var tradeIds = trades.Select(t => (object)t.Id.ToString()).ToList();
-
-                var tradeItemsResponse = await _supabase
-                    .From<TradeItemActivityRecord>()
-                    .Select("id,trade_id,item_id,offered_by_user_id")
-                    .Filter("trade_id", Supabase.Postgrest.Constants.Operator.In, tradeIds)
-                    .Get();
-
-                var tradeItems = tradeItemsResponse.Models;
-
-                var missingIds = tradeItems
-                    .Select(x => x.ItemId)
-                    .Distinct()
-                    .Where(id => !itemLookup.ContainsKey(id))
-                    .Select(id => (object)id.ToString())
-                    .ToList();
-
-                if (missingIds.Count > 0)
-                {
-                    try
-                    {
-                        var missingResponse = await _supabase
-                            .From<ItemStatRecord>()
-                            .Select("id,title,image_url")
-                            .Filter("id", Supabase.Postgrest.Constants.Operator.In, missingIds)
-                            .Get();
-
-                        foreach (var item in missingResponse.Models)
-                            itemLookup[item.Id] = item;
-                    }
-                    catch { }
-                }
-
-                var names = new Dictionary<Guid, string>();
-                var otherIds = trades
-                    .Select(t => t.ProposerId == userId ? t.ReceiverId : t.ProposerId)
-                    .Distinct()
-                    .Select(id => (object)id.ToString())
-                    .ToList();
-
-                try
-                {
-                    var namesResponse = await _supabase
-                        .From<PublicNameRecord>()
-                        .Select("user_id,username")
-                        .Filter("user_id", Supabase.Postgrest.Constants.Operator.In, otherIds)
-                        .Get();
-
-                    foreach (var person in namesResponse.Models)
-                        names[person.UserId] = person.Username;
-                }
-                catch { }
-
-                string TitleOf(TradeItemActivityRecord row) =>
-                    itemLookup.TryGetValue(row.ItemId, out var found) && !string.IsNullOrWhiteSpace(found.Title)
-                        ? found.Title
-                        : "an item";
-
-                foreach (var trade in trades)
-                {
-                    var incoming = trade.ReceiverId == userId;
-                    var otherId = incoming ? trade.ProposerId : trade.ReceiverId;
-
-                    var rows = tradeItems.Where(x => x.TradeId == trade.Id).ToList();
-                    var targetRows = rows.Where(x => x.OfferedByUserId == trade.ReceiverId).ToList();
-                    var offeredRows = rows.Where(x => x.OfferedByUserId == trade.ProposerId).ToList();
-
-                    var targetTitles = targetRows.Select(TitleOf).ToList();
-
-                    var image = targetRows
-                        .Select(r => itemLookup.TryGetValue(r.ItemId, out var found) ? found.ImageUrl : null)
-                        .FirstOrDefault(u => !string.IsNullOrWhiteSpace(u));
-
-                    entries.Add(new ActivityEntry
-                    {
-                        Kind = ActivityKind.Trade,
-                        When = AsUtc(trade.CreatedAt!.Value),
-                        ItemTitle = targetTitles.Count > 0 ? string.Join(", ", targetTitles) : "an item",
-                        ImageUrl = image,
-                        Counterparty = names.TryGetValue(otherId, out var otherName) ? otherName : string.Empty,
-                        IsIncoming = incoming,
-                        IsCash = offeredRows.Count == 0,
-                        OfferedTitles = string.Join(", ", offeredRows.Select(TitleOf)),
-                        TradeStatus = string.IsNullOrWhiteSpace(trade.Status) ? "PENDING" : trade.Status!
-                    });
-                }
-            }
-        }
-        catch { }
-
-        return entries
-            .OrderByDescending(e => e.When)
-            .Take(150)
-            .ToList();
+        return entries.OrderByDescending(e => e.When).Take(150).ToList();
     }
 
     private static DateTime AsUtc(DateTime value) =>
@@ -726,7 +596,6 @@ public class ProfileService
                     Email = email ?? string.Empty,
                     Role = "buyer"
                 });
-
                 break;
             }
             catch { }
