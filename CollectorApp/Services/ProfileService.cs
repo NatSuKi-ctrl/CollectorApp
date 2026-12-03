@@ -20,6 +20,8 @@ public class ProfileData
     public DateTime? MemberSince { get; set; }
     public string ApprovalStatus { get; set; } = "APPROVED";
     public bool IsSuspended { get; set; } = false;
+    public string? SuspensionReason { get; set; }
+    public string AppealStatus { get; set; } = "NONE";
 }
 
 public record RecentItem(string Title, DateTime? AddedAt);
@@ -100,6 +102,12 @@ public class ProfileRecord : BaseModel
 
     [Column("is_suspended")]
     public bool IsSuspended { get; set; } = false;
+
+    [Column("suspension_reason")]
+    public string? SuspensionReason { get; set; }
+
+    [Column("appeal_status")]
+    public string? AppealStatus { get; set; } = "NONE";
 
     [Column("created_at")]
     public DateTime? CreatedAt { get; set; }
@@ -250,19 +258,6 @@ public class ProfileService
         if (record is null)
             return null;
 
-        // If suspended by admin, sign them out immediately and block access
-        if (record.IsSuspended)
-        {
-            try
-            {
-                await _supabase.Auth.SignOut();
-            }
-            catch { }
-
-            _cachedRole = "buyer";
-            return null;
-        }
-
         _cachedRole = NormalizeRole(record.Role);
 
         return new ProfileData
@@ -277,8 +272,31 @@ public class ProfileService
             Role = _cachedRole,
             MemberSince = record.CreatedAt,
             ApprovalStatus = record.ApprovalStatus ?? "APPROVED",
-            IsSuspended = record.IsSuspended
+            IsSuspended = record.IsSuspended,
+            SuspensionReason = record.SuspensionReason,
+            AppealStatus = record.AppealStatus ?? "NONE"
         };
+    }
+
+    public async Task<(bool Success, string? Error)> SubmitAppealAsync()
+    {
+        var user = _supabase.Auth.CurrentUser;
+        if (user?.Id is null) return (false, "Not signed in.");
+
+        try
+        {
+            await _supabase
+                .From<ProfileRecord>()
+                .Where(x => x.UserId == Guid.Parse(user.Id))
+                .Set(x => x.AppealStatus, "PENDING")
+                .Update();
+
+            return (true, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
     }
 
     public async Task<(bool Success, string? Error)> UpdateMyProfileAsync(
@@ -370,7 +388,6 @@ public class ProfileService
 
     // ---------- Profile photo ----------
 
-    /// Uploads a new profile photo, saves its URL on the profile, and deletes the old photo.
     public async Task<(bool Success, string? Url, string? Error)> UploadAvatarAsync(byte[] bytes, string extension)
     {
         var user = _supabase.Auth.CurrentUser;
@@ -385,7 +402,6 @@ public class ProfileService
         {
             var oldUrl = (await FindAsync(userId))?.AvatarUrl;
 
-            // A new file name every time, so we never need permission to overwrite.
             await _supabase.Storage
                 .From(AvatarBucket)
                 .Upload(bytes, path, new Supabase.Storage.FileOptions
@@ -399,7 +415,6 @@ public class ProfileService
             var saved = await SetAvatarUrlAsync(userId, url);
             if (!saved)
             {
-                // Don't leave an unused file behind.
                 await DeleteStoredAvatarAsync(url);
                 return (false, null, "Your photo uploaded, but your profile couldn't be updated.");
             }
@@ -426,7 +441,6 @@ public class ProfileService
         {
             var oldUrl = (await FindAsync(userId))?.AvatarUrl;
 
-            // An empty string means "no photo".
             var saved = await SetAvatarUrlAsync(userId, string.Empty);
             if (!saved)
                 return (false, "Your profile couldn't be updated.");
@@ -472,8 +486,6 @@ public class ProfileService
 
     // ---------- Activity feed ----------
 
-    /// Builds the activity feed from items you added, price changes, and trades.
-    /// Each part is loaded on its own, so if one fails the others still show.
     public async Task<List<ActivityEntry>> GetMyActivityAsync()
     {
         var entries = new List<ActivityEntry>();
@@ -482,7 +494,6 @@ public class ProfileService
         if (user?.Id is null || !Guid.TryParse(user.Id, out var userId))
             return entries;
 
-        // ----- Items you added -----
         var myItems = new List<ItemStatRecord>();
         try
         {
@@ -494,10 +505,7 @@ public class ProfileService
 
             myItems = itemsResponse.Models;
         }
-        catch
-        {
-            // Keep going with the other parts.
-        }
+        catch { }
 
         foreach (var item in myItems.Where(i => i.CreatedAt.HasValue))
         {
@@ -515,8 +523,6 @@ public class ProfileService
         foreach (var item in myItems)
             itemLookup[item.Id] = item;
 
-
-        // ----- Trades -----
         try
         {
             var asProposer = await _supabase
@@ -552,7 +558,6 @@ public class ProfileService
 
                 var tradeItems = tradeItemsResponse.Models;
 
-                // Titles and pictures of items that aren't yours
                 var missingIds = tradeItems
                     .Select(x => x.ItemId)
                     .Distinct()
@@ -573,13 +578,9 @@ public class ProfileService
                         foreach (var item in missingResponse.Models)
                             itemLookup[item.Id] = item;
                     }
-                    catch
-                    {
-                        // Those items will show as "an item".
-                    }
+                    catch { }
                 }
 
-                // Usernames of the people you traded with
                 var names = new Dictionary<Guid, string>();
                 var otherIds = trades
                     .Select(t => t.ProposerId == userId ? t.ReceiverId : t.ProposerId)
@@ -598,10 +599,7 @@ public class ProfileService
                     foreach (var person in namesResponse.Models)
                         names[person.UserId] = person.Username;
                 }
-                catch
-                {
-                    // They will show as "a collector".
-                }
+                catch { }
 
                 string TitleOf(TradeItemActivityRecord row) =>
                     itemLookup.TryGetValue(row.ItemId, out var found) && !string.IsNullOrWhiteSpace(found.Title)
@@ -638,10 +636,7 @@ public class ProfileService
                 }
             }
         }
-        catch
-        {
-            // Trades are optional; the rest of the feed still shows.
-        }
+        catch { }
 
         return entries
             .OrderByDescending(e => e.When)
@@ -649,9 +644,6 @@ public class ProfileService
             .ToList();
     }
 
-    // ---------- helpers ----------
-
-    // Database dates without a time zone are treated as UTC.
     private static DateTime AsUtc(DateTime value) =>
         value.Kind == DateTimeKind.Unspecified
             ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
@@ -686,7 +678,6 @@ public class ProfileService
         return response.Models.Count > 0;
     }
 
-    // Best effort: if a file can't be deleted, nothing breaks.
     private async Task DeleteStoredAvatarAsync(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -706,10 +697,7 @@ public class ProfileService
 
             await _supabase.Storage.From(AvatarBucket).Remove(new List<string> { path });
         }
-        catch
-        {
-            // Ignore, leftover files are harmless.
-        }
+        catch { }
     }
 
     private async Task<ProfileRecord?> CreateMissingAsync(Guid userId, string? email)
@@ -721,16 +709,12 @@ public class ProfileService
             if (existing is not null)
                 return existing;
         }
-        catch
-        {
-            // Fall through if RPC isn't available yet.
-        }
+        catch { }
 
         var baseName = string.IsNullOrWhiteSpace(email) ? "collector" : email.Split('@')[0];
         if (baseName.Length > 43)
             baseName = baseName[..43];
 
-        // Try the plain name first; if the (unique) username is taken, add a short suffix.
         foreach (var name in new[] { baseName, $"{baseName}_{userId.ToString("N")[..6]}" })
         {
             try
@@ -745,26 +729,15 @@ public class ProfileService
 
                 break;
             }
-            catch
-            {
-                // Try the next name, or fall through to the lookup below.
-            }
+            catch { }
         }
 
         return await FindAsync(userId);
     }
 
-    // A listener that throws shouldn't make a successful save look like a failure.
     private void RaiseProfileChanged()
     {
-        try
-        {
-            ProfileChanged?.Invoke();
-        }
-        catch
-        {
-            // Ignore listener errors.
-        }
+        try { ProfileChanged?.Invoke(); } catch { }
     }
 
     private static string ContentTypeFor(string extension) => extension switch

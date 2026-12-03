@@ -163,9 +163,7 @@
             <MudItem xs="6" sm="6" md="3">
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
                     <div class="vault-metric-label">Pending Approvals</div>
-                    <div class="vault-metric-value" style="color: #E2B857;">
-                        @_users.Count(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase))
-                    </div>
+                    <div class="vault-metric-value" style="color: #E2B857;">@_pendingApprovalsCount</div>
                 </div>
             </MudItem>
 
@@ -179,36 +177,49 @@
             <MudItem xs="6" sm="6" md="3">
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
                     <div class="vault-metric-label">Suspended Users</div>
-                    <div class="vault-metric-value" style="color: #EF4444;">
-                        @_users.Count(u => u.IsSuspended)
-                    </div>
+                    <div class="vault-metric-value" style="color: #EF4444;">@_suspendedCount</div>
                 </div>
             </MudItem>
         </MudGrid>
 
         <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-4" Style="background-color: transparent;">
             
-            <!-- Tab 1: Account Approval -->
-            <MudTabPanel Text="@($"Approvals ({_users.Count(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase))})")" Icon="@Icons.Material.Outlined.HowToReg">
+            <!-- Tab 1: Account Approvals -->
+            <MudTabPanel Text="@($"Approvals ({_pendingApprovalsCount})")" Icon="@Icons.Material.Outlined.HowToReg">
                 <div class="metric-card" style="padding: 1.15rem;">
-                    <div class="admin-row-title" style="margin-bottom: 12px; font-size: 0.95rem;">Pending Account & Seller Requests</div>
-                    @if (!_users.Any(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase)))
+                    <div class="admin-row-title mb-3" style="font-size: 0.95rem;">Pending Seller Requests</div>
+                    
+                    @if (!FilteredPendingUsers.Any())
                     {
-                        <div class="admin-row-meta" style="text-align: center; padding: 2rem;">No pending approvals found.</div>
+                        <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No pending approvals found.</div>
                     }
                     else
                     {
                         <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                            @foreach (var usr in _users.Where(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase)))
+                            @foreach (var usr in FilteredPendingUsers)
                             {
                                 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
                                     <div style="min-width: 0; flex: 1 1 200px;">
                                         <div class="admin-row-title">@@@usr.Username</div>
-                                        <div class="admin-row-meta">@(string.IsNullOrWhiteSpace(usr.Email) ? "No email" : usr.Email) · Requested Role: @usr.Role</div>
+                                        <div class="admin-row-meta">
+                                            @(string.IsNullOrWhiteSpace(usr.Email) ? "No email" : usr.Email) · Current Role: <b>@usr.Role</b>
+                                        </div>
                                     </div>
                                     <div style="display: flex; align-items: center; gap: 8px;">
-                                        <button type="button" disabled="@_isBusy" @onclick="@(() => SetUserApprovalAsync(usr.UserId, "APPROVED"))" class="btn-custom-primary btn-sm" style="background-color: #10B981; color: #000; border: none;">Approve</button>
-                                        <button type="button" disabled="@_isBusy" @onclick="@(() => SetUserApprovalAsync(usr.UserId, "REJECTED"))" class="btn-custom-secondary btn-sm" style="border-color: #EF4444; color: #EF4444;">Reject</button>
+                                        <button type="button"
+                                                disabled="@_isBusy"
+                                                @onclick="@(() => SetUserApprovalAsync(usr.UserId, "APPROVED"))"
+                                                class="btn-custom-primary btn-sm"
+                                                style="background-color: #10B981; border: none; font-weight: 600;">
+                                            Approve
+                                        </button>
+                                        <button type="button"
+                                                disabled="@_isBusy"
+                                                @onclick="@(() => SetUserApprovalAsync(usr.UserId, "REJECTED"))"
+                                                class="btn-custom-secondary btn-sm"
+                                                style="border-color: #EF4444; color: #EF4444; font-weight: 600;">
+                                            Reject
+                                        </button>
                                     </div>
                                 </div>
                             }
@@ -217,98 +228,7 @@
                 </div>
             </MudTabPanel>
 
-            <!-- Tab 2: Moderation -->
-            <MudTabPanel Text="@($"Moderation ({_allItems.Count})")" Icon="@Icons.Material.Outlined.Gavel">
-                <div class="metric-card" style="padding: 1.15rem;">
-                    <div class="admin-filter-row">
-                        <MudTextField @bind-Value="_itemSearch"
-                                      Immediate="true"
-                                      Placeholder="Search listings by title, category, or status..."
-                                      Variant="Variant.Outlined"
-                                      Margin="Margin.Dense"
-                                      Adornment="Adornment.Start"
-                                      AdornmentIcon="@Icons.Material.Filled.Search"
-                                      Class="custom-input admin-filter-input admin-search-field"
-                                      Style="max-width: 440px; background-color: #0B0F19;" />
-                    </div>
-
-                    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                        @foreach (var item in FilteredItems)
-                        {
-                            var ownerName = _users.FirstOrDefault(u => u.UserId == item.UserId)?.Username ?? "Collector";
-                            var st = (item.Status ?? "DRAFT").ToUpperInvariant();
-                            var stColor = st == "AVAILABLE" ? "#10B981" : st is "PENDING" or "RESERVED" ? "#E2B857" : "#94A3B8";
-
-                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
-                                <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 200px;">
-                                    @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
-                                    {
-                                        <img src="@item.ImageUrl" alt="@item.Title" style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0;" />
-                                    }
-                                    <div style="min-width: 0;">
-                                        <div class="admin-row-title">@item.Title</div>
-                                        <div class="admin-row-meta">
-                                            @@@ownerName · @item.Category ·
-                                            <span style="color: @stColor; font-weight: 700;">@st</span> ·
-                                            Mkt: @Currency.FormatUsd(item.EstimatedMarketPrice, "—")
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <button type="button"
-                                            disabled="@(_isBusy || st == "DRAFT")"
-                                            @onclick="@(() => DelistItemAsAdminAsync(item.Id, item.Title))"
-                                            class="btn-custom-secondary btn-sm"
-                                            style="border-color: #E2B857; color: #E2B857; font-weight: 600;">
-                                        @(st == "DRAFT" ? "Unlisted" : "Remove from Market")
-                                    </button>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </MudTabPanel>
-
-            <!-- Tab 3: Account Suspension -->
-            <MudTabPanel Text="@($"Suspensions ({_users.Count(u => u.IsSuspended)})")" Icon="@Icons.Material.Outlined.Block">
-                <div class="metric-card" style="padding: 1.15rem;">
-                    <div class="admin-row-title" style="margin-bottom: 12px; font-size: 0.95rem;">Manage User Suspensions & Bans</div>
-                    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                        @foreach (var usr in _users)
-                        {
-                            var isSelf = _currentUserId.HasValue && usr.UserId == _currentUserId.Value;
-                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
-                                <div style="min-width: 0; flex: 1 1 200px;">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span class="admin-row-title">@@@usr.Username</span>
-                                        @if (usr.IsSuspended)
-                                        {
-                                            <span style="padding: 2px 7px; border-radius: 5px; font-size: 0.66rem; font-weight: 700; color: #EF4444; border: 1px solid #EF4444;">SUSPENDED</span>
-                                        }
-                                    </div>
-                                    <div class="admin-row-meta">@(string.IsNullOrWhiteSpace(usr.Email) ? "No email" : usr.Email)</div>
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    @if (!isSelf)
-                                    {
-                                        @if (usr.IsSuspended)
-                                        {
-                                            <button type="button" disabled="@_isBusy" @onclick="@(() => ToggleUserSuspensionAsync(usr.UserId, false))" class="btn-custom-secondary btn-sm" style="border-color: #10B981; color: #10B981;">Lift Suspension</button>
-                                        }
-                                        else
-                                        {
-                                            <button type="button" disabled="@_isBusy" @onclick="@(() => ToggleUserSuspensionAsync(usr.UserId, true))" class="btn-custom-secondary btn-sm" style="border-color: #EF4444; color: #EF4444;">Suspend User</button>
-                                        }
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
-            </MudTabPanel>
-
-            <!-- Tab 4: Users & Roles -->
+            <!-- Tab 2: Users & Roles -->
             <MudTabPanel Text="@($"Users ({_users.Count})")" Icon="@Icons.Material.Outlined.People">
                 <div class="metric-card" style="padding: 1.15rem;">
                     <div class="admin-filter-row">
@@ -349,6 +269,12 @@
                                         <span style="padding: 2px 7px; border-radius: 5px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: @roleColor; border: 1px solid @roleColor;">
                                             @normalizedRole
                                         </span>
+                                        @if (usr.IsSuspended)
+                                        {
+                                            <span style="padding: 2px 7px; border-radius: 5px; font-size: 0.66rem; font-weight: 700; color: #EF4444; border: 1px solid #EF4444;">
+                                                SUSPENDED
+                                            </span>
+                                        }
                                         @if (isSelf)
                                         {
                                             <span class="admin-row-meta" style="margin-top: 0;">(You)</span>
@@ -357,10 +283,35 @@
                                     <div class="admin-row-meta">
                                         @(string.IsNullOrWhiteSpace(usr.Email) ? "No email" : usr.Email)
                                         @(string.IsNullOrWhiteSpace(usr.Location) ? "" : $" · {usr.Location}")
+                                        @if (usr.IsSuspended && !string.IsNullOrWhiteSpace(usr.SuspensionReason))
+                                        {
+                                            <span style="display: block; color: #EF4444; margin-top: 2px;">Reason: @usr.SuspensionReason</span>
+                                        }
                                     </div>
                                 </div>
 
                                 <div style="display: flex; align-items: center; gap: 8px;">
+                                    @if (usr.IsSuspended)
+                                    {
+                                        <button type="button"
+                                                disabled="@_isBusy"
+                                                @onclick="@(() => ToggleUserSuspensionAsync(usr.UserId, false))"
+                                                class="btn-custom-secondary btn-sm"
+                                                style="border-color: #10B981; color: #10B981; font-weight: 600;">
+                                            Lift Suspension
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                disabled="@(_isBusy || isSelf)"
+                                                @onclick="@(() => ToggleUserSuspensionAsync(usr.UserId, true))"
+                                                class="btn-custom-secondary btn-sm"
+                                                style="border-color: #EF4444; color: #EF4444; font-weight: 600;">
+                                            Suspend
+                                        </button>
+                                    }
+
                                     <MudSelect T="string"
                                                @key="@($"{usr.UserId}-{_roleSelectVersion}")"
                                                Value="@normalizedRole"
@@ -381,7 +332,58 @@
                 </div>
             </MudTabPanel>
 
-            <!-- Tab 5: Trades Oversight -->
+            <!-- Tab 3: Listings Moderation -->
+            <MudTabPanel Text="@($"Listings ({_allItems.Count})")" Icon="@Icons.Material.Outlined.Inventory2">
+                <div class="metric-card" style="padding: 1.15rem;">
+                    <div class="admin-filter-row">
+                        <MudTextField @bind-Value="_itemSearch"
+                                      Immediate="true"
+                                      Placeholder="Search listings by title, category, or status..."
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      Class="custom-input admin-filter-input admin-search-field"
+                                      Style="max-width: 440px; background-color: #0B0F19;" />
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                        @foreach (var item in FilteredItems)
+                        {
+                            var ownerName = _users.FirstOrDefault(u => u.UserId == item.UserId)?.Username ?? "Collector";
+                            var st = (item.Status ?? "DRAFT").ToUpperInvariant();
+                            var stColor = st == "AVAILABLE" ? "#10B981" : st is "PENDING" or "RESERVED" ? "#E2B857" : "#94A3B8";
+
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 200px;">
+                                    @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl" alt="@item.Title" style="width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0;" />
+                                    }
+                                    <div style="min-width: 0;">
+                                        <div class="admin-row-title">@item.Title</div>
+                                        <div class="admin-row-meta">
+                                            @@@ownerName · @item.Category ·
+                                            <span style="color: @stColor; font-weight: 700;">@st</span> ·
+                                            Mkt: @Currency.FormatUsd(item.EstimatedMarketPrice, "—")
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="button"
+                                        disabled="@(_isBusy || st == "DRAFT")"
+                                        @onclick="@(() => DelistItemAsAdminAsync(item.Id, item.Title))"
+                                        class="btn-custom-secondary btn-sm"
+                                        style="border-color: #E2B857; color: #E2B857; font-weight: 600;">
+                                    @(st == "DRAFT" ? "Unlisted" : "Remove from Market")
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </MudTabPanel>
+
+            <!-- Tab 4: Trades Oversight -->
             <MudTabPanel Text="@($"Trades ({_allTrades.Count})")" Icon="@Icons.Material.Outlined.SwapHoriz">
                 <div class="metric-card" style="padding: 1.15rem; display: flex; flex-direction: column; gap: 0.65rem;">
                     @if (!_allTrades.Any())
@@ -430,6 +432,7 @@
 </div>
 
 @code {
+#pragma warning disable CS8603
     [Table("profiles")]
     public sealed class AdminProfileRow : BaseModel
     {
@@ -455,6 +458,12 @@
         [Column("is_suspended")]
         public bool IsSuspended { get; set; } = false;
 
+        [Column("suspension_reason")]
+        public string? SuspensionReason { get; set; }
+
+        [Column("appeal_status")]
+        public string? AppealStatus { get; set; } = "NONE";
+
         [Column("created_at")]
         public DateTimeOffset CreatedAt { get; set; }
     }
@@ -467,6 +476,7 @@
     private string? _loadError;
     private Guid? _currentUserId;
 
+    // Bumped when a role change is cancelled/fails so the dropdown snaps back to the real role.
     private int _roleSelectVersion = 0;
 
     private string _userSearch = string.Empty;
@@ -476,6 +486,12 @@
     private List<AdminProfileRow> _users = new();
     private List<ItemModel> _allItems = new();
     private List<TradeModel> _allTrades = new();
+
+    private int _pendingApprovalsCount => _users.Count(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase));
+    private int _suspendedCount => _users.Count(u => u.IsSuspended);
+
+    private IEnumerable<AdminProfileRow> FilteredPendingUsers => _users
+        .Where(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase));
 
     private IEnumerable<AdminProfileRow> FilteredUsers => _users
         .Where(u => _roleFilter == "all" || string.Equals(u.Role, _roleFilter, StringComparison.OrdinalIgnoreCase))
@@ -585,19 +601,34 @@
     private async Task SetUserApprovalAsync(Guid targetUserId, string status)
     {
         if (_isBusy) return;
+
+        var usr = _users.FirstOrDefault(u => u.UserId == targetUserId);
+        var actionLabel = status == "APPROVED" ? "Approve" : "Reject";
+
+        if (!await ConfirmAsync($"{actionLabel} Request?", $"Are you sure you want to {actionLabel.ToLower()} this seller request?", actionLabel))
+            return;
+
         _isBusy = true;
         try
         {
+            var newRole = (status == "APPROVED" && string.Equals(usr?.Role, "buyer", StringComparison.OrdinalIgnoreCase))
+                ? "seller"
+                : (usr?.Role ?? "buyer");
+
             await WithTimeoutAsync(SupabaseClient
                 .From<AdminProfileRow>()
                 .Where(x => x.UserId == targetUserId)
                 .Set(x => x.ApprovalStatus, status)
+                .Set(x => x.Role, newRole)
                 .Update(), OperationTimeout);
 
-            var usr = _users.FirstOrDefault(u => u.UserId == targetUserId);
-            if (usr != null) usr.ApprovalStatus = status;
+            if (usr != null)
+            {
+                usr.ApprovalStatus = status;
+                usr.Role = newRole;
+            }
 
-            Snackbar.Add($"Account status updated to {status}.", Severity.Success);
+            Snackbar.Add(status == "APPROVED" ? "Seller request approved and user promoted!" : "Request rejected.", Severity.Success);
         }
         catch (Exception ex)
         {
@@ -609,12 +640,26 @@
         }
     }
 
-private async Task ToggleUserSuspensionAsync(Guid targetUserId, bool suspend)
+    private async Task ToggleUserSuspensionAsync(Guid targetUserId, bool suspend)
     {
         if (_isBusy) return;
-        string actionText = suspend ? "Suspend" : "Lift Suspension";
-        if (!await ConfirmAsync($"{actionText} User?", $"Are you sure you want to {actionText.ToLower()} this user account?", actionText))
-            return;
+
+        string? reason = "Administrative suspension";
+        if (suspend)
+        {
+            bool? confirmed = await DialogService.ShowMessageBoxAsync(
+                "Suspend User?",
+                "Are you sure you want to suspend this user account?",
+                yesText: "Confirm Suspension",
+                cancelText: "Cancel");
+
+            if (confirmed != true) return;
+        }
+        else
+        {
+            if (!await ConfirmAsync("Lift Suspension?", "Are you sure you want to lift this user's suspension?", "Lift Suspension"))
+                return;
+        }
 
         _isBusy = true;
         try
@@ -623,10 +668,17 @@ private async Task ToggleUserSuspensionAsync(Guid targetUserId, bool suspend)
                 .From<AdminProfileRow>()
                 .Where(x => x.UserId == targetUserId)
                 .Set(x => x.IsSuspended, suspend)
+                .Set(x => x.SuspensionReason, suspend ? reason : null)
+                .Set(x => x.AppealStatus, suspend ? "NONE" : "NONE")
                 .Update(), OperationTimeout);
 
             var usr = _users.FirstOrDefault(u => u.UserId == targetUserId);
-            if (usr != null) usr.IsSuspended = suspend;
+            if (usr != null)
+            {
+                usr.IsSuspended = suspend;
+                usr.SuspensionReason = suspend ? reason : null;
+                usr.AppealStatus = suspend ? "NONE" : "NONE";
+            }
 
             Snackbar.Add(suspend ? "User suspended successfully." : "User suspension lifted.", Severity.Success);
         }
