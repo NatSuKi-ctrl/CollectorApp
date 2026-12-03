@@ -58,8 +58,8 @@
         const q = (query || "").trim();
         if (q.length < 2) return [];
 
-        const lat = typeof biasLat === "number" ? biasLat : 14.5498;
-        const lng = typeof biasLng === "number" ? biasLng : 121.0558;
+        const lat = typeof biasLat === "number" && !Number.isNaN(biasLat) ? biasLat : 14.5498;
+        const lng = typeof biasLng === "number" && !Number.isNaN(biasLng) ? biasLng : 121.0558;
 
         try {
             const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&limit=6`;
@@ -90,26 +90,26 @@
     async function loadNearbyLandmarks(entry) {
         if (!entry || !entry.map || !entry.poiLayer) return;
 
-        if (entry.map.getZoom() < 15) {
-            entry.poiLayer.clearLayers();
-            return;
-        }
-
-        const b = entry.map.getBounds();
-        const bbox = `${b.getSouth().toFixed(5)},${b.getWest().toFixed(5)},${b.getNorth().toFixed(5)},${b.getEast().toFixed(5)}`;
-        const query = `
-            [out:json][timeout:10];
-            (
-              node["name"]["amenity"~"cafe|restaurant|fast_food|bank|atm|pharmacy|post_office|police|hospital|school|place_of_worship"](${bbox});
-              node["name"]["shop"~"mall|supermarket|convenience|electronics|hobby|toys|clothes|books"](${bbox});
-              node["name"]["tourism"~"hotel|attraction|museum|artwork"](${bbox});
-              node["name"]["leisure"~"park|fitness_centre|stadium"](${bbox});
-              node["name"]["railway"="station"](${bbox});
-            );
-            out body 45;
-        `;
-
         try {
+            if (entry.map.getZoom() < 15) {
+                entry.poiLayer.clearLayers();
+                return;
+            }
+
+            const b = entry.map.getBounds();
+            const bbox = `${b.getSouth().toFixed(5)},${b.getWest().toFixed(5)},${b.getNorth().toFixed(5)},${b.getEast().toFixed(5)}`;
+            const query = `
+                [out:json][timeout:10];
+                (
+                  node["name"]["amenity"~"cafe|restaurant|fast_food|bank|atm|pharmacy|post_office|police|hospital|school|place_of_worship"](${bbox});
+                  node["name"]["shop"~"mall|supermarket|convenience|electronics|hobby|toys|clothes|books"](${bbox});
+                  node["name"]["tourism"~"hotel|attraction|museum|artwork"](${bbox});
+                  node["name"]["leisure"~"park|fitness_centre|stadium"](${bbox});
+                  node["name"]["railway"="station"](${bbox});
+                );
+                out body 45;
+            `;
+
             const resp = await fetch("https://overpass-api.de/api/interpreter", {
                 method: "POST",
                 headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
@@ -166,7 +166,9 @@
 
         const map = window.L.map(elementId, {
             tap: true,
-            zoomControl: true
+            zoomControl: true,
+            boxZoom: false,
+            keyboard: false
         }).setView([startLat, startLng], 16);
 
         const keyQuery = encodeURIComponent(CARTO_API_KEY);
@@ -222,18 +224,28 @@
 
         map.on("moveend", () => {
             clearTimeout(entry.moveTimer);
-            entry.moveTimer = setTimeout(() => loadNearbyLandmarks(entry), 350);
+            entry.moveTimer = setTimeout(() => {
+                if (maps[elementId]) {
+                    loadNearbyLandmarks(maps[elementId]);
+                }
+            }, 350);
         });
 
         setTimeout(() => {
             if (maps[elementId]) {
-                maps[elementId].map.invalidateSize();
-                loadNearbyLandmarks(maps[elementId]);
+                try {
+                    maps[elementId].map.invalidateSize();
+                    loadNearbyLandmarks(maps[elementId]);
+                } catch { }
             }
         }, 150);
 
         setTimeout(() => {
-            if (maps[elementId]) maps[elementId].map.invalidateSize();
+            if (maps[elementId]) {
+                try {
+                    maps[elementId].map.invalidateSize();
+                } catch { }
+            }
         }, 350);
 
         return true;
@@ -242,32 +254,41 @@
     function setTheme(elementId, darkTheme) {
         const entry = maps[elementId];
         if (!entry) return false;
-        if (darkTheme) {
-            if (entry.map.hasLayer(entry.streetLayer)) entry.map.removeLayer(entry.streetLayer);
-            if (!entry.map.hasLayer(entry.darkLayer)) entry.darkLayer.addTo(entry.map);
-        } else {
-            if (entry.map.hasLayer(entry.darkLayer)) entry.map.removeLayer(entry.darkLayer);
-            if (!entry.map.hasLayer(entry.streetLayer)) entry.streetLayer.addTo(entry.map);
+        try {
+            if (darkTheme) {
+                if (entry.map.hasLayer(entry.streetLayer)) entry.map.removeLayer(entry.streetLayer);
+                if (!entry.map.hasLayer(entry.darkLayer)) entry.darkLayer.addTo(entry.map);
+            } else {
+                if (entry.map.hasLayer(entry.darkLayer)) entry.map.removeLayer(entry.darkLayer);
+                if (!entry.map.hasLayer(entry.streetLayer)) entry.streetLayer.addTo(entry.map);
+            }
+            return true;
+        } catch {
+            return false;
         }
-        return true;
     }
 
     function movePin(elementId, lat, lng, label) {
         const entry = maps[elementId];
         if (!entry) return false;
-        entry.marker.setLatLng([lat, lng]);
-        entry.map.flyTo([lat, lng], 16, { duration: 0.6 });
-        if (label) {
-            entry.marker.setPopupContent(`<strong style='color:#E2B857;'>Meetup Spot</strong><br/>${label}`).openPopup();
+        try {
+            entry.marker.setLatLng([lat, lng]);
+            entry.map.flyTo([lat, lng], 16, { duration: 0.6 });
+            if (label) {
+                entry.marker.setPopupContent(`<strong style='color:#E2B857;'>Meetup Spot</strong><br/>${label}`).openPopup();
+            }
+            entry.map.invalidateSize();
+            return true;
+        } catch {
+            return false;
         }
-        entry.map.invalidateSize();
-        return true;
     }
 
     function destroy(elementId) {
         const entry = maps[elementId];
         if (!entry) return;
         clearTimeout(entry.moveTimer);
+        entry.dotNetRef = null;
         try {
             entry.map.remove();
         } catch { }
