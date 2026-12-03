@@ -3,7 +3,8 @@
 @using CollectorApp.Services
 @using MudBlazor
 @inject AuthService AuthService
-@inject NavigationManager Nav
+@inject Supabase.Client SupabaseClient
+@inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
 <div class="auth-wrapper">
@@ -84,6 +85,15 @@
     private LoginModel loginModel = new();
     private bool _isLoading = false;
 
+    protected override async Task OnInitializedAsync()
+    {
+        var restored = await AuthService.TryRestoreSessionAsync();
+        if (restored && SupabaseClient.Auth.CurrentUser != null)
+        {
+            Navigation.NavigateTo("/Dashboard", replace: true);
+        }
+    }
+
     private async Task HandleLogin()
     {
         if (_isLoading)
@@ -105,7 +115,7 @@
             if (result.Success)
             {
                 Snackbar.Add("Login successful!", Severity.Success);
-                Nav.NavigateTo("/Dashboard");
+                Navigation.NavigateTo("/Dashboard", replace: true);
             }
             else
             {

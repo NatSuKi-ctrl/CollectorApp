@@ -463,21 +463,7 @@
     {
         try
         {
-            await SupabaseClient.InitializeAsync();
-            SupabaseClient.Auth.LoadSession();
-
-            var session = SupabaseClient.Auth.CurrentSession;
-            if (session != null && !string.IsNullOrWhiteSpace(session.RefreshToken))
-            {
-                try
-                {
-                    await SupabaseClient.Auth.RefreshSession();
-                }
-                catch
-                {
-                    await SupabaseClient.Auth.SignOut();
-                }
-            }
+            await AuthService.TryRestoreSessionAsync();
         }
         catch
         {

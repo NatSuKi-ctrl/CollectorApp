@@ -133,41 +133,16 @@ public static class MauiProgram
         string supabaseUrl = "https://wvpeugmyentdcemmubpp.supabase.co";
         string supabaseAnonKey = "sb_publishable_Z87cbeULQI61x-epLrdBIA_Z26sLGxp";
 
-        builder.Services.AddSingleton(sp =>
-        {
-            var options = new SupabaseOptions
-            {
-                AutoRefreshToken = true,
-                AutoConnectRealtime = true
-            };
-
-            var client = new Supabase.Client(supabaseUrl, supabaseAnonKey, options);
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await client.InitializeAsync();
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Supabase init error: {ex.Message}");
-                }
-            });
-            return client;
-        });
-        
         builder.Services.AddSingleton(provider =>
         {
             var options = new SupabaseOptions
             {
                 AutoRefreshToken = true,
-                AutoConnectRealtime = true,
+                AutoConnectRealtime = false,
                 SessionHandler = new MauiSessionPersistence()
             };
 
-            var client = new Supabase.Client(supabaseUrl, supabaseAnonKey, options);
-            client.Auth.LoadSession();
-            return client;
+            return new Supabase.Client(supabaseUrl, supabaseAnonKey, options);
         });
 
         builder.Services.AddScoped<AuthService>();

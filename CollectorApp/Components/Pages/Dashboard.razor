@@ -5,6 +5,7 @@
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
+@inject AuthService AuthService
 @inject PortfolioService PortfolioService
 @inject ProfileService ProfileService
 @inject CurrencyService Currency
@@ -141,15 +142,15 @@
             </MudItem>
 
             <MudItem xs="12" lg="5">
-                @foreach (var section in BreakdownSections)
+                @foreach (var breakdown in BreakdownSections)
                 {
-                    var total = Math.Max(1, section.Rows.Sum(r => r.Count));
+                    var total = Math.Max(1, breakdown.Rows.Sum(r => r.Count));
 
                     <div class="metric-card mb-4" style="padding: 1.2rem;">
-                        <div class="vault-section-title" style="margin-bottom: 0.85rem;">@section.Title</div>
+                        <div class="vault-section-title" style="margin-bottom: 0.85rem;">@breakdown.Title</div>
 
                         <div style="display: flex; flex-direction: column; gap: 0.7rem;">
-                            @foreach (var r in section.Rows)
+                            @foreach (var r in breakdown.Rows)
                             {
                                 var pct = (int)Math.Round(r.Count * 100.0 / total);
 
@@ -505,6 +506,7 @@
         Currency.CurrencyChanged += HandleCurrencyChanged;
         AutoRefresh.AutoRefreshCompleted += HandleAutoRefreshCompleted;
 
+        await AuthService.TryRestoreSessionAsync();
         await DetermineRoleAsync();
 
         if (_isAdmin)
