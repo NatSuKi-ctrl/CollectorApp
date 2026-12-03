@@ -20,6 +20,9 @@
         <h1 class="vault-page-title">TRADE PROPOSALS</h1>
 
         <div class="vault-page-actions">
+            <span style="font-size: 0.72rem; font-weight: 700; color: #E2B857; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(226,184,87,0.35); background: rgba(226,184,87,0.08);">
+                @(Currency.IsPhp ? "PHP (₱)" : "USD ($)")
+            </span>
             <button type="button" @onclick="LoadTradesAsync" class="btn-custom-secondary btn-sm" disabled="@_isLoading">
                 Refresh
             </button>
@@ -328,6 +331,14 @@
     private Guid _chatBuyerId;
     private Guid _chatSellerId;
     private string _chatOtherPartyName = "Collector";
+
+    private string FormatMoney(decimal? amount, string fallback = "—")
+    {
+        if (!amount.HasValue)
+            return fallback;
+
+        return Currency.FormatUsd(amount.Value, fallback);
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -850,7 +861,7 @@
                                 <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600; overflow-wrap: anywhere;">@item.Title</span>
                             </div>
                             <span style="color: #E2B857; font-size: 0.78rem; font-weight: 700; flex-shrink: 0;">
-                                @Currency.FormatUsd(item.AskingPrice, "Offer")
+                                @FormatMoney(item.AskingPrice, "Offer")
                             </span>
                         </div>
                     }
@@ -864,7 +875,7 @@
                         @if (vm.OfferedItems.Any())
                         {
                             <span style="font-size: 0.7rem; color: #10B981; font-weight: 700;">
-                                Offer Value: @Currency.FormatUsd(vm.TotalOfferedMarketValue)
+                                Offer Value: @FormatMoney(vm.TotalOfferedMarketValue)
                             </span>
                         }
                     </div>
@@ -888,7 +899,7 @@
                                     <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600; overflow-wrap: anywhere;">@offer.Title</span>
                                 </div>
                                 <span style="color: #10B981; font-size: 0.78rem; font-weight: 700; flex-shrink: 0;">
-                                    @Currency.FormatUsd(offer.EstimatedMarketPrice, "")
+                                    @FormatMoney(offer.EstimatedMarketPrice, "")
                                 </span>
                             </div>
                         }
