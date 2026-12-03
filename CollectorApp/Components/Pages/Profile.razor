@@ -1,10 +1,13 @@
 ﻿@page "/Profile"
 @using MudBlazor
 @using Microsoft.Maui.Storage
+@using CollectorApp.Models
 @using CollectorApp.Services
 @inject ProfileService ProfileService
+@inject PortfolioService PortfolioService
 @inject WishlistService WishlistStore
 @inject CurrencyService Currency
+@inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
 @implements IDisposable
 
@@ -346,6 +349,39 @@
                     }
                 </MudGrid>
 
+                <!-- Top 3 Showcase Items (No outer box, matches stats grid layout) -->
+                @if (_topItems.Any())
+                {
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <div class="vault-section-title" style="font-size: 0.78rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.06em;">Top Showcase Items</div>
+                        <MudGrid Spacing="3">
+                            @foreach (var item in _topItems)
+                            {
+                                <MudItem xs="12" sm="4">
+                                    <div style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px; padding: 16px; display: flex; align-items: center; gap: 14px; height: 100%;">
+                                        @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                        {
+                                            <img src="@item.ImageUrl" alt="@item.Title" style="width: 52px; height: 52px; object-fit: cover; border-radius: 12px; border: 1px solid #2D2D34; flex-shrink: 0;" />
+                                        }
+                                        else
+                                        {
+                                            <div style="width: 52px; height: 52px; background: #0b0f19; border-radius: 12px; border: 1px solid #2D2D34; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" Style="color: #475569;" />
+                                            </div>
+                                        }
+                                        <div style="min-width: 0; flex: 1;">
+                                            <div style="color: #F4F4F6; font-size: 0.88rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@item.Title</div>
+                                            <div style="color: #10B981; font-size: 0.8rem; font-weight: 700; margin-top: 3px;">
+                                                @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
+                                            </div>
+                                        </div>
+                                    </div>
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    </div>
+                }
+
                 <!-- Recent activity -->
                 <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
@@ -468,6 +504,7 @@
 
     private ProfileData? _profile;
     private ProfileStats _stats = new();
+    private List<ItemModel> _topItems = new();
     private bool _isLoading = true;
     private bool _isEditing;
     private bool _isSaving;
@@ -513,8 +550,6 @@
         Currency.CurrencyChanged += HandleCurrencyChanged;
         await LoadAll();
 
-        // The activity feed loads in the background so the profile shows right away.
-        // Admins don't have collector activity, so skip it for them.
         if (!IsAdmin)
             _ = LoadActivityAsync();
     }
@@ -559,6 +594,16 @@
 
             _profile = profileTask.Result;
             _stats = statsTask.Result ?? new ProfileStats();
+
+            var user = SupabaseClient.Auth.CurrentUser;
+            if (user != null && Guid.TryParse(user.Id, out var userGuid))
+            {
+                var items = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(userGuid), OperationTimeout) ?? new List<ItemModel>();
+                _topItems = items
+                    .OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
+                    .Take(3)
+                    .ToList();
+            }
         }
         catch (Exception ex)
         {
@@ -584,7 +629,7 @@
         }
         catch
         {
-            // Keep whatever was showing before.
+            // Keep previous items
         }
         finally
         {
@@ -803,7 +848,7 @@
 
             if (buffer.Length > MaxPhotoBytes)
             {
-                Snackbar.Add("That photo is too large. Choose one under 5 MB.", Severity.Warning);
+                Snackbar.Add("That image is too large. Choose one under 5 MB.", Severity.Warning);
                 return;
             }
 
@@ -828,7 +873,7 @@
 
     private async Task SaveProfile()
     {
-        if (_form is null || _profile is null || _isSaving)
+        if (_form is null || _profile is null)
             return;
 
         await _form.ValidateAsync();
@@ -838,52 +883,51 @@
         _isSaving = true;
         try
         {
-            var newAvatarUrl = _profile.AvatarUrl;
+            string? avatarUrl = _profile.AvatarUrl;
 
-            if (_pickedBytes is not null)
+            if (_removePhoto)
             {
-                var (uploaded, url, uploadError) = await WithTimeoutAsync(
-                    ProfileService.UploadAvatarAsync(_pickedBytes, _pickedExtension ?? ".png"),
-                    TimeSpan.FromSeconds(18));
-                if (!uploaded)
+                avatarUrl = null;
+            }
+            else if (_pickedBytes is not null)
+            {
+                var fileName = $"{Guid.NewGuid()}{_pickedExtension ?? ".jpg"}";
+                var (successUpload, url, errorUpload) = await WithTimeoutAsync(
+                    ProfileService.UploadAvatarAsync(_pickedBytes, fileName), OperationTimeout);
+
+                if (successUpload && !string.IsNullOrEmpty(url))
                 {
-                    Snackbar.Add($"Could not upload your photo: {uploadError}", Severity.Error);
+                    avatarUrl = url;
+                }
+                else
+                {
+                    Snackbar.Add(errorUpload ?? "Failed to upload avatar.", Severity.Error);
                     return;
                 }
-
-                newAvatarUrl = url ?? string.Empty;
-            }
-            else if (_removePhoto && !string.IsNullOrWhiteSpace(_profile.AvatarUrl))
-            {
-                var (removed, removeError) = await WithTimeoutAsync(ProfileService.RemoveAvatarAsync(), OperationTimeout);
-                if (!removed)
-                {
-                    Snackbar.Add($"Could not remove your photo: {removeError}", Severity.Error);
-                    return;
-                }
-
-                newAvatarUrl = string.Empty;
             }
 
-            var favorites = _editFavorites.ToList();
-            var (success, error) = await WithTimeoutAsync(ProfileService.UpdateMyProfileAsync(
-                _editUsername, _editLocation, _editBio, favorites), OperationTimeout);
+            var (successUpdate, errorUpdate) = await WithTimeoutAsync(
+                ProfileService.UpdateMyProfileAsync(
+                    _editUsername.Trim(),
+                    _editLocation.Trim(),
+                    _editBio.Trim(),
+                    _editFavorites),
+                OperationTimeout);
 
-            if (!success)
+            if (!successUpdate)
             {
-                Snackbar.Add(error ?? "Could not save your profile.", Severity.Error);
+                Snackbar.Add(errorUpdate ?? "Failed to save profile changes.", Severity.Error);
                 return;
             }
 
-            _profile.AvatarUrl = newAvatarUrl;
             _profile.Username = _editUsername.Trim();
             _profile.Location = _editLocation.Trim();
             _profile.Bio = _editBio.Trim();
-            _profile.FavoriteCategories = favorites;
+            _profile.AvatarUrl = avatarUrl ?? _profile.AvatarUrl;
+            _profile.FavoriteCategories = _editFavorites.ToList();
 
-            ResetPhotoChoice();
             _isEditing = false;
-            Snackbar.Add("Profile updated.", Severity.Success);
+            Snackbar.Add("Profile updated successfully!", Severity.Success);
         }
         catch (Exception ex)
         {
@@ -895,17 +939,13 @@
         }
     }
 
-    private static string TimeAgo(DateTime? when)
+    private static string TimeAgo(DateTime whenUtc)
     {
-        if (!when.HasValue)
-            return string.Empty;
-
-        var span = DateTime.UtcNow - when.Value.ToUniversalTime();
+        var span = DateTime.UtcNow - whenUtc;
         if (span.TotalMinutes < 1) return "Just now";
-        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} min ago";
-        if (span.TotalDays < 1) return $"{(int)span.TotalHours} hr ago";
-        if (span.TotalDays < 2) return "Yesterday";
-        if (span.TotalDays < 30) return $"{(int)span.TotalDays} days ago";
-        return when.Value.ToLocalTime().ToString("MMM d, yyyy");
+        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes}m ago";
+        if (span.TotalDays < 1) return $"{(int)span.TotalHours}h ago";
+        if (span.TotalDays < 7) return $"{(int)span.TotalDays}d ago";
+        return whenUtc.ToLocalTime().ToString("MMM d");
     }
 }
