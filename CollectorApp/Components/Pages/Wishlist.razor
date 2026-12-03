@@ -8,6 +8,14 @@
 @inject IDialogService DialogService
 @implements IDisposable
 
+<style>
+    /* Make the confirmation button red in delete/remove message boxes */
+    .mud-message-box .mud-dialog-actions button:last-child {
+        color: #EF4444 !important;
+        font-weight: 700;
+    }
+</style>
+
 <div class="vault-page-root">
     <div class="vault-page-header">
         <h1 class="vault-page-title">WISHLIST</h1>
@@ -390,7 +398,7 @@
                                                     <MudButton Variant="Variant.Text"
                                                                Size="Size.Small"
                                                                OnClick="@(() => MarkDone(item))"
-                                                               Style="color: #10B981; text-transform: none; min-height: 36px;">
+                                                               Style="color: #EF4444; text-transform: none; min-height: 36px; font-weight: 600;">
                                                         Mark done
                                                     </MudButton>
                                                 </MudStack>
@@ -631,35 +639,47 @@
         _selectedItem = null;
     }
 
-private async Task Unlike(WishlistItem item)
-{
-    bool? confirm = await DialogService.ShowMessageBoxAsync(
-        "Remove Item",
-        (MarkupString)$"Are you sure you want to remove <b>\"{item.Name}\"</b> from your wishlist?",
-        yesText: "<span style='color: #EF4444; font-weight: 700;'>Remove</span>",
-        cancelText: "Cancel");
-
-    if (confirm == true)
+    private async Task Unlike(WishlistItem item)
     {
-        if (!WishlistStore.Remove(item))
-            return;
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true
+        };
 
-        if (_selectedItem == item)
-            _selectedItem = null;
+        bool? confirm = await DialogService.ShowMessageBoxAsync(
+            "Remove Item",
+            (MarkupString)$"Are you sure you want to remove <b>\"{item.Name}\"</b> from your wishlist?",
+            yesText: "Remove",
+            cancelText: "Cancel",
+            options: options);
 
-        Snackbar.Add(
-            $"{item.Name} removed from your wishlist.",
-            Severity.Info);
+        if (confirm == true)
+        {
+            if (!WishlistStore.Remove(item))
+                return;
+
+            if (_selectedItem == item)
+                _selectedItem = null;
+
+            Snackbar.Add(
+                $"{item.Name} removed from your wishlist.",
+                Severity.Info);
+        }
     }
-}
 
     private async Task MarkDone(WishlistItem item)
     {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true
+        };
+
         bool? confirm = await DialogService.ShowMessageBoxAsync(
             "Complete Item",
-            $"Are you sure you want to mark \"{item.Name}\" as done and remove it from your wishlist?",
+            (MarkupString)$"Are you sure you want to mark <b>\"{item.Name}\"</b> as done and remove it from your wishlist?",
             yesText: "Mark Done",
-            cancelText: "Cancel");
+            cancelText: "Cancel",
+            options: options);
 
         if (confirm == true)
         {
