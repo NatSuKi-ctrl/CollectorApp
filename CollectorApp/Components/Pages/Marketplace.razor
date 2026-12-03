@@ -564,9 +564,26 @@
             }
             else
             {
-                <div style="font-size: 0.8rem; color: #94A3B8; padding: 0.75rem 1rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 1rem;">
-                    Cash purchase meetup selected
-                    @(_targetItem.AskingPrice.HasValue ? $" — Asking price: {Currency.FormatUsd(_targetItem.AskingPrice)}" : " — Open to offers").
+                <div style="padding: 0.85rem 1rem; background: #0b0f19; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 1rem;">
+                    <div style="font-size: 0.8rem; color: #94A3B8; margin-bottom: 10px;">
+                        Cash purchase meetup selected
+                        @(_targetItem.AskingPrice.HasValue ? $" — Asking price: {Currency.FormatUsd(_targetItem.AskingPrice)}" : " — Open to offers").
+                    </div>
+
+                    <MudNumericField T="decimal?"
+                                     Label="@($"Your Cash Offer ({(Currency.IsPhp ? "PHP" : "USD")}) *")"
+                                     @bind-Value="_cashOfferAmount"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense"
+                                     FullWidth="true"
+                                     Min="0.01m"
+                                     Step="@(Currency.IsPhp ? 50m : 1m)"
+                                     Required="true"
+                                     RequiredError="Please enter your cash offer."
+                                     Adornment="Adornment.Start"
+                                     AdornmentText="@(Currency.IsPhp ? "₱" : "$")"
+                                     Class="custom-input"
+                                     Placeholder="0.00" />
                 </div>
             }
 
@@ -758,7 +775,6 @@
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
     private const string _meetupMapElementId = "marketplaceMeetupPinMap";
 
-    // Condition badge colors (same as the Portfolio page)
     private static string ConditionColor(string? condition) => condition switch
     {
         "Mint" => "#10B981",
@@ -780,7 +796,6 @@
     private string _searchQuery = string.Empty;
     private string _selectedCategory = "All";
 
-    // Admins are moderator-only: they browse and remove listings, but don't trade, message, or wishlist.
     private bool _isAdmin = false;
     private Guid? _removingItemId;
 
@@ -799,6 +814,7 @@
     private bool _isSubmittingTrade = false;
     private bool _allowMultipleOfferItems = false;
     private string _proposalMode = "TRADE";
+    private decimal? _cashOfferAmount;
     private ItemModel? _targetItem;
     private HashSet<Guid> _selectedOfferItemIds = new();
 
@@ -875,8 +891,6 @@
         await task;
     }
 
-    // Shows a confirm/cancel dialog. Returns true only if the admin clicks the confirm button.
-    // (Cancel, Esc, and clicking outside the dialog all return false.)
     private async Task<bool> ConfirmAsync(string title, string message, string yesText)
     {
         bool? result = await DialogService.ShowMessageBoxAsync(
@@ -887,8 +901,6 @@
 
         return result == true;
     }
-
-    // ---------- Admin moderation ----------
 
     private async Task RemoveListingAsAdminAsync(ItemModel item)
     {
@@ -921,8 +933,6 @@
             _removingItemId = null;
         }
     }
-
-    // ---------- Collector actions ----------
 
     private void OpenItemChat(ItemModel item, PublicSellerProfileModel? seller)
     {
@@ -1130,6 +1140,10 @@
             _selectedOfferItemIds.Clear();
             _allowMultipleOfferItems = false;
         }
+        else
+        {
+            _cashOfferAmount = null;
+        }
     }
 
     private void ToggleMultipleOfferMode()
@@ -1154,7 +1168,6 @@
                 ? parsedId
                 : null;
 
-            // Find out whether the signed-in user is an admin (moderator view).
             _isAdmin = false;
             if (_currentUserId.HasValue)
             {
@@ -1230,6 +1243,7 @@
 
         _targetItem = item;
         _selectedOfferItemIds.Clear();
+        _cashOfferAmount = null;
         _allowMultipleOfferItems = false;
         _placeSearchQuery = string.Empty;
         _placeSuggestions.Clear();
@@ -1295,6 +1309,34 @@
         }
     }
 
+    private decimal? NormalizeCashOfferToUsd(decimal? enteredAmount)
+    {
+        if (!enteredAmount.HasValue || enteredAmount.Value <= 0m)
+            return null;
+
+        if (!Currency.IsPhp)
+            return decimal.Round(enteredAmount.Value, 2);
+
+        // Convert PHP input back to USD if CurrencyService exposes a rate property, otherwise keep entered value
+        var rateProp = typeof(CurrencyService).GetProperty("UsdToPhpRate")
+            ?? typeof(CurrencyService).GetProperty("ExchangeRate");
+        if (rateProp != null)
+        {
+            var rawRate = rateProp.GetValue(Currency);
+            var rate = rawRate switch
+            {
+                decimal d when d > 0 => d,
+                double db when db > 0 => Convert.ToDecimal(db),
+                _ => 0m
+            };
+
+            if (rate > 0m)
+                return decimal.Round(enteredAmount.Value / rate, 2);
+        }
+
+        return decimal.Round(enteredAmount.Value, 2);
+    }
+
     private async Task SubmitTradeProposal()
     {
         if (_isAdmin || _targetItem == null || _isSubmittingTrade) return;
@@ -1302,6 +1344,12 @@
         if (_proposalMode == "TRADE" && !_selectedOfferItemIds.Any())
         {
             Snackbar.Add("Select at least one item from your portfolio, or switch to Buy with Cash.", Severity.Warning);
+            return;
+        }
+
+        if (_proposalMode == "CASH" && (!_cashOfferAmount.HasValue || _cashOfferAmount.Value <= 0m))
+        {
+            Snackbar.Add("Please enter a valid cash offer amount.", Severity.Warning);
             return;
         }
 
@@ -1326,6 +1374,10 @@
                 ? Array.Empty<Guid>()
                 : _selectedOfferItemIds.ToArray();
 
+            var cashOfferUsd = _proposalMode == "CASH"
+                ? NormalizeCashOfferToUsd(_cashOfferAmount)
+                : null;
+
             var localMeetup = DateTime.SpecifyKind(_meetupDateTime, DateTimeKind.Local);
             var utcMeetup = new DateTimeOffset(localMeetup.ToUniversalTime(), TimeSpan.Zero);
 
@@ -1344,7 +1396,8 @@
                 ["p_target_item"] = _targetItem.Id,
                 ["p_offered_items"] = offeredArray,
                 ["p_meetup_location"] = formattedLocation,
-                ["p_meetup_time"] = utcMeetup
+                ["p_meetup_time"] = utcMeetup,
+                ["p_cash_offer_amount"] = (object?)cashOfferUsd ?? DBNull.Value
             }), OperationTimeout);
 
             Snackbar.Add(

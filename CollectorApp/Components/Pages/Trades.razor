@@ -281,8 +281,9 @@
         public TradeModel Trade { get; set; } = new();
         public List<ItemModel> RequestedItems { get; set; } = new();
         public List<ItemModel> OfferedItems { get; set; } = new();
+        public decimal? CashOfferAmount { get; set; }
         public string CounterpartyName { get; set; } = "Collector";
-        public decimal TotalOfferedMarketValue => OfferedItems.Sum(i => i.EstimatedMarketPrice ?? 0m);
+        public decimal TotalOfferedMarketValue => OfferedItems.Sum(i => i.EstimatedMarketPrice ?? 0m) + (CashOfferAmount ?? 0m);
         public int CompetingPendingOfferCount { get; set; }
         public double? PinnedLat { get; set; }
         public double? PinnedLng { get; set; }
@@ -338,6 +339,25 @@
             return fallback;
 
         return Currency.FormatUsd(amount.Value, fallback);
+    }
+
+    private static decimal? ExtractCashOfferAmount(TradeModel trade)
+    {
+        var prop = typeof(TradeModel).GetProperty("CashOfferAmount")
+            ?? typeof(TradeModel).GetProperty("CashAmount");
+        if (prop == null)
+            return null;
+
+        var raw = prop.GetValue(trade);
+        return raw switch
+        {
+            decimal d when d > 0 => d,
+            double db when db > 0 => Convert.ToDecimal(db),
+            float fl when fl > 0 => Convert.ToDecimal(fl),
+            int i when i > 0 => i,
+            long l when l > 0 => l,
+            _ => null
+        };
     }
 
     protected override async Task OnInitializedAsync()
@@ -681,6 +701,7 @@
                     Trade = trade,
                     RequestedItems = requested,
                     OfferedItems = offered,
+                    CashOfferAmount = ExtractCashOfferAmount(trade),
                     CounterpartyName = counterparty,
                     CompetingPendingOfferCount = competingCount,
                     DisplayLocation = displayLoc,
@@ -761,6 +782,7 @@
         var status = (vm.Trade.Status ?? "PENDING").ToUpperInvariant();
         var isRejected = status is "DECLINED" or "REJECTED";
         var isBusy = _busyTradeId == vm.Trade.Id;
+        var hasCash = vm.CashOfferAmount.HasValue && vm.CashOfferAmount.Value > 0m;
 
         var badgeColor = status switch
         {
@@ -872,7 +894,7 @@
                         <span style="font-size: 0.7rem; color: #64748B; text-transform: uppercase;">
                             @(isIncoming ? "Buyer's Offer" : "Your Offer")
                         </span>
-                        @if (vm.OfferedItems.Any())
+                        @if (vm.OfferedItems.Any() || hasCash)
                         {
                             <span style="font-size: 0.7rem; color: #10B981; font-weight: 700;">
                                 Offer Value: @FormatMoney(vm.TotalOfferedMarketValue)
@@ -880,7 +902,20 @@
                         }
                     </div>
 
-                    @if (!vm.OfferedItems.Any())
+                    @if (hasCash)
+                    {
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: rgba(226, 184, 87, 0.08); border: 1px solid rgba(226, 184, 87, 0.35); border-radius: 8px; margin-bottom: 6px;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <MudIcon Icon="@Icons.Material.Outlined.Payments" Size="Size.Small" Style="color: #E2B857;" />
+                                <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600;">Cash Offer</span>
+                            </div>
+                            <span style="color: #E2B857; font-size: 0.84rem; font-weight: 800;">
+                                @FormatMoney(vm.CashOfferAmount)
+                            </span>
+                        </div>
+                    }
+
+                    @if (!vm.OfferedItems.Any() && !hasCash)
                     {
                         <div style="font-size: 0.8rem; color: #94A3B8; padding: 8px 10px; background: #121214; border: 1px dashed #2D2D34; border-radius: 8px;">
                             Cash / Direct Purchase Meetup
