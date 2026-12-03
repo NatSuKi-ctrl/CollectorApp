@@ -5,6 +5,7 @@
 @inject ISnackbar Snackbar
 @inject WishlistService WishlistStore
 @inject CurrencyService Currency
+@inject IDialogService DialogService
 @implements IDisposable
 
 <div class="vault-page-root">
@@ -386,31 +387,12 @@
                                                         View
                                                     </MudButton>
 
-                                                    @if (_itemToComplete == item)
-                                                    {
-                                                        <MudButton Variant="Variant.Text"
-                                                                   Size="Size.Small"
-                                                                   OnClick="@(() => MarkDone(item))"
-                                                                   Style="color: #10B981; text-transform: none; min-height: 36px;">
-                                                            Confirm done
-                                                        </MudButton>
-
-                                                        <MudButton Variant="Variant.Text"
-                                                                   Size="Size.Small"
-                                                                   OnClick="CancelMarkDone"
-                                                                   Style="color: #94A3B8; text-transform: none; min-height: 36px;">
-                                                            Cancel
-                                                        </MudButton>
-                                                    }
-                                                    else
-                                                    {
-                                                        <MudButton Variant="Variant.Text"
-                                                                   Size="Size.Small"
-                                                                   OnClick="@(() => RequestMarkDone(item))"
-                                                                   Style="color: #10B981; text-transform: none; min-height: 36px;">
-                                                            Mark done
-                                                        </MudButton>
-                                                    }
+                                                    <MudButton Variant="Variant.Text"
+                                                               Size="Size.Small"
+                                                               OnClick="@(() => MarkDone(item))"
+                                                               Style="color: #10B981; text-transform: none; min-height: 36px;">
+                                                        Mark done
+                                                    </MudButton>
                                                 </MudStack>
                                             </MudStack>
 
@@ -437,7 +419,6 @@
     private DateTime? _newTargetDate;
     private string? _newStatus;
     private WishlistItem? _selectedItem;
-    private WishlistItem? _itemToComplete;
 
     private byte[]? _pickedBytes;
     private string? _pickedExtension;
@@ -650,44 +631,47 @@
         _selectedItem = null;
     }
 
-    private void RequestMarkDone(WishlistItem item)
-    {
-        _itemToComplete = item;
-    }
+private async Task Unlike(WishlistItem item)
+{
+    bool? confirm = await DialogService.ShowMessageBoxAsync(
+        "Remove Item",
+        (MarkupString)$"Are you sure you want to remove <b>\"{item.Name}\"</b> from your wishlist?",
+        yesText: "<span style='color: #EF4444; font-weight: 700;'>Remove</span>",
+        cancelText: "Cancel");
 
-    private void CancelMarkDone()
-    {
-        _itemToComplete = null;
-    }
-
-    private void Unlike(WishlistItem item)
+    if (confirm == true)
     {
         if (!WishlistStore.Remove(item))
             return;
 
         if (_selectedItem == item)
             _selectedItem = null;
-
-        if (_itemToComplete == item)
-            _itemToComplete = null;
 
         Snackbar.Add(
             $"{item.Name} removed from your wishlist.",
             Severity.Info);
     }
+}
 
-    private void MarkDone(WishlistItem item)
+    private async Task MarkDone(WishlistItem item)
     {
-        if (!WishlistStore.Remove(item))
-            return;
+        bool? confirm = await DialogService.ShowMessageBoxAsync(
+            "Complete Item",
+            $"Are you sure you want to mark \"{item.Name}\" as done and remove it from your wishlist?",
+            yesText: "Mark Done",
+            cancelText: "Cancel");
 
-        if (_selectedItem == item)
-            _selectedItem = null;
+        if (confirm == true)
+        {
+            if (!WishlistStore.Remove(item))
+                return;
 
-        _itemToComplete = null;
+            if (_selectedItem == item)
+                _selectedItem = null;
 
-        Snackbar.Add(
-            $"{item.Name} removed from your wishlist.",
-            Severity.Success);
+            Snackbar.Add(
+                $"{item.Name} marked as done and removed from your wishlist.",
+                Severity.Success);
+        }
     }
 }

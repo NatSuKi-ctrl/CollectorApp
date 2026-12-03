@@ -2,8 +2,11 @@
 @using MudBlazor
 @using CollectorApp.Models
 @using CollectorApp.Services
+@using Supabase.Postgrest.Attributes
+@using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
 @inject PortfolioService PortfolioService
+@inject ProfileService ProfileService
 @inject CurrencyService Currency
 @inject PriceAutoRefreshService AutoRefresh
 @inject NavigationManager Navigation
@@ -13,18 +16,30 @@
 
 <div class="vault-page-root">
     <div class="vault-page-header">
-        <h1 class="vault-page-title">VAULT DASHBOARD</h1>
+        <h1 class="vault-page-title">@(_isAdmin ? "PLATFORM OVERVIEW" : "VAULT DASHBOARD")</h1>
 
         <div class="vault-page-actions">
-            <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary btn-sm" disabled="@_isSyncing">
-                @(_isSyncing ? "Syncing..." : "Sync Prices")
-            </button>
-            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm">
-                Portfolio
-            </button>
-            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Marketplace"))" class="btn-custom-primary btn-sm" style="border: none;">
-                Marketplace
-            </button>
+            @if (_isAdmin)
+            {
+                <button type="button" @onclick="LoadAdminOverviewAsync" class="btn-custom-secondary btn-sm" disabled="@_isLoading">
+                    @(_isLoading ? "Refreshing..." : "Refresh Data")
+                </button>
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-primary btn-sm" style="border: none;">
+                    Admin Panel
+                </button>
+            }
+            else
+            {
+                <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary btn-sm" disabled="@_isSyncing">
+                    @(_isSyncing ? "Syncing..." : "Sync Prices")
+                </button>
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm">
+                    Portfolio
+                </button>
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Marketplace"))" class="btn-custom-primary btn-sm" style="border: none;">
+                    Marketplace
+                </button>
+            }
         </div>
     </div>
 
@@ -32,11 +47,131 @@
     {
         <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4rem 1rem;">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-            <span style="color: #94A3B8; font-size: 0.78rem;">Loading your vault overview...</span>
+            <span style="color: #94A3B8; font-size: 0.78rem;">@(_isAdmin ? "Loading platform overview..." : "Loading your vault overview...")</span>
         </div>
+    }
+    else if (_isAdmin)
+    {
+        <!-- ===================== ADMIN: PLATFORM OVERVIEW ===================== -->
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Total Users</div>
+                    <div class="vault-metric-value" style="color: #F4F4F6;">@_adminUsers.Count</div>
+                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">+@NewUsersThisWeek this week</div>
+                </div>
+            </MudItem>
+
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Active Listings</div>
+                    <div class="vault-metric-value" style="color: #10B981;">@ActiveListingCount</div>
+                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">of @_adminItems.Count total listings</div>
+                </div>
+            </MudItem>
+
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Listed Value</div>
+                    <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@Currency.FormatUsd(ListedValue)</div>
+                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">available items on the market</div>
+                </div>
+            </MudItem>
+
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Pending / Total Trades</div>
+                    <div class="vault-metric-value" style="color: #38BDF8;">@PendingTradeCount / @_adminTrades.Count</div>
+                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">trades awaiting a response</div>
+                </div>
+            </MudItem>
+        </MudGrid>
+
+        <MudGrid Spacing="3">
+            <MudItem xs="12" lg="7">
+                <div class="metric-card" style="padding: 1.2rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 1rem;">
+                        <span class="vault-section-title">Recent Platform Activity</span>
+                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-secondary btn-sm">
+                            Open Admin Panel
+                        </button>
+                    </div>
+
+                    @if (!_adminFeed.Any())
+                    {
+                        <div style="text-align: center; padding: 2.5rem 1rem; color: #64748B; font-size: 0.84rem;">
+                            No platform activity yet.
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+                            @foreach (var row in _adminFeed)
+                            {
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0.75rem 0.9rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                                        @if (!string.IsNullOrWhiteSpace(row.ImageUrl))
+                                        {
+                                            <img src="@row.ImageUrl" alt="" style="width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex-shrink: 0;" />
+                                        }
+                                        else
+                                        {
+                                            <span style="width: 10px; height: 10px; border-radius: 50%; background: @row.Color; flex-shrink: 0; margin: 0 14px;"></span>
+                                        }
+
+                                        <div style="min-width: 0;">
+                                            <div style="color: #F4F4F6; font-weight: 600; font-size: 0.84rem; overflow-wrap: anywhere;">@row.Headline</div>
+                                            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 3px; font-size: 0.72rem; color: #64748B;">
+                                                <span style="color: @row.Color; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.64rem;">@row.Kind</span>
+                                                @if (!string.IsNullOrWhiteSpace(row.Sub))
+                                                {
+                                                    <span>·</span>
+                                                    <span style="overflow-wrap: anywhere;">@row.Sub</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <span style="color: #64748B; font-size: 0.72rem; flex-shrink: 0;">@TimeAgo(row.When)</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </MudItem>
+
+            <MudItem xs="12" lg="5">
+                @foreach (var section in BreakdownSections)
+                {
+                    var total = Math.Max(1, section.Rows.Sum(r => r.Count));
+
+                    <div class="metric-card mb-4" style="padding: 1.2rem;">
+                        <div class="vault-section-title" style="margin-bottom: 0.85rem;">@section.Title</div>
+
+                        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+                            @foreach (var r in section.Rows)
+                            {
+                                var pct = (int)Math.Round(r.Count * 100.0 / total);
+
+                                <div>
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                        <span style="color: #F4F4F6; font-size: 0.78rem; font-weight: 600;">@r.Label</span>
+                                        <span style="color: @r.Color; font-size: 0.78rem; font-weight: 700;">@r.Count</span>
+                                    </div>
+                                    <div style="height: 6px; background: #1E293B; border-radius: 999px; overflow: hidden;">
+                                        <div style="height: 100%; width: @(pct)%; background: @r.Color; border-radius: 999px;"></div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </MudItem>
+        </MudGrid>
     }
     else
     {
+        <!-- ===================== COLLECTOR: VAULT DASHBOARD ===================== -->
         <!-- Summary Metrics Row -->
         <MudGrid Spacing="3" Class="mb-4">
             <MudItem xs="6" sm="6" md="3">
@@ -240,6 +375,29 @@
 </div>
 
 @code {
+    [Table("profiles")]
+    public sealed class AdminDashProfileRow : BaseModel
+    {
+        [PrimaryKey("user_id", false)]
+        [Column("user_id")]
+        public Guid UserId { get; set; }
+
+        [Column("username")]
+        public string Username { get; set; } = string.Empty;
+
+        [Column("email")]
+        public string? Email { get; set; }
+
+        [Column("location")]
+        public string? Location { get; set; }
+
+        [Column("role")]
+        public string Role { get; set; } = "buyer";
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
     private sealed record CategoryRow(string Category, int Count, decimal MarketValue);
     private sealed record PortfolioChartPoint(
         DateTimeOffset Timestamp,
@@ -247,15 +405,33 @@
         string Direction,
         string Subtitle);
 
+    private sealed record AdminFeedRow(
+        DateTimeOffset When,
+        string Kind,
+        string Headline,
+        string Sub,
+        string Color,
+        string? ImageUrl);
+
+    private sealed record BreakdownRow(string Label, int Count, string Color);
+    private sealed record BreakdownSection(string Title, List<BreakdownRow> Rows);
+
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
 
     private bool _isLoading = true;
+    private bool _isAdmin = false;
     private bool _isSyncing = false;
     private bool _shouldRenderChart = false;
     private int _rangeDays = 30;
     private string _selectedItemFilter = "ALL";
     private List<ItemModel> _items = new();
     private List<PriceHistoryModel> _priceHistory = new();
+
+    // Admin overview data
+    private List<AdminDashProfileRow> _adminUsers = new();
+    private List<ItemModel> _adminItems = new();
+    private List<TradeModel> _adminTrades = new();
+    private List<AdminFeedRow> _adminFeed = new();
 
     private decimal TotalMarketValue => _items.Sum(i => i.EstimatedMarketPrice ?? 0m);
     private decimal TotalPurchaseValue => _items.Sum(i => i.PurchasePrice ?? 0m);
@@ -286,16 +462,60 @@
         .OrderByDescending(x => x.MarketValue)
         .ThenByDescending(x => x.Count);
 
+    // ---------- Admin overview numbers ----------
+
+    private static bool Is(string? value, params string[] options) =>
+        options.Any(o => string.Equals(value, o, StringComparison.OrdinalIgnoreCase));
+
+    private int NewUsersThisWeek => _adminUsers.Count(u => u.CreatedAt >= DateTimeOffset.UtcNow.AddDays(-7));
+
+    private int ActiveListingCount => _adminItems.Count(i => Is(i.Status, "AVAILABLE"));
+
+    private decimal ListedValue => _adminItems
+        .Where(i => Is(i.Status, "AVAILABLE"))
+        .Sum(i => i.EstimatedMarketPrice ?? 0m);
+
+    private int PendingTradeCount => _adminTrades.Count(t => Is(t.Status, "PENDING"));
+
+    private List<BreakdownSection> BreakdownSections => new()
+    {
+        new BreakdownSection("Users by Role", new List<BreakdownRow>
+        {
+            new("Buyers", _adminUsers.Count(u => Is(u.Role, "buyer")), "#94A3B8"),
+            new("Sellers", _adminUsers.Count(u => Is(u.Role, "seller")), "#10B981"),
+            new("Admins", _adminUsers.Count(u => Is(u.Role, "admin")), "#E2B857")
+        }),
+        new BreakdownSection("Listings by Status", new List<BreakdownRow>
+        {
+            new("Available", _adminItems.Count(i => Is(i.Status, "AVAILABLE")), "#10B981"),
+            new("Pending / Reserved", _adminItems.Count(i => Is(i.Status, "PENDING", "RESERVED")), "#E2B857"),
+            new("Draft (unlisted)", _adminItems.Count(i => Is(i.Status, "DRAFT")), "#94A3B8")
+        }),
+        new BreakdownSection("Trades by Status", new List<BreakdownRow>
+        {
+            new("Pending", _adminTrades.Count(t => Is(t.Status, "PENDING")), "#E2B857"),
+            new("Accepted", _adminTrades.Count(t => Is(t.Status, "ACCEPTED")), "#10B981"),
+            new("Completed", _adminTrades.Count(t => Is(t.Status, "COMPLETED")), "#38BDF8"),
+            new("Declined / Cancelled", _adminTrades.Count(t => Is(t.Status, "DECLINED", "CANCELLED")), "#EF4444")
+        })
+    };
+
     protected override async Task OnInitializedAsync()
     {
         Currency.CurrencyChanged += HandleCurrencyChanged;
         AutoRefresh.AutoRefreshCompleted += HandleAutoRefreshCompleted;
-        await LoadDashboardAsync();
+
+        await DetermineRoleAsync();
+
+        if (_isAdmin)
+            await LoadAdminOverviewAsync();
+        else
+            await LoadDashboardAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_isLoading && _shouldRenderChart)
+        if (!_isAdmin && !_isLoading && _shouldRenderChart)
         {
             _shouldRenderChart = false;
             await DrawChartAsync();
@@ -320,12 +540,25 @@
         await task;
     }
 
+    private async Task DetermineRoleAsync()
+    {
+        try
+        {
+            var profile = await WithTimeoutAsync(ProfileService.GetMyProfileAsync(), OperationTimeout);
+            _isAdmin = profile != null && string.Equals(profile.Role, "admin", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            _isAdmin = false;
+        }
+    }
+
     private void HandleCurrencyChanged()
     {
         _ = InvokeAsync(async () =>
         {
             StateHasChanged();
-            if (!_isLoading)
+            if (!_isLoading && !_isAdmin)
             {
                 await DrawChartAsync();
             }
@@ -334,6 +567,9 @@
 
     private void HandleAutoRefreshCompleted()
     {
+        if (_isAdmin)
+            return;
+
         _ = InvokeAsync(async () =>
         {
             await LoadDashboardAsync();
@@ -374,6 +610,113 @@
         _selectedItemFilter = selected;
         await DrawChartAsync();
     }
+
+    // ---------- Admin overview ----------
+
+    private async Task LoadAdminOverviewAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var usersTask = SupabaseClient
+                .From<AdminDashProfileRow>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+
+            var itemsTask = SupabaseClient
+                .From<ItemModel>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+
+            var tradesTask = SupabaseClient
+                .From<TradeModel>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+
+            await WithTimeoutAsync(Task.WhenAll(usersTask, itemsTask, tradesTask), OperationTimeout);
+
+            _adminUsers = usersTask.Result.Models;
+            _adminItems = itemsTask.Result.Models;
+            _adminTrades = tradesTask.Result.Models;
+
+            BuildAdminFeed();
+        }
+        catch (Exception ex)
+        {
+            var msg = ex is TimeoutException ? "Connection took too long. Please retry." : ex.Message;
+            Snackbar.Add($"Error loading platform overview: {msg}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void BuildAdminFeed()
+    {
+        var feed = new List<AdminFeedRow>();
+
+        foreach (var u in _adminUsers.OrderByDescending(x => x.CreatedAt).Take(5))
+        {
+            feed.Add(new AdminFeedRow(
+                u.CreatedAt,
+                "New user",
+                $"@{u.Username} joined as {(u.Role ?? "buyer").ToLowerInvariant()}",
+                string.IsNullOrWhiteSpace(u.Location) ? "No location set" : u.Location!,
+                "#38BDF8",
+                null));
+        }
+
+        foreach (var i in _adminItems.OrderByDescending(x => x.CreatedAt ?? DateTimeOffset.MinValue).Take(5))
+        {
+            var owner = _adminUsers.FirstOrDefault(u => u.UserId == i.UserId)?.Username ?? "collector";
+            var status = (i.Status ?? "DRAFT").ToUpperInvariant();
+
+            feed.Add(new AdminFeedRow(
+                i.CreatedAt ?? DateTimeOffset.MinValue,
+                "New item",
+                $"@{owner} added \"{i.Title}\"",
+                $"{(string.IsNullOrWhiteSpace(i.Category) ? "Other" : i.Category)} · {status}",
+                status == "AVAILABLE" ? "#10B981" : "#E2B857",
+                i.ImageUrl));
+        }
+
+        foreach (var t in _adminTrades.OrderByDescending(x => x.CreatedAt ?? DateTimeOffset.MinValue).Take(5))
+        {
+            var proposer = _adminUsers.FirstOrDefault(u => u.UserId == t.ProposerId)?.Username ?? "buyer";
+            var receiver = _adminUsers.FirstOrDefault(u => u.UserId == t.ReceiverId)?.Username ?? "seller";
+            var status = (t.Status ?? "PENDING").ToUpperInvariant();
+
+            feed.Add(new AdminFeedRow(
+                t.CreatedAt ?? DateTimeOffset.MinValue,
+                "Trade",
+                $"@{proposer} → @{receiver}",
+                $"{status}{(string.IsNullOrWhiteSpace(t.MeetupLocation) ? "" : " · " + t.MeetupLocation)}",
+                "#E2B857",
+                null));
+        }
+
+        _adminFeed = feed
+            .OrderByDescending(f => f.When)
+            .Take(8)
+            .ToList();
+    }
+
+    private static string TimeAgo(DateTimeOffset when)
+    {
+        if (when == DateTimeOffset.MinValue)
+            return string.Empty;
+
+        var span = DateTimeOffset.UtcNow - when;
+        if (span.TotalMinutes < 1) return "Just now";
+        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} min ago";
+        if (span.TotalDays < 1) return $"{(int)span.TotalHours} hr ago";
+        if (span.TotalDays < 2) return "Yesterday";
+        if (span.TotalDays < 30) return $"{(int)span.TotalDays} days ago";
+        return when.ToLocalTime().ToString("MMM d, yyyy");
+    }
+
+    // ---------- Collector dashboard ----------
 
     private async Task LoadDashboardAsync()
     {

@@ -305,18 +305,22 @@
                     <MudNavMenu Class="px-2 mt-1 vault-drawer-nav" @onclick="CloseDrawerOnMobile">
                         <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8;">DASHBOARD</MudNavLink>
                         <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8;">MARKETPLACE</MudNavLink>
-                        @if (SupabaseClient.Auth.CurrentUser != null)
-                        {
-                            <MudNavLink Href="/Trades" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.SwapHoriz" Style="color: #94A3B8;">TRADE PROPOSALS</MudNavLink>
-                        }
-                        <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8;">WISHLIST</MudNavLink>
 
-                        @if (SupabaseClient.Auth.CurrentUser != null)
+                        @if (!IsAdmin)
                         {
-                            <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset">PORTFOLIO</MudNavLink>
-                        }
+                            if (SupabaseClient.Auth.CurrentUser != null)
+                            {
+                                <MudNavLink Href="/Trades" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.SwapHoriz" Style="color: #94A3B8;">TRADE PROPOSALS</MudNavLink>
+                            }
 
-                        @if (string.Equals(_role, "admin", StringComparison.OrdinalIgnoreCase))
+                            <MudNavLink Href="/Wishlist" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.FavoriteBorder" Style="color: #94A3B8;">WISHLIST</MudNavLink>
+
+                            if (SupabaseClient.Auth.CurrentUser != null)
+                            {
+                                <MudNavLink Href="/Portfolio" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.WebAsset">PORTFOLIO</MudNavLink>
+                            }
+                        }
+                        else
                         {
                             <MudNavLink Href="/Admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857;">ADMIN</MudNavLink>
                         }
@@ -425,6 +429,20 @@
         _ => "role-buyer"
     };
 
+    // Admins are moderator-only: collector pages are hidden from the sidebar and blocked by URL.
+    private static readonly string[] AdminBlockedRoutes = { "/trades", "/wishlist", "/portfolio" };
+
+    private bool IsAdmin => string.Equals(_role, "admin", StringComparison.OrdinalIgnoreCase);
+
+    private void RedirectAdminIfOnCollectorPage()
+    {
+        if (!IsAdmin) return;
+
+        var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant();
+        if (AdminBlockedRoutes.Any(r => path == r || path.StartsWith(r + "/")))
+            Navigation.NavigateTo("/Admin");
+    }
+
     protected override async Task OnInitializedAsync()
     {
         Currency.CurrencyChanged += HandleCurrencyChanged;
@@ -469,6 +487,7 @@
     protected override void OnParametersSet()
     {
         _errorBoundary?.Recover();
+        RedirectAdminIfOnCollectorPage();
     }
 
     private void CloseDrawerOnMobile()
@@ -512,6 +531,7 @@
                 _avatarUrl = profile.AvatarUrl;
                 _role = string.IsNullOrWhiteSpace(profile.Role) ? "buyer" : profile.Role.Trim().ToLowerInvariant();
                 _canListItems = _role is "seller" or "admin";
+                RedirectAdminIfOnCollectorPage();
             }
         }
         catch

@@ -8,10 +8,12 @@
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
 @inject PortfolioService PortfolioService
+@inject ProfileService ProfileService
 @inject CurrencyService Currency
 @inject PriceAutoRefreshService AutoRefresh
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject WishlistService Wishlist
 @inject IJSRuntime JS
 @implements IDisposable
@@ -291,16 +293,19 @@
                 <MudSelectItem Value="@("Other")">Other</MudSelectItem>
             </MudSelect>
 
-            <button type="button"
-                    @onclick="ToggleIncludeOwnListings"
-                    class="btn-custom-secondary btn-sm"
-                    style="@(_includeOwnListings ? "border-color: #E2B857; color: #E2B857;" : "")">
-                @(_includeOwnListings ? "Showing Own Items" : "Hide Own Items")
-            </button>
+            @if (!_isAdmin)
+            {
+                <button type="button"
+                        @onclick="ToggleIncludeOwnListings"
+                        class="btn-custom-secondary btn-sm"
+                        style="@(_includeOwnListings ? "border-color: #E2B857; color: #E2B857;" : "")">
+                    @(_includeOwnListings ? "Showing Own Items" : "Hide Own Items")
+                </button>
 
-            <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="btn-custom-secondary btn-sm">
-                Trade Proposals
-            </button>
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="btn-custom-secondary btn-sm">
+                    Trade Proposals
+                </button>
+            }
 
             <button type="button" @onclick="LoadMarketplace" class="btn-custom-secondary btn-sm">
                 Refresh
@@ -320,7 +325,14 @@
         <div class="metric-card" style="text-align: center; padding: 3.5rem 1.5rem;">
             <div style="color: #94A3B8; font-size: 1rem; font-weight: 700; margin-bottom: 8px;">No marketplace listings found</div>
             <div style="color: #64748b; font-size: 0.84rem;">
-                Try clearing your search filters, enabling "Showing Own Items" to see your listed items, or mark an item as Available in Portfolio.
+                @if (_isAdmin)
+                {
+                    <text>There are no active listings matching your search right now. Try clearing the search or category filter.</text>
+                }
+                else
+                {
+                    <text>Try clearing your search filters, enabling "Showing Own Items" to see your listed items, or mark an item as Available in Portfolio.</text>
+                }
             </div>
         </div>
     }
@@ -352,10 +364,13 @@
                             @(string.IsNullOrWhiteSpace(item.Category) ? "Other" : item.Category)
                         </span>
 
-                        <MudIconButton Icon="@(isWished ? Icons.Material.Filled.Favorite : Icons.Material.Filled.FavoriteBorder)"
-                                       Size="Size.Small"
-                                       OnClick="@(() => ToggleWishlist(item, seller))"
-                                       Style="@heartStyle" />
+                        @if (!_isAdmin)
+                        {
+                            <MudIconButton Icon="@(isWished ? Icons.Material.Filled.Favorite : Icons.Material.Filled.FavoriteBorder)"
+                                           Size="Size.Small"
+                                           OnClick="@(() => ToggleWishlist(item, seller))"
+                                           Style="@heartStyle" />
+                        }
                     </div>
 
                     <div style="padding: 1.15rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
@@ -402,7 +417,17 @@
                                 </div>
                             </div>
 
-                            @if (isOwnItem)
+                            @if (_isAdmin)
+                            {
+                                <button type="button"
+                                        disabled="@(_removingItemId.HasValue)"
+                                        @onclick="@(() => RemoveListingAsAdminAsync(item))"
+                                        class="btn-custom-secondary btn-sm"
+                                        style="width: 100%; justify-content: center; border-color: #E2B857; color: #E2B857; font-weight: 600;">
+                                    @(_removingItemId == item.Id ? "Removing..." : "Remove from Market")
+                                </button>
+                            }
+                            else if (isOwnItem)
                             {
                                 <button type="button"
                                         class="btn-custom-secondary btn-sm"
@@ -437,7 +462,7 @@
 </div>
 
 <!-- Buyer <-> Seller Item Chat Modal -->
-@if (_showChatModal && _chatItem != null && _currentUserId.HasValue && _chatItem.UserId != _currentUserId.Value)
+@if (!_isAdmin && _showChatModal && _chatItem != null && _currentUserId.HasValue && _chatItem.UserId != _currentUserId.Value)
 {
     <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1600; display: flex; align-items: center; justify-content: center; padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;">
         <div class="auth-card" style="max-width: 460px; width: 100%; max-height: 88dvh; overflow-y: auto; padding: 20px !important;">
@@ -460,7 +485,7 @@
 }
 
 <!-- Propose Trade / Cash Meetup Modal -->
-@if (_showTradeModal && _targetItem != null)
+@if (!_isAdmin && _showTradeModal && _targetItem != null)
 {
     <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;">
         <div class="auth-card" style="max-width: 520px; width: 100%; max-height: 88dvh; overflow-y: auto; padding: 22px !important;">
@@ -755,6 +780,10 @@
     private string _searchQuery = string.Empty;
     private string _selectedCategory = "All";
 
+    // Admins are moderator-only: they browse and remove listings, but don't trade, message, or wishlist.
+    private bool _isAdmin = false;
+    private Guid? _removingItemId;
+
     private Guid? _currentUserId;
     private List<ItemModel> _allAvailableItems = new();
     private List<ItemModel> _myPortfolioItems = new();
@@ -805,7 +834,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_showTradeModal && _shouldInitMap)
+        if (!_isAdmin && _showTradeModal && _shouldInitMap)
         {
             _shouldInitMap = false;
             try
@@ -846,8 +875,60 @@
         await task;
     }
 
+    // Shows a confirm/cancel dialog. Returns true only if the admin clicks the confirm button.
+    // (Cancel, Esc, and clicking outside the dialog all return false.)
+    private async Task<bool> ConfirmAsync(string title, string message, string yesText)
+    {
+        bool? result = await DialogService.ShowMessageBoxAsync(
+            title,
+            message,
+            yesText: yesText,
+            cancelText: "Cancel");
+
+        return result == true;
+    }
+
+    // ---------- Admin moderation ----------
+
+    private async Task RemoveListingAsAdminAsync(ItemModel item)
+    {
+        if (!_isAdmin || _removingItemId.HasValue)
+            return;
+
+        if (!await ConfirmAsync(
+                "Remove from Marketplace?",
+                $"\"{item.Title}\" will be removed from the Marketplace. It will stay in the seller's portfolio as a draft.",
+                "Remove"))
+            return;
+
+        _removingItemId = item.Id;
+        try
+        {
+            await WithTimeoutAsync(SupabaseClient.Rpc("admin_delist_item", new Dictionary<string, object>
+            {
+                ["p_item"] = item.Id
+            }), OperationTimeout);
+
+            _allAvailableItems.RemoveAll(i => i.Id == item.Id);
+            Snackbar.Add($"Removed \"{item.Title}\" from Marketplace (kept in portfolio).", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to remove from Marketplace: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _removingItemId = null;
+        }
+    }
+
+    // ---------- Collector actions ----------
+
     private void OpenItemChat(ItemModel item, PublicSellerProfileModel? seller)
     {
+        if (_isAdmin)
+            return;
+
         if (!_currentUserId.HasValue)
         {
             Snackbar.Add("Please sign in to message the seller.", Severity.Warning);
@@ -1073,6 +1154,21 @@
                 ? parsedId
                 : null;
 
+            // Find out whether the signed-in user is an admin (moderator view).
+            _isAdmin = false;
+            if (_currentUserId.HasValue)
+            {
+                try
+                {
+                    var myProfile = await WithTimeoutAsync(ProfileService.GetMyProfileAsync(), OperationTimeout);
+                    _isAdmin = myProfile != null && string.Equals(myProfile.Role, "admin", StringComparison.OrdinalIgnoreCase);
+                }
+                catch
+                {
+                    _isAdmin = false;
+                }
+            }
+
             var itemsTask = SupabaseClient
                 .From<ItemModel>()
                 .Where(x => x.Status == "AVAILABLE")
@@ -1088,7 +1184,7 @@
             _allAvailableItems = itemsTask.Result.Models;
             _profilesById = profilesTask.Result.Models.ToDictionary(p => p.UserId, p => p);
 
-            if (_currentUserId.HasValue)
+            if (_currentUserId.HasValue && !_isAdmin)
             {
                 var portfolioItems = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(_currentUserId.Value), OperationTimeout);
                 _myPortfolioItems = (portfolioItems ?? new List<ItemModel>())
@@ -1112,6 +1208,9 @@
 
     private void ToggleWishlist(ItemModel item, PublicSellerProfileModel? seller)
     {
+        if (_isAdmin)
+            return;
+
         var added = Wishlist.ToggleMarketplaceItem(item, seller?.Username, seller?.Location);
         Snackbar.Add(
             added ? $"{item.Title} added to your wishlist." : $"{item.Title} removed from your wishlist.",
@@ -1120,6 +1219,9 @@
 
     private async Task OpenTradeModal(ItemModel item)
     {
+        if (_isAdmin)
+            return;
+
         if (SupabaseClient.Auth.CurrentUser == null)
         {
             Snackbar.Add("Please sign in to propose a meetup trade or cash purchase.", Severity.Warning);
@@ -1195,7 +1297,7 @@
 
     private async Task SubmitTradeProposal()
     {
-        if (_targetItem == null || _isSubmittingTrade) return;
+        if (_isAdmin || _targetItem == null || _isSubmittingTrade) return;
 
         if (_proposalMode == "TRADE" && !_selectedOfferItemIds.Any())
         {

@@ -9,6 +9,7 @@
 @inject CurrencyService Currency
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @implements IDisposable
 
 <style>
@@ -99,7 +100,7 @@
 
 <div class="vault-page-root admin-page-root">
     <div class="vault-page-header">
-        <h1 class="vault-page-title">Admin Control Panel</h1>
+        <h1 class="vault-page-title">ADMIN CONTROL PANEL</h1>
 
         <div class="vault-page-actions">
             <button type="button"
@@ -206,10 +207,10 @@
                                    Margin="Margin.Dense"
                                    Class="custom-input admin-filter-input admin-role-filter"
                                    Style="background-color: #0B0F19;">
-                            <MudSelectItem Value="@("all")">All Roles</MudSelectItem>
-                            <MudSelectItem Value="@("buyer")">Buyer</MudSelectItem>
-                            <MudSelectItem Value="@("seller")">Seller</MudSelectItem>
-                            <MudSelectItem Value="@("admin")">Admin</MudSelectItem>
+                            <MudSelectItem Value="@("all")">ALL ROLES</MudSelectItem>
+                            <MudSelectItem Value="@("buyer")">BUYER</MudSelectItem>
+                            <MudSelectItem Value="@("seller")">SELLER</MudSelectItem>
+                            <MudSelectItem Value="@("admin")">ADMIN</MudSelectItem>
                         </MudSelect>
                     </div>
 
@@ -240,6 +241,7 @@
 
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <MudSelect T="string"
+                                               @key="@($"{usr.UserId}-{_roleSelectVersion}")"
                                                Value="@normalizedRole"
                                                ValueChanged="@(newRole => ChangeUserRoleAsync(usr.UserId, newRole))"
                                                Disabled="@(_isBusy || (isSelf && normalizedRole == "admin"))"
@@ -247,9 +249,9 @@
                                                Margin="Margin.Dense"
                                                Class="custom-input admin-filter-input admin-role-select"
                                                Style="background-color: #121214;">
-                                        <MudSelectItem Value="@("buyer")">buyer</MudSelectItem>
-                                        <MudSelectItem Value="@("seller")">seller</MudSelectItem>
-                                        <MudSelectItem Value="@("admin")">admin</MudSelectItem>
+                                        <MudSelectItem Value="@("buyer")">BUYER</MudSelectItem>
+                                        <MudSelectItem Value="@("seller")">SELLER</MudSelectItem>
+                                        <MudSelectItem Value="@("admin")">ADMIN</MudSelectItem>
                                     </MudSelect>
                                 </div>
                             </div>
@@ -389,6 +391,9 @@
     private string? _loadError;
     private Guid? _currentUserId;
 
+    // Bumped when a role change is cancelled/fails so the dropdown snaps back to the real role.
+    private int _roleSelectVersion = 0;
+
     private string _userSearch = string.Empty;
     private string _roleFilter = "all";
     private string _itemSearch = string.Empty;
@@ -444,6 +449,20 @@
         await task;
     }
 
+    // Shows a Yes/Cancel dialog. Returns true only if the admin clicks the confirm button.
+    // (Cancel, Esc, and clicking outside the dialog all return false.)
+    // If you're on MudBlazor 8+, change ShowMessageBox to ShowMessageBoxAsync.
+   private async Task<bool> ConfirmAsync(string title, string message, string yesText)
+    {
+        bool? result = await DialogService.ShowMessageBoxAsync(
+            title,
+            message,
+            yesText: yesText,
+            cancelText: "Cancel");
+
+        return result == true;
+    }
+
     private async Task LoadAdminDataAsync()
     {
         _isLoading = true;
@@ -494,6 +513,19 @@
     private async Task ChangeUserRoleAsync(Guid targetUserId, string newRole)
     {
         if (_isBusy) return;
+
+        var row = _users.FirstOrDefault(u => u.UserId == targetUserId);
+        var name = row?.Username ?? "this user";
+
+        if (!await ConfirmAsync(
+                "Change user role?",
+                $"Change @{name}'s role to \"{newRole}\"?",
+                "Change Role"))
+        {
+            _roleSelectVersion++; // forces the dropdown to snap back to the old role
+            return;
+        }
+
         _isBusy = true;
         try
         {
@@ -503,7 +535,6 @@
                 ["p_role"] = newRole
             }), OperationTimeout);
 
-            var row = _users.FirstOrDefault(u => u.UserId == targetUserId);
             if (row != null)
                 row.Role = newRole;
 
@@ -512,6 +543,7 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Role update failed: {ex.Message}", Severity.Error);
+            _roleSelectVersion++;
         }
         finally
         {
@@ -522,6 +554,13 @@
     private async Task DelistItemAsAdminAsync(Guid itemId, string title)
     {
         if (_isBusy) return;
+
+        if (!await ConfirmAsync(
+                "Remove from Marketplace?",
+                $"\"{title}\" will be removed from the Marketplace. It will stay in the seller's portfolio as a draft.",
+                "Remove"))
+            return;
+
         _isBusy = true;
         try
         {
@@ -549,6 +588,17 @@
     private async Task DeleteTradeAsAdminAsync(Guid tradeId)
     {
         if (_isBusy) return;
+
+        var tr = _allTrades.FirstOrDefault(t => t.Id == tradeId);
+        var proposer = _users.FirstOrDefault(u => u.UserId == tr?.ProposerId)?.Username ?? "Buyer";
+        var receiver = _users.FirstOrDefault(u => u.UserId == tr?.ReceiverId)?.Username ?? "Seller";
+
+        if (!await ConfirmAsync(
+                "Delete trade record?",
+                $"The trade between @{proposer} and @{receiver} will be permanently deleted. This can't be undone.",
+                "Delete"))
+            return;
+
         _isBusy = true;
         try
         {
@@ -573,6 +623,13 @@
     private async Task RunCleanupAsync()
     {
         if (_isBusy) return;
+
+        if (!await ConfirmAsync(
+                "Run cleanup?",
+                "This will permanently delete declined trade offers older than 30 minutes. This can't be undone.",
+                "Run Cleanup"))
+            return;
+
         _isBusy = true;
         try
         {

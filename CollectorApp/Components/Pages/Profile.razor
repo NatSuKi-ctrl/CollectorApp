@@ -305,16 +305,20 @@
                                 <MudTextField T="string" @bind-Value="_editBio" Label="Bio"
                                               Lines="3" MaxLength="300" Variant="Variant.Outlined" />
                             </MudItem>
-                            <MudItem xs="12">
-                                <MudSelect T="string" Label="Favorite categories" MultiSelection="true"
-                                           @bind-SelectedValues="_editFavorites"
-                                           Variant="Variant.Outlined">
-                                    @foreach (var category in _allCategories)
-                                    {
-                                        <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
-                                    }
-                                </MudSelect>
-                            </MudItem>
+
+                            @if (!IsAdmin)
+                            {
+                                <MudItem xs="12">
+                                    <MudSelect T="string" Label="Favorite categories" MultiSelection="true"
+                                               @bind-SelectedValues="_editFavorites"
+                                               Variant="Variant.Outlined">
+                                        @foreach (var category in _allCategories)
+                                        {
+                                            <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                </MudItem>
+                            }
                         </MudGrid>
                         <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
                             <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none; min-height: 40px;">Cancel</MudButton>
@@ -327,156 +331,127 @@
                 </MudPaper>
             }
 
-            <!-- Admin role management -->
-            @if (string.Equals(_profile.Role, "admin", StringComparison.OrdinalIgnoreCase))
+            @if (!IsAdmin)
             {
-                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                    <MudText Typo="Typo.h6" Class="vault-section-title" Style="color: #E2B857; margin-bottom: 8px;">Admin Role Management</MudText>
-                    <MudText Typo="Typo.caption" Style="color: #94A3B8; display: block; margin-bottom: 12px;">
-                        Assign buyer, seller, or admin roles by user ID.
-                    </MudText>
-                    <MudGrid Spacing="2" AlignItems="AlignItems.Center">
-                        <MudItem xs="12" sm="6">
-                            <MudTextField T="string" @bind-Value="_adminTargetUserId" Label="Target User UUID" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                        </MudItem>
-                        <MudItem xs="12" sm="3">
-                            <MudSelect T="string" @bind-Value="_adminTargetRole" Label="Role" Variant="Variant.Outlined" Margin="Margin.Dense">
-                                <MudSelectItem Value="@("buyer")">buyer</MudSelectItem>
-                                <MudSelectItem Value="@("seller")">seller</MudSelectItem>
-                                <MudSelectItem Value="@("admin")">admin</MudSelectItem>
-                            </MudSelect>
-                        </MudItem>
-                        <MudItem xs="12" sm="3">
-                            <MudButton Variant="Variant.Filled"
-                                       FullWidth="true"
-                                       OnClick="HandleAdminSetRole"
-                                       Disabled="@_isUpdatingAdminRole"
-                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; min-height: 40px;">
-                                @(_isUpdatingAdminRole ? "Updating..." : "Update role")
-                            </MudButton>
-                        </MudItem>
-                    </MudGrid>
-                </MudPaper>
-            }
-
-            <!-- Collection stats -->
-            <MudGrid Spacing="3">
-                @foreach (var stat in Stats)
-                {
-                    <MudItem xs="6" sm="6" md="3">
-                        <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                            <div class="vault-metric-label">@stat.Label</div>
-                            <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@stat.Value</div>
-                        </MudPaper>
-                    </MudItem>
-                }
-            </MudGrid>
-
-            <!-- Recent activity -->
-            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
-                    <MudText Typo="Typo.h6" Class="vault-section-title">Recent Activity</MudText>
-
-                    <button type="button" class="activity-refresh" title="Refresh" @onclick="LoadActivityAsync" disabled="@_isLoadingActivity">
-                        <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
-                    </button>
-                </div>
-
-                <div class="activity-filters">
-                    @foreach (var filter in ActivityFilters)
+                <!-- Collection stats -->
+                <MudGrid Spacing="3">
+                    @foreach (var stat in Stats)
                     {
-                        <button type="button"
-                                class="activity-chip @(_activityFilter == filter ? "active" : "")"
-                                @onclick="() => SetFilter(filter)">
-                            @filter
-                            <span class="activity-chip-count">@CountFor(filter)</span>
-                        </button>
+                        <MudItem xs="6" sm="6" md="3">
+                            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                                <div class="vault-metric-label">@stat.Label</div>
+                                <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@stat.Value</div>
+                            </MudPaper>
+                        </MudItem>
                     }
-                </div>
+                </MudGrid>
 
-                @if (_isLoadingActivity && _activity.Count == 0)
-                {
-                    <div style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2rem 0;">
-                        <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
-                        <span style="color: #94A3B8; font-size: 0.78rem;">Loading activity...</span>
+                <!-- Recent activity -->
+                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
+                        <MudText Typo="Typo.h6" Class="vault-section-title">Recent Activity</MudText>
+
+                        <button type="button" class="activity-refresh" title="Refresh" @onclick="LoadActivityAsync" disabled="@_isLoadingActivity">
+                            <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                        </button>
                     </div>
-                }
-                else
-                {
-                    var filtered = FilterEntries(_activityFilter).ToList();
-                    var visible = filtered.Take(_visibleActivity).ToList();
 
-                    if (filtered.Count == 0)
+                    <div class="activity-filters">
+                        @foreach (var filter in ActivityFilters)
+                        {
+                            <button type="button"
+                                    class="activity-chip @(_activityFilter == filter ? "active" : "")"
+                                    @onclick="() => SetFilter(filter)">
+                                @filter
+                                <span class="activity-chip-count">@CountFor(filter)</span>
+                            </button>
+                        }
+                    </div>
+
+                    @if (_isLoadingActivity && _activity.Count == 0)
                     {
-                        <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
-                            @(_activityFilter == "All"
-                                ? "Nothing yet. Add an item in your Portfolio to see it here."
-                                : $"No {_activityFilter.ToLowerInvariant()} activity yet.")
-                        </MudText>
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2rem 0;">
+                            <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
+                            <span style="color: #94A3B8; font-size: 0.78rem;">Loading activity...</span>
+                        </div>
                     }
                     else
                     {
-                        @foreach (var group in visible.GroupBy(e => DayLabel(e.When)))
+                        var filtered = FilterEntries(_activityFilter).ToList();
+                        var visible = filtered.Take(_visibleActivity).ToList();
+
+                        if (filtered.Count == 0)
                         {
-                            <div class="activity-day">@group.Key</div>
-
-                            @foreach (var entry in group)
+                            <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
+                                @(_activityFilter == "All"
+                                    ? "Nothing yet. Add an item in your Portfolio to see it here."
+                                    : $"No {_activityFilter.ToLowerInvariant()} activity yet.")
+                            </MudText>
+                        }
+                        else
+                        {
+                            @foreach (var group in visible.GroupBy(e => DayLabel(e.When)))
                             {
-                                var color = KindColor(entry.Kind);
-                                var subLine = SubLine(entry);
+                                <div class="activity-day">@group.Key</div>
 
-                                <div class="activity-row">
-                                    <div class="activity-thumb">
-                                        @if (!string.IsNullOrWhiteSpace(entry.ImageUrl))
-                                        {
-                                            <img src="@entry.ImageUrl" alt="" />
-                                        }
-                                        else
-                                        {
-                                            <div class="tile">
-                                                <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Style="color: #475569;" />
-                                            </div>
-                                        }
+                                @foreach (var entry in group)
+                                {
+                                    var color = KindColor(entry.Kind);
+                                    var subLine = SubLine(entry);
 
-                                        <span class="activity-kind" style="@($"background: {color};")">
-                                            <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
-                                        </span>
+                                    <div class="activity-row">
+                                        <div class="activity-thumb">
+                                            @if (!string.IsNullOrWhiteSpace(entry.ImageUrl))
+                                            {
+                                                <img src="@entry.ImageUrl" alt="" />
+                                            }
+                                            else
+                                            {
+                                                <div class="tile">
+                                                    <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Style="color: #475569;" />
+                                                </div>
+                                            }
+
+                                            <span class="activity-kind" style="@($"background: {color};")">
+                                                <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
+                                            </span>
+                                        </div>
+
+                                        <div class="activity-main">
+                                            <div class="activity-headline">@Headline(entry)</div>
+
+                                            @if (!string.IsNullOrWhiteSpace(subLine))
+                                            {
+                                                <div class="activity-sub">@subLine</div>
+                                            }
+                                        </div>
+
+                                        <div class="activity-side">
+                                            <span class="activity-time">@TimeAgo(entry.When)</span>
+
+                                            @if (entry.Kind == ActivityKind.Trade)
+                                            {
+                                                <span style="@TradeBadgeStyle(entry.TradeStatus)">@TradeStatusLabel(entry.TradeStatus)</span>
+                                            }
+                                        </div>
                                     </div>
+                                }
+                            }
 
-                                    <div class="activity-main">
-                                        <div class="activity-headline">@Headline(entry)</div>
-
-                                        @if (!string.IsNullOrWhiteSpace(subLine))
-                                        {
-                                            <div class="activity-sub">@subLine</div>
-                                        }
-                                    </div>
-
-                                    <div class="activity-side">
-                                        <span class="activity-time">@TimeAgo(entry.When)</span>
-
-                                        @if (entry.Kind == ActivityKind.Trade)
-                                        {
-                                            <span style="@TradeBadgeStyle(entry.TradeStatus)">@TradeStatusLabel(entry.TradeStatus)</span>
-                                        }
-                                    </div>
+                            @if (filtered.Count > _visibleActivity)
+                            {
+                                <div style="display: flex; justify-content: center; padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 4px;">
+                                    <MudButton Variant="Variant.Outlined"
+                                               OnClick="ShowMore"
+                                               Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
+                                        Show more (@(filtered.Count - _visibleActivity))
+                                    </MudButton>
                                 </div>
                             }
                         }
-
-                        @if (filtered.Count > _visibleActivity)
-                        {
-                            <div style="display: flex; justify-content: center; padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 4px;">
-                                <MudButton Variant="Variant.Outlined"
-                                           OnClick="ShowMore"
-                                           Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
-                                    Show more (@(filtered.Count - _visibleActivity))
-                                </MudButton>
-                            </div>
-                        }
                     }
-                }
-            </MudPaper>
+                </MudPaper>
+            }
         }
     </MudStack>
 </div>
@@ -489,7 +464,7 @@
     private static readonly string[] _allCategories =
         { "Toys", "Figures", "Plushies", "Cards", "VideoGames", "Comics", "Other" };
 
-        private static readonly string[] ActivityFilters = { "All", "Items", "Trades" };
+    private static readonly string[] ActivityFilters = { "All", "Items", "Trades" };
 
     private ProfileData? _profile;
     private ProfileStats _stats = new();
@@ -497,7 +472,6 @@
     private bool _isEditing;
     private bool _isSaving;
     private bool _isUpgradingRole;
-    private bool _isUpdatingAdminRole;
     private bool _disposed;
     private MudForm? _form;
 
@@ -512,13 +486,13 @@
     private string _editBio = string.Empty;
     private IReadOnlyCollection<string> _editFavorites = new HashSet<string>();
 
-    private string _adminTargetUserId = string.Empty;
-    private string _adminTargetRole = "seller";
-
     private byte[]? _pickedBytes;
     private string? _pickedExtension;
     private string? _pickedPreview;
     private bool _removePhoto;
+
+    // Admins are moderator-only: no collection stats or activity feed on their profile.
+    private bool IsAdmin => string.Equals(_profile?.Role, "admin", StringComparison.OrdinalIgnoreCase);
 
     private string Initial =>
         string.IsNullOrWhiteSpace(_profile?.Username) ? "C" : _profile!.Username[0].ToString().ToUpperInvariant();
@@ -540,7 +514,9 @@
         await LoadAll();
 
         // The activity feed loads in the background so the profile shows right away.
-        _ = LoadActivityAsync();
+        // Admins don't have collector activity, so skip it for them.
+        if (!IsAdmin)
+            _ = LoadActivityAsync();
     }
 
     private void HandleCurrencyChanged()
@@ -601,7 +577,7 @@
         _isLoadingActivity = true;
         try
         {
-                _activity = (await WithTimeoutAsync(ProfileService.GetMyActivityAsync(), ActivityTimeout)
+            _activity = (await WithTimeoutAsync(ProfileService.GetMyActivityAsync(), ActivityTimeout)
                 ?? new List<ActivityEntry>())
                 .Where(e => e.Kind != ActivityKind.PriceUp && e.Kind != ActivityKind.PriceDown)
                 .ToList();
@@ -778,45 +754,6 @@
         finally
         {
             _isUpgradingRole = false;
-        }
-    }
-
-    private async Task HandleAdminSetRole()
-    {
-        if (_isUpdatingAdminRole)
-            return;
-
-        if (!Guid.TryParse(_adminTargetUserId.Trim(), out var targetId))
-        {
-            Snackbar.Add("Enter a valid target user UUID.", Severity.Warning);
-            return;
-        }
-
-        _isUpdatingAdminRole = true;
-        try
-        {
-            var (success, error) = await WithTimeoutAsync(ProfileService.AdminSetUserRoleAsync(targetId, _adminTargetRole), OperationTimeout);
-            if (!success)
-            {
-                Snackbar.Add(error ?? "Could not update user role.", Severity.Error);
-                return;
-            }
-
-            if (_profile is not null && _profile.UserId == targetId)
-            {
-                _profile.Role = _adminTargetRole;
-                _profile = await WithTimeoutAsync(ProfileService.GetMyProfileAsync(), OperationTimeout);
-            }
-
-            Snackbar.Add($"Updated role to '{_adminTargetRole}'.", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Role update failed: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _isUpdatingAdminRole = false;
         }
     }
 

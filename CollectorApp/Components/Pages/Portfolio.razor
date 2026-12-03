@@ -70,6 +70,12 @@
     .portfolio-category-select .mud-input-adornment {
         align-self: center !important;
     }
+
+    /* Make the confirmation button red in delete message boxes */
+    .mud-message-box .mud-dialog-actions button:last-child {
+        color: #EF4444 !important;
+        font-weight: 700;
+    }
 </style>
 
 <div class="vault-page-root">
@@ -648,22 +654,37 @@
 
     private async Task RemoveItem(ItemModel item)
     {
-        try
+        var options = new DialogOptions
         {
-            var success = await WithTimeoutAsync(PortfolioService.DeleteItemAsync(item.Id), OperationTimeout);
-            if (success)
-            {
-                Snackbar.Add("Item deleted!", Severity.Success);
-                await LoadItems();
-            }
-            else
-            {
-                Snackbar.Add("Failed to delete item.", Severity.Error);
-            }
-        }
-        catch (Exception ex)
+            CloseOnEscapeKey = true
+        };
+
+        bool? confirm = await DialogService.ShowMessageBoxAsync(
+            "Delete Item",
+            (MarkupString)$"Are you sure you want to delete <b>\"{item.Title}\"</b>? This action cannot be undone.",
+            yesText: "Delete",
+            cancelText: "Cancel",
+            options: options);
+
+        if (confirm == true)
         {
-            Snackbar.Add($"Error deleting item: {ex.Message}", Severity.Error);
+            try
+            {
+                var success = await WithTimeoutAsync(PortfolioService.DeleteItemAsync(item.Id), OperationTimeout);
+                if (success)
+                {
+                    Snackbar.Add("Item deleted!", Severity.Success);
+                    await LoadItems();
+                }
+                else
+                {
+                    Snackbar.Add("Failed to delete item.", Severity.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error deleting item: {ex.Message}", Severity.Error);
+            }
         }
     }
 }
