@@ -250,6 +250,19 @@ public class ProfileService
         if (record is null)
             return null;
 
+        // If suspended by admin, sign them out immediately and block access
+        if (record.IsSuspended)
+        {
+            try
+            {
+                await _supabase.Auth.SignOut();
+            }
+            catch { }
+
+            _cachedRole = "buyer";
+            return null;
+        }
+
         _cachedRole = NormalizeRole(record.Role);
 
         return new ProfileData
@@ -309,16 +322,25 @@ public class ProfileService
 
     public async Task<(bool Success, string Role, string? Error)> BecomeSellerAsync()
     {
-        if (!IsSignedIn)
+        var user = _supabase.Auth.CurrentUser;
+        if (user?.Id is null)
             return (false, "buyer", "You're not signed in.");
+
+        var userId = Guid.Parse(user.Id);
 
         try
         {
-            var res = await _supabase.Rpc("become_seller", new Dictionary<string, object>());
-            var rawRole = res?.Content?.Trim().Trim('"');
-            _cachedRole = NormalizeRole(rawRole);
+            var response = await _supabase
+                .From<ProfileRecord>()
+                .Filter("user_id", Supabase.Postgrest.Constants.Operator.Equals, userId.ToString())
+                .Set(x => x.ApprovalStatus, "PENDING")
+                .Update();
+
+            if (response.Models.Count == 0)
+                return (false, CurrentRole, "Could not submit seller request.");
+
             RaiseProfileChanged();
-            return (true, _cachedRole, null);
+            return (true, CurrentRole, null);
         }
         catch (Exception ex)
         {
