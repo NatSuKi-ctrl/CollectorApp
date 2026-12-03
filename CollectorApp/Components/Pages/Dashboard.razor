@@ -683,14 +683,14 @@
                 i.ImageUrl));
         }
 
-        foreach (var t in _adminTrades.OrderByDescending(x => x.CreatedAt ?? DateTimeOffset.MinValue).Take(5))
+        foreach (var t in _adminTrades.OrderByDescending(x => x.CreatedAt).Take(5))
         {
             var proposer = _adminUsers.FirstOrDefault(u => u.UserId == t.ProposerId)?.Username ?? "buyer";
             var receiver = _adminUsers.FirstOrDefault(u => u.UserId == t.ReceiverId)?.Username ?? "seller";
             var status = (t.Status ?? "PENDING").ToUpperInvariant();
 
             feed.Add(new AdminFeedRow(
-                t.CreatedAt ?? DateTimeOffset.MinValue,
+                t.CreatedAt,
                 "Trade",
                 $"@{proposer} → @{receiver}",
                 $"{status}{(string.IsNullOrWhiteSpace(t.MeetupLocation) ? "" : " · " + t.MeetupLocation)}",

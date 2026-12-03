@@ -619,6 +619,7 @@
 
             var tradesRes = await WithTimeoutAsync(SupabaseClient
                 .From<TradeModel>()
+                .Select("id,proposer_id,receiver_id,meetup_location,meetup_time,status,created_at,cash_offer_amount")
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
                 .Get(), OperationTimeout);
 
@@ -805,6 +806,13 @@
                     </div>
 
                     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                        @if (hasCash)
+                        {
+                            <span style="padding: 4px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: 800; color: #E2B857; border: 1px solid rgba(226,184,87,0.5); background: rgba(226,184,87,0.14);">
+                                Cash: @FormatMoney(vm.CashOfferAmount)
+                            </span>
+                        }
+
                         <button type="button"
                                 @onclick="@(() => OpenChatModal(vm, isIncoming))"
                                 class="btn-custom-secondary btn-sm">

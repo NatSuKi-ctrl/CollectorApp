@@ -406,7 +406,7 @@
                                     </div>
                                     <div class="admin-row-meta">
                                         @(string.IsNullOrWhiteSpace(tr.MeetupLocation) ? "No meetup location" : tr.MeetupLocation)
-                                        @(tr.CreatedAt.HasValue ? $" · {tr.CreatedAt.Value.ToLocalTime():MMM d, yyyy h:mm tt}" : "")
+                                        @(tr.CreatedAt != default ? $" · {tr.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt}" : "")
                                     </div>
                                 </div>
 
