@@ -18,6 +18,8 @@ public class ProfileData
     public List<string> FavoriteCategories { get; set; } = new();
     public string Role { get; set; } = "buyer";
     public DateTime? MemberSince { get; set; }
+    public string ApprovalStatus { get; set; } = "APPROVED";
+    public bool IsSuspended { get; set; } = false;
 }
 
 public record RecentItem(string Title, DateTime? AddedAt);
@@ -92,6 +94,12 @@ public class ProfileRecord : BaseModel
 
     [Column("role")]
     public string Role { get; set; } = "buyer";
+
+    [Column("approval_status")]
+    public string? ApprovalStatus { get; set; } = "APPROVED";
+
+    [Column("is_suspended")]
+    public bool IsSuspended { get; set; } = false;
 
     [Column("created_at")]
     public DateTime? CreatedAt { get; set; }
@@ -254,7 +262,9 @@ public class ProfileService
             AvatarUrl = record.AvatarUrl ?? string.Empty,
             FavoriteCategories = record.FavoriteCategories ?? new List<string>(),
             Role = _cachedRole,
-            MemberSince = record.CreatedAt
+            MemberSince = record.CreatedAt,
+            ApprovalStatus = record.ApprovalStatus ?? "APPROVED",
+            IsSuspended = record.IsSuspended
         };
     }
 
