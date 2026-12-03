@@ -489,7 +489,12 @@
 {
     <div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;">
         <div class="auth-card" style="max-width: 520px; width: 100%; max-height: 88dvh; overflow-y: auto; padding: 22px !important;">
-            <h2 style="margin: 0 0 0.5rem 0; color: #fff; font-size: 1.2rem;">Propose Meetup</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 0.5rem;">
+                <h2 style="margin: 0; color: #fff; font-size: 1.2rem;">Propose Meetup</h2>
+                <button type="button" @onclick="CloseTradeModalAsync" class="btn-custom-secondary btn-sm">
+                    Close
+                </button>
+            </div>
             <p style="font-size: 0.8rem; color: #94A3B8; margin: 0 0 1.25rem 0;">
                 Requesting <strong style="color: #E2B857;">@_targetItem.Title</strong>
                 @(_targetItem.AskingPrice.HasValue ? $"({Currency.FormatUsd(_targetItem.AskingPrice)})" : "")
@@ -996,7 +1001,7 @@
         try
         {
             await Task.Delay(320, token);
-            if (!token.IsCancellationRequested)
+            if (!token.IsCancellationRequested && _showTradeModal)
             {
                 await RunPlaceSearchAsync();
             }
@@ -1006,6 +1011,9 @@
 
     private async Task OnPlaceSearchKeyDownAsync(KeyboardEventArgs e)
     {
+        if (e.Key == "Shift")
+            return;
+
         if (e.Key == "Enter")
         {
             await RunPlaceSearchAsync();
@@ -1015,7 +1023,7 @@
     private async Task RunPlaceSearchAsync()
     {
         var q = _placeSearchQuery.Trim();
-        if (q.Length < 2) return;
+        if (q.Length < 2 || !_showTradeModal) return;
 
         _isSearchingPlaces = true;
         try
@@ -1026,7 +1034,10 @@
                 _meetupLat,
                 _meetupLng).AsTask(), TimeSpan.FromSeconds(8));
 
-            _placeSuggestions = results ?? new List<PlaceSuggestion>();
+            if (_showTradeModal)
+            {
+                _placeSuggestions = results ?? new List<PlaceSuggestion>();
+            }
         }
         catch
         {
@@ -1035,7 +1046,10 @@
         finally
         {
             _isSearchingPlaces = false;
-            await InvokeAsync(StateHasChanged);
+            if (_showTradeModal)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 
@@ -1073,6 +1087,9 @@
     [JSInvokable]
     public async Task OnPinChanged(double lat, double lng, string address)
     {
+        if (!_showTradeModal)
+            return;
+
         _meetupLat = lat;
         _meetupLng = lng;
 
@@ -1125,6 +1142,7 @@
         _searchDebounceCts?.Dispose();
         _ = JS.InvokeVoidAsync("vaultMeetupMap.destroy", _meetupMapElementId);
         _mapDotNetRef?.Dispose();
+        _mapDotNetRef = null;
     }
 
     private void ToggleIncludeOwnListings()
@@ -1276,15 +1294,16 @@
 
     private async Task CloseTradeModalAsync()
     {
+        _showTradeModal = false;
+        _shouldInitMap = false;
+        _isSearchingPlaces = false;
+        _placeSuggestions.Clear();
+
         try
         {
             await JS.InvokeVoidAsync("vaultMeetupMap.destroy", _meetupMapElementId);
         }
         catch { }
-
-        _showTradeModal = false;
-        _shouldInitMap = false;
-        _placeSuggestions.Clear();
     }
 
     private void ToggleOfferItem(Guid itemId)
@@ -1317,7 +1336,6 @@
         if (!Currency.IsPhp)
             return decimal.Round(enteredAmount.Value, 2);
 
-        // Convert PHP input back to USD if CurrencyService exposes a rate property, otherwise keep entered value
         var rateProp = typeof(CurrencyService).GetProperty("UsdToPhpRate")
             ?? typeof(CurrencyService).GetProperty("ExchangeRate");
         if (rateProp != null)

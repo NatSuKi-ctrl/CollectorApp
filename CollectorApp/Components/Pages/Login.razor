@@ -1,5 +1,6 @@
 ﻿@page "/"
 @layout BlankLayout
+@using System.ComponentModel.DataAnnotations
 @using CollectorApp.Services
 @using MudBlazor
 @inject AuthService AuthService
@@ -34,6 +35,7 @@
                 <div class="form-group">
                     <label class="field-label">Email Address</label>
                     <MudTextField @bind-Value="loginModel.Email"
+                                  For="@(() => loginModel.Email)"
                                   Placeholder="Email"
                                   InputType="InputType.Email"
                                   Variant="Variant.Outlined"
@@ -47,6 +49,7 @@
                 <div class="form-group">
                     <label class="field-label">Password</label>
                     <MudTextField @bind-Value="loginModel.Password"
+                                  For="@(() => loginModel.Password)"
                                   Placeholder="Password"
                                   InputType="InputType.Password"
                                   Variant="Variant.Outlined"
@@ -57,7 +60,7 @@
                                   AdornmentIcon="@Icons.Material.Filled.Lock" />
                     <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
                         <button type="button"
-                                @onclick="OpenForgotPassword"
+                                @onclick="OpenChangePasswordMode"
                                 style="background: none; border: none; padding: 0; color: #FACC15; font-size: 0.78rem; font-weight: 600; cursor: pointer; text-decoration: none;">
                             Forgot Password?
                         </button>
@@ -90,45 +93,87 @@
         }
         else
         {
-            <!-- Forgot Password Heading -->
+            <!-- In-App Password Change Heading -->
             <div class="auth-subtitle">
-                <h2>Reset Password</h2>
-                <p>Enter your account email and we'll send a password reset link.</p>
+                <h2>Change Password</h2>
+                <p>Update your password directly in the app without using email links.</p>
             </div>
 
+            @if (SupabaseClient.Auth.CurrentUser == null)
+            {
+                <div class="form-group">
+                    <label class="field-label">Email Address</label>
+                    <MudTextField @bind-Value="_recoveryEmail"
+                                  Placeholder="Enter your email"
+                                  InputType="InputType.Email"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  FullWidth="true"
+                                  Class="custom-input"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Email" />
+                </div>
+
+                <div class="form-group">
+                    <label class="field-label">Current Password</label>
+                    <MudTextField @bind-Value="_currentPassword"
+                                  Placeholder="Enter your current password"
+                                  InputType="InputType.Password"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  FullWidth="true"
+                                  Class="custom-input"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.LockOpen" />
+                </div>
+            }
+
             <div class="form-group">
-                <label class="field-label">Email Address</label>
-                <MudTextField @bind-Value="_resetEmail"
-                              Placeholder="Enter your email"
-                              InputType="InputType.Email"
+                <label class="field-label">New Password</label>
+                <MudTextField @bind-Value="_newPassword"
+                              Placeholder="New password (min. 6 characters)"
+                              InputType="InputType.Password"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               FullWidth="true"
                               Class="custom-input"
                               Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Email" />
+                              AdornmentIcon="@Icons.Material.Filled.Lock" />
+            </div>
+
+            <div class="form-group">
+                <label class="field-label">Confirm New Password</label>
+                <MudTextField @bind-Value="_confirmNewPassword"
+                              Placeholder="Confirm new password"
+                              InputType="InputType.Password"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              FullWidth="true"
+                              Class="custom-input"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Lock" />
             </div>
 
             <MudButton ButtonType="ButtonType.Button"
                        FullWidth="true"
                        DisableElevation="true"
                        Class="glow-gold-button"
-                       Disabled="_isSendingReset"
-                       OnClick="HandleSendPasswordReset">
-                @if (_isSendingReset)
+                       Disabled="_isUpdatingPassword"
+                       OnClick="HandleInAppPasswordChange">
+                @if (_isUpdatingPassword)
                 {
                     <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" Color="Color.Dark" />
-                    <span class="ms-2">Sending Reset Link...</span>
+                    <span class="ms-2">Updating Password...</span>
                 }
                 else
                 {
-                    <span>Send Reset Link</span>
+                    <span>Update Password Now</span>
                 }
             </MudButton>
 
             <div class="auth-footer">
                 <button type="button"
-                        @onclick="CloseForgotPassword"
+                        @onclick="CloseChangePasswordMode"
                         style="background: none; border: none; padding: 0; color: #FACC15; font-size: 0.85rem; font-weight: 600; cursor: pointer; text-decoration: none;">
                     Back to Sign In
                 </button>
@@ -141,8 +186,12 @@
     private LoginModel loginModel = new();
     private bool _isLoading = false;
     private bool _isForgotPasswordMode = false;
-    private bool _isSendingReset = false;
-    private string _resetEmail = string.Empty;
+    private bool _isUpdatingPassword = false;
+
+    private string _recoveryEmail = string.Empty;
+    private string _currentPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _confirmNewPassword = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
@@ -153,46 +202,84 @@
         }
     }
 
-    private void OpenForgotPassword()
+    private void OpenChangePasswordMode()
     {
-        _resetEmail = loginModel.Email;
+        _recoveryEmail = loginModel.Email;
+        _currentPassword = string.Empty;
+        _newPassword = string.Empty;
+        _confirmNewPassword = string.Empty;
         _isForgotPasswordMode = true;
     }
 
-    private void CloseForgotPassword()
+    private void CloseChangePasswordMode()
     {
         _isForgotPasswordMode = false;
     }
 
-    private async Task HandleSendPasswordReset()
+    private async Task HandleInAppPasswordChange()
     {
-        if (_isSendingReset)
+        if (_isUpdatingPassword)
             return;
 
-        if (string.IsNullOrWhiteSpace(_resetEmail))
+        if (string.IsNullOrWhiteSpace(_newPassword) || _newPassword.Length < 6)
         {
-            Snackbar.Add("Please enter your email address.", Severity.Warning);
+            Snackbar.Add("New password must be at least 6 characters.", Severity.Warning);
             return;
         }
 
-        _isSendingReset = true;
+        if (_newPassword != _confirmNewPassword)
+        {
+            Snackbar.Add("New passwords do not match.", Severity.Warning);
+            return;
+        }
+
+        _isUpdatingPassword = true;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var resetTask = AuthService.SendPasswordResetAsync(_resetEmail);
-            var completed = await Task.WhenAny(resetTask, Task.Delay(Timeout.Infinite, cts.Token));
-            if (completed != resetTask)
+
+            if (SupabaseClient.Auth.CurrentUser == null)
             {
-                Snackbar.Add("Request timed out. Please check your connection and try again.", Severity.Warning);
+                if (string.IsNullOrWhiteSpace(_recoveryEmail) || string.IsNullOrWhiteSpace(_currentPassword))
+                {
+                    Snackbar.Add("Enter your email and current password to verify your account first.", Severity.Warning);
+                    return;
+                }
+
+                var signInTask = AuthService.LoginAsync(_recoveryEmail.Trim(), _currentPassword);
+                var signInCompleted = await Task.WhenAny(signInTask, Task.Delay(Timeout.Infinite, cts.Token));
+                if (signInCompleted != signInTask)
+                {
+                    Snackbar.Add("Verification timed out. Please try again.", Severity.Warning);
+                    return;
+                }
+
+                var signInResult = await signInTask;
+                if (!signInResult.Success)
+                {
+                    Snackbar.Add("Could not verify your current credentials.", Severity.Error);
+                    return;
+                }
+            }
+
+            var updateTask = AuthService.ChangePasswordAsync(_newPassword);
+            var updateCompleted = await Task.WhenAny(updateTask, Task.Delay(Timeout.Infinite, cts.Token));
+            if (updateCompleted != updateTask)
+            {
+                Snackbar.Add("Password update timed out. Please try again.", Severity.Warning);
                 return;
             }
 
-            var result = await resetTask;
+            var result = await updateTask;
             if (result.Success)
             {
-                loginModel.Email = _resetEmail.Trim();
-                Snackbar.Add("Password reset link sent! Check your email inbox.", Severity.Success);
+                loginModel.Email = SupabaseClient.Auth.CurrentUser?.Email ?? _recoveryEmail.Trim();
+                loginModel.Password = string.Empty;
+                _currentPassword = string.Empty;
+                _newPassword = string.Empty;
+                _confirmNewPassword = string.Empty;
                 _isForgotPasswordMode = false;
+                Snackbar.Add("Password updated directly in the app!", Severity.Success);
             }
             else
             {
@@ -201,11 +288,11 @@
         }
         catch
         {
-            Snackbar.Add("Unable to send password reset email right now.", Severity.Error);
+            Snackbar.Add("Unable to update password right now.", Severity.Error);
         }
         finally
         {
-            _isSendingReset = false;
+            _isUpdatingPassword = false;
         }
     }
 
@@ -218,7 +305,7 @@
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var loginTask = AuthService.LoginAsync(loginModel.Email, loginModel.Password);
+            var loginTask = AuthService.LoginAsync(loginModel.Email.Trim(), loginModel.Password);
             var completed = await Task.WhenAny(loginTask, Task.Delay(Timeout.Infinite, cts.Token));
             if (completed != loginTask)
             {
@@ -249,7 +336,11 @@
 
     public class LoginModel
     {
+        [Required(ErrorMessage = "Email is required.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
         public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Password is required.")]
         public string Password { get; set; } = string.Empty;
     }
-}
+}\
