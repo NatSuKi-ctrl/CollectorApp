@@ -9,28 +9,53 @@
 <div style="border: 1px solid #1E293B; border-radius: 10px; background: #0b0f19; overflow: hidden; display: flex; flex-direction: column; min-width: 0;">
     <!-- Header -->
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; background: #111827; border-bottom: 1px solid #1E293B;">
-        <div style="min-width: 0; flex: 1 1 160px;">
-            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
-                <span style="font-size: 0.84rem; font-weight: 700; color: #F4F4F6; overflow-wrap: anywhere;">
-                    Chat with @(OtherPartyName ?? "Collector")
-                </span>
-                <span style="font-size: 0.65rem; padding: 1px 6px; border-radius: 999px; font-weight: 600;
-                             color: @(_isRealtimeConnected ? "#10B981" : "#94A3B8");
-                             border: 1px solid @(_isRealtimeConnected ? "rgba(16,185,129,0.45)" : "#334155");
-                             background: @(_isRealtimeConnected ? "rgba(16,185,129,0.12)" : "transparent");">
-                    @(_isRealtimeConnected ? "Online" : "Sync")
-                </span>
+        <div style="min-width: 0; flex: 1 1 150px;">
+            <div style="font-size: 0.84rem; font-weight: 700; color: #F4F4F6; overflow-wrap: anywhere;">
+                Chat with @(OtherPartyName ?? "Collector")
             </div>
             <div style="font-size: 0.7rem; color: #94A3B8; overflow-wrap: anywhere;">
                 Item: <span style="color: #E2B857;">@ItemTitle</span>
             </div>
         </div>
-        <button type="button"
-                @onclick="LoadMessagesAsync"
-                class="btn-custom-secondary btn-sm"
-                disabled="@_isLoading">
-            @(_isLoading ? "..." : "Sync")
-        </button>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+            <button type="button"
+                    @onclick="LoadMessagesAsync"
+                    class="btn-custom-secondary btn-sm"
+                    disabled="@(_isLoading || _isDeleting)">
+                @(_isLoading ? "Refreshing..." : "Refresh")
+            </button>
+
+            @if (_messages.Any() || _confirmDeleteConversation)
+            {
+                @if (!_confirmDeleteConversation)
+                {
+                    <button type="button"
+                            @onclick="PromptDeleteConversation"
+                            class="btn-custom-secondary btn-sm"
+                            disabled="@(_isLoading || _isDeleting)"
+                            style="border-color: rgba(239, 68, 68, 0.55); color: #FCA5A5;">
+                        Delete Chat
+                    </button>
+                }
+                else
+                {
+                    <button type="button"
+                            @onclick="DeleteConversationAsync"
+                            class="btn-custom-secondary btn-sm"
+                            disabled="@_isDeleting"
+                            style="border-color: #EF4444; background: rgba(239, 68, 68, 0.18); color: #FCA5A5; font-weight: 700;">
+                        @(_isDeleting ? "Deleting..." : "Confirm Delete")
+                    </button>
+                    <button type="button"
+                            @onclick="CancelDeleteConversation"
+                            class="btn-custom-secondary btn-sm"
+                            disabled="@_isDeleting">
+                        Cancel
+                    </button>
+                }
+            }
+        </div>
     </div>
 
     <!-- Messages Feed -->
@@ -75,11 +100,12 @@
                @bind="_draftMessage"
                @bind:event="oninput"
                @onkeydown="OnInputKeyDownAsync"
+               disabled="@(_isSending || _isDeleting)"
                style="flex: 1; min-width: 0; height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid #1E293B; background: #0b0f19; color: #F4F4F6; font-size: 0.85rem; outline: none;" />
 
         <button type="button"
                 @onclick="SendMessageAsync"
-                disabled="@(_isSending || string.IsNullOrWhiteSpace(_draftMessage))"
+                disabled="@(_isSending || _isDeleting || string.IsNullOrWhiteSpace(_draftMessage))"
                 class="btn-custom-primary"
                 style="padding: 0 14px; min-height: 40px; border: none; font-size: 0.82rem; flex-shrink: 0;">
             @(_isSending ? "..." : "Send")
@@ -103,6 +129,8 @@
     private string _draftMessage = string.Empty;
     private bool _isLoading;
     private bool _isSending;
+    private bool _isDeleting;
+    private bool _confirmDeleteConversation;
     private bool _isRealtimeConnected;
 
     private Guid _activeThreadKey;
@@ -121,6 +149,7 @@
         if (nextKey != _activeThreadKey)
         {
             _activeThreadKey = nextKey;
+            _confirmDeleteConversation = false;
             await LoadMessagesAsync();
             await StartLiveUpdatesAsync();
         }
@@ -133,6 +162,62 @@
         if (completed != task)
             throw new TimeoutException("Chat request timed out.");
         return await task;
+    }
+
+    private static async Task WithTimeoutAsync(Task task, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        if (completed != task)
+            throw new TimeoutException("Chat request timed out.");
+        await task;
+    }
+
+    private void PromptDeleteConversation()
+    {
+        if (_isDeleting)
+            return;
+
+        _confirmDeleteConversation = true;
+    }
+
+    private void CancelDeleteConversation()
+    {
+        if (_isDeleting)
+            return;
+
+        _confirmDeleteConversation = false;
+    }
+
+    private async Task DeleteConversationAsync()
+    {
+        if (_isDeleting || ItemId == Guid.Empty || BuyerId == Guid.Empty || SellerId == Guid.Empty)
+            return;
+
+        _isDeleting = true;
+        try
+        {
+            var deleteTask = SupabaseClient
+                .From<ItemMessageModel>()
+                .Where(x => x.ItemId == ItemId && x.BuyerId == BuyerId && x.SellerId == SellerId)
+                .Delete();
+
+            await WithTimeoutAsync(deleteTask, ChatTimeout);
+
+            _messages.Clear();
+            _seenMessageIds.Clear();
+            _confirmDeleteConversation = false;
+            Snackbar.Add("Conversation deleted.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete conversation: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isDeleting = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     public async Task LoadMessagesAsync()
@@ -186,7 +271,7 @@
 
     private async Task RefreshNewMessagesQuietlyAsync()
     {
-        if (ItemId == Guid.Empty || BuyerId == Guid.Empty || SellerId == Guid.Empty || _isLoading)
+        if (ItemId == Guid.Empty || BuyerId == Guid.Empty || SellerId == Guid.Empty || _isLoading || _isDeleting)
             return;
 
         try
@@ -285,7 +370,7 @@
     private async Task SendMessageAsync()
     {
         var text = _draftMessage.Trim();
-        if (string.IsNullOrWhiteSpace(text) || !_currentUserId.HasValue || BuyerId == SellerId || _isSending)
+        if (string.IsNullOrWhiteSpace(text) || !_currentUserId.HasValue || BuyerId == SellerId || _isSending || _isDeleting)
             return;
 
         _isSending = true;
