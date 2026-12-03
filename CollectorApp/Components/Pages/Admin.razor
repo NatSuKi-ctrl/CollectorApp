@@ -476,7 +476,6 @@
     private string? _loadError;
     private Guid? _currentUserId;
 
-    // Bumped when a role change is cancelled/fails so the dropdown snaps back to the real role.
     private int _roleSelectVersion = 0;
 
     private string _userSearch = string.Empty;
@@ -644,16 +643,13 @@
     {
         if (_isBusy) return;
 
-        string? reason = "Administrative suspension";
+        string? reason = null;
         if (suspend)
         {
-            bool? confirmed = await DialogService.ShowMessageBoxAsync(
-                "Suspend User?",
-                "Are you sure you want to suspend this user account?",
-                yesText: "Confirm Suspension",
-                cancelText: "Cancel");
-
-            if (confirmed != true) return;
+            var confirmed = await ConfirmAsync("Suspend User Account", "Are you sure you want to suspend this user account? This will restrict their access.", "Suspend");
+            if (!confirmed) return;
+            
+            reason = "Violation of marketplace guidelines or terms of service.";
         }
         else
         {
