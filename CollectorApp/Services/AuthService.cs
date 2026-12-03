@@ -67,6 +67,39 @@ public class AuthService
         }
     }
 
+    public async Task<(bool Success, string ErrorMessage)> ChangePasswordAsync(string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            return (false, "New password must be at least 6 characters.");
+
+        if (_supabaseClient.Auth.CurrentUser == null)
+            return (false, "You must be signed in to change your password.");
+
+        try
+        {
+            var updatedUser = await _supabaseClient.Auth.Update(new UserAttributes
+            {
+                Password = newPassword
+            });
+
+            if (updatedUser == null)
+                return (false, "Could not update password.");
+
+            if (_supabaseClient.Auth.CurrentSession != null)
+            {
+                PersistSessionTokens(_supabaseClient.Auth.CurrentSession);
+            }
+
+            return (true, string.Empty);
+        }
+        catch (Exception ex)
+        {
+            return (false, string.IsNullOrWhiteSpace(ex.Message)
+                ? "Failed to update password."
+                : ex.Message);
+        }
+    }
+
     public async Task<(bool Success, string ErrorMessage)> SendPasswordResetAsync(string email)
     {
         var trimmedEmail = email?.Trim() ?? string.Empty;
