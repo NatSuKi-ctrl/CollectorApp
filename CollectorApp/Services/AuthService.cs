@@ -67,6 +67,25 @@ public class AuthService
         }
     }
 
+    public async Task<(bool Success, string ErrorMessage)> SendPasswordResetAsync(string email)
+    {
+        var trimmedEmail = email?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmedEmail))
+            return (false, "Please enter your email address first.");
+
+        try
+        {
+            await _supabaseClient.Auth.ResetPasswordForEmail(trimmedEmail);
+            return (true, string.Empty);
+        }
+        catch (Exception ex)
+        {
+            return (false, string.IsNullOrWhiteSpace(ex.Message)
+                ? "Could not send password reset email."
+                : ex.Message);
+        }
+    }
+
     public async Task<bool> TryRestoreSessionAsync()
     {
         await _restoreLock.WaitAsync();
@@ -183,12 +202,13 @@ public class AuthService
             {
                 _supabaseClient.Realtime.SetAuth(accessToken);
             }
-            await _supabaseClient.Realtime.ConnectAsync();
+            _supabaseClient.Realtime.ConnectAsync();
         }
         catch
         {
             // Don't fail auth restoration if Realtime WebSocket isn't reachable
         }
+        await Task.CompletedTask;
     }
 
     private static void PersistSessionTokens(Session session)
