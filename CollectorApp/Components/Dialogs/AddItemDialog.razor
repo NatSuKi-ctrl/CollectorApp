@@ -12,7 +12,8 @@
     </TitleContent>
 
     <DialogContent>
-        <MudTextField @bind-Value="_newItem.Title"
+        <MudTextField T="string"
+                      @bind-Value="_newItem.Title"
                       Label="Item Name"
                       Variant="Variant.Outlined"
                       Margin="Margin.Dense"
@@ -24,13 +25,13 @@
                    Variant="Variant.Outlined"
                    Margin="Margin.Dense"
                    Class="mb-3 custom-category-input">
-            <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
-            <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
-            <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
-            <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
-            <MudSelectItem Value="@("VideoGames")">Video Games</MudSelectItem>
-            <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
-            <MudSelectItem Value="@("Other")">Other</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Toys")">Toys</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Figures")">Figures</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Plushies")">Plushies</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Cards")">Cards</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Video Games")">Video Games</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Comics")">Comics</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Other")">Other</MudSelectItem>
         </MudSelect>
 
         <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-top: 12px; margin-bottom: 8px;">Item Image</MudText>
@@ -91,7 +92,7 @@
     private const long MaxAllowedBytes = 10 * 1024 * 1024;
     private static readonly TimeSpan FileReadTimeout = TimeSpan.FromSeconds(12);
 
-    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public CollectorItem? ItemToEdit { get; set; }
 
     private CollectorItem _newItem = new();
@@ -203,7 +204,6 @@
             return;
         }
 
-        // Strictly enforces the Title as the search query to prevent price manipulation
         _newItem.Title = _newItem.Title.Trim();
         _newItem.EbaySearchQuery = _newItem.Title;
         if (string.IsNullOrWhiteSpace(_newItem.Category))
@@ -224,5 +224,9 @@
         public CollectorItem Item { get; set; } = new();
         public byte[]? ImageBytes { get; set; }
         public string? FileExtension { get; set; }
+
+        // Compatibility properties so Portfolio.razor compiles cleanly without changes
+        public List<byte[]> ImageBytesList => ImageBytes != null ? new List<byte[]> { ImageBytes } : new List<byte[]>();
+        public List<string> FileExtensions => !string.IsNullOrEmpty(FileExtension) ? new List<string> { FileExtension } : new List<string>();
     }
 }

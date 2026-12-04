@@ -32,8 +32,9 @@ public class WishlistItem
     public string? SellerName { get; set; }
     public string? SellerLocation { get; set; }
 
-    // File name (not full path) of an image the user picked from their device.
+    // File names of images the user picked from their device.
     public string? LocalImageFile { get; set; }
+    public List<string> LocalImageFiles { get; set; } = new();
 
     [JsonIgnore]
     public MudBlazor.Color StatusColor => Status switch
@@ -84,7 +85,7 @@ public class WishlistService
         if (!_items.Remove(item))
             return false;
 
-        DeleteLocalImage(item);
+        DeleteLocalImages(item);
         Save();
         return true;
     }
@@ -135,24 +136,46 @@ public class WishlistService
         return fileName;
     }
 
-    /// Returns something an <img src> can show: the marketplace URL, or the local file as a data URI.
-    public string? GetImageSrc(WishlistItem item)
+    /// Returns all image URIs (marketplace URL or local files as data URIs) for a wishlist item.
+    public List<string> GetAllImageSrcs(WishlistItem item)
     {
-        if (!string.IsNullOrWhiteSpace(item.ImageUrl))
-            return item.ImageUrl;
+        var list = new List<string>();
 
-        if (string.IsNullOrWhiteSpace(item.LocalImageFile))
-            return null;
+        if (item.LocalImageFiles != null && item.LocalImageFiles.Any())
+        {
+            foreach (var file in item.LocalImageFiles)
+            {
+                var src = GetImageSrcFromPath(file);
+                if (!string.IsNullOrWhiteSpace(src))
+                    list.Add(src);
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(item.LocalImageFile))
+        {
+            var src = GetImageSrcFromPath(item.LocalImageFile);
+            if (!string.IsNullOrWhiteSpace(src))
+                list.Add(src);
+        }
 
-        if (_imageCache.TryGetValue(item.LocalImageFile, out var cached))
+        if (!list.Any() && !string.IsNullOrWhiteSpace(item.ImageUrl))
+        {
+            list.Add(item.ImageUrl);
+        }
+
+        return list;
+    }
+
+    private string? GetImageSrcFromPath(string fileName)
+    {
+        if (_imageCache.TryGetValue(fileName, out var cached))
             return cached;
 
-        var path = Path.Combine(ImageFolder, item.LocalImageFile);
+        var path = Path.Combine(ImageFolder, fileName);
         if (!File.Exists(path))
             return null;
 
         var dataUri = ToDataUri(File.ReadAllBytes(path), Path.GetExtension(path));
-        _imageCache[item.LocalImageFile] = dataUri;
+        _imageCache[fileName] = dataUri;
         return dataUri;
     }
 
@@ -168,19 +191,25 @@ public class WishlistService
         return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
     }
 
-    private void DeleteLocalImage(WishlistItem item)
+    private void DeleteLocalImages(WishlistItem item)
     {
-        if (string.IsNullOrWhiteSpace(item.LocalImageFile))
-            return;
+        var filesToDelete = new List<string>();
+        if (!string.IsNullOrWhiteSpace(item.LocalImageFile))
+            filesToDelete.Add(item.LocalImageFile);
+        if (item.LocalImageFiles != null)
+            filesToDelete.AddRange(item.LocalImageFiles);
 
-        _imageCache.Remove(item.LocalImageFile);
-        try
+        foreach (var file in filesToDelete.Distinct())
         {
-            File.Delete(Path.Combine(ImageFolder, item.LocalImageFile));
-        }
-        catch (IOException)
-        {
-            // Not critical if the file can't be deleted right now.
+            _imageCache.Remove(file);
+            try
+            {
+                File.Delete(Path.Combine(ImageFolder, file));
+            }
+            catch (IOException)
+            {
+                // Not critical if the file can't be deleted right now.
+            }
         }
     }
 
@@ -199,7 +228,19 @@ public class WishlistService
 
             var migrated = false;
             foreach (var item in _items)
+            {
                 migrated |= MigrateLegacyPrice(item);
+                // Ensure LocalImageFiles is populated if only LocalImageFile was present
+                if (item.LocalImageFiles == null)
+                {
+                    item.LocalImageFiles = new();
+                }
+                if (!string.IsNullOrWhiteSpace(item.LocalImageFile) && !item.LocalImageFiles.Contains(item.LocalImageFile))
+                {
+                    item.LocalImageFiles.Add(item.LocalImageFile);
+                    migrated = true;
+                }
+            }
 
             if (_items.Count != all.Count || migrated)
                 Save();
@@ -211,8 +252,6 @@ public class WishlistService
         }
     }
 
-    // Items saved before currency conversion only have text like "$25.00" or "₱1,250.00".
-    // Read the number and currency out of that text so they can be converted too.
     private static bool MigrateLegacyPrice(WishlistItem item)
     {
         var changed = false;

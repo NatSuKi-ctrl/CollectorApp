@@ -318,19 +318,14 @@
                 <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid #2D2D34; border-radius: 10px; padding: 14px; margin-bottom: 20px; text-align: left;">
                     <span style="font-size: 0.72rem; font-weight: 700; color: #E2B857; text-transform: uppercase; display: block; margin-bottom: 6px;">How to Appeal (Due within 1 week):</span>
                     <p style="color: #94A3B8; font-size: 0.8rem; line-height: 1.4; margin-bottom: 10px;">
-                        To request account reinstatement, please send your appeal statement via email within 1 week of this notice.
+                        To request account reinstatement, please send your appeal statement via email within 1 week of this notice. Click the email address below to copy it:
                     </p>
-                    <div style="font-size: 0.85rem; font-weight: 700; color: #E2B857; background: #000; padding: 10px; border-radius: 6px; text-align: center; user-select: text;">
+                    <div @onclick="CopySupportEmailAsync" 
+                         style="font-size: 0.85rem; font-weight: 700; color: #E2B857; background: #000; padding: 10px; border-radius: 6px; text-align: center; cursor: pointer; border: 1px dashed rgba(226, 184, 87, 0.4); transition: border-color 0.15s ease;"
+                         title="Click to copy email address">
                         supportcuriovault@gmail.com
                     </div>
                 </div>
-
-                <MudButton Variant="Variant.Filled" 
-                           FullWidth="true" 
-                           Style="margin-bottom: 10px; font-weight: 700; background-color: #E2B857; color: #000; text-transform: none;"
-                           OnClick="CopyAppealInfoAsync">
-                    Copy Appeal Email
-                </MudButton>
 
                 <MudButton Variant="Variant.Outlined" 
                            FullWidth="true" 
@@ -610,20 +605,16 @@
         }
     }
 
-    private async Task CopyAppealInfoAsync()
+    private async Task CopySupportEmailAsync()
     {
-        var email = SupabaseClient.Auth.CurrentUser?.Email ?? "Unknown";
-        
-        var template = $"To: supportcuriovault@gmail.com\nSubject: Account Appeal - {email}\n\nAccount Email: {email}\nReason for Appeal: [Write your reason here]";
-
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", template);
-            Snackbar.Add("Appeal template copied to clipboard!", Severity.Success);
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", "supportcuriovault@gmail.com");
+            Snackbar.Add("Support email copied to clipboard!", Severity.Success);
         }
         catch
         {
-            Snackbar.Add("Failed to copy template. Please email supportcuriovault@gmail.com manually.", Severity.Error);
+            Snackbar.Add("Failed to copy email. Please type supportcuriovault@gmail.com manually.", Severity.Error);
         }
     }
 

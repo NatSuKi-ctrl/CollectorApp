@@ -15,6 +15,25 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
+<style>
+    /* Unified Header Buttons: 40px height, consistent font, padding, and smooth styling */
+    .dashboard-action-btn {
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 16px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+        text-transform: none !important;
+        line-height: 1 !important;
+        box-shadow: none !important;
+        box-sizing: border-box !important;
+    }
+</style>
+
 <div class="vault-page-root">
     <div class="vault-page-header">
         <h1 class="vault-page-title">@(_isAdmin ? "PLATFORM OVERVIEW" : "VAULT DASHBOARD")</h1>
@@ -22,22 +41,22 @@
         <div class="vault-page-actions">
             @if (_isAdmin)
             {
-                <button type="button" @onclick="LoadAdminOverviewAsync" class="btn-custom-secondary btn-sm" disabled="@_isLoading">
+                <button type="button" @onclick="LoadAdminOverviewAsync" class="btn-custom-secondary btn-sm dashboard-action-btn" disabled="@_isLoading" style="background-color: #111827;">
                     @(_isLoading ? "Refreshing..." : "Refresh Data")
                 </button>
-                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-primary btn-sm" style="border: none;">
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-primary btn-sm dashboard-action-btn" style="border: none; background-color: #E2B857; color: #000000;">
                     Admin Panel
                 </button>
             }
             else
             {
-                <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary btn-sm" disabled="@_isSyncing">
+                <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary btn-sm dashboard-action-btn" disabled="@_isSyncing" style="background-color: #111827;">
                     @(_isSyncing ? "Syncing..." : "Sync Prices")
                 </button>
-                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm">
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm dashboard-action-btn" style="background-color: #111827;">
                     Portfolio
                 </button>
-                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Marketplace"))" class="btn-custom-primary btn-sm" style="border: none;">
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Marketplace"))" class="btn-custom-primary btn-sm dashboard-action-btn" style="border: none; background-color: #E2B857; color: #000000;">
                     Marketplace
                 </button>
             }
@@ -93,7 +112,7 @@
                 <div class="metric-card" style="padding: 1.2rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 1rem;">
                         <span class="vault-section-title">Recent Platform Activity</span>
-                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-secondary btn-sm">
+                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-secondary btn-sm dashboard-action-btn" style="background-color: #111827;">
                             Open Admin Panel
                         </button>
                     </div>
@@ -252,7 +271,7 @@
                 <div class="metric-card" style="padding: 1.2rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 1rem;">
                         <span class="vault-section-title">Recent Vault Items</span>
-                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm">
+                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm dashboard-action-btn" style="background-color: #111827;">
                             View All
                         </button>
                     </div>
@@ -428,7 +447,6 @@
     private List<ItemModel> _items = new();
     private List<PriceHistoryModel> _priceHistory = new();
 
-    // Admin overview data
     private List<AdminDashProfileRow> _adminUsers = new();
     private List<ItemModel> _adminItems = new();
     private List<TradeModel> _adminTrades = new();
@@ -462,8 +480,6 @@
             g.Sum(x => x.EstimatedMarketPrice ?? 0m)))
         .OrderByDescending(x => x.MarketValue)
         .ThenByDescending(x => x.Count);
-
-    // ---------- Admin overview numbers ----------
 
     private static bool Is(string? value, params string[] options) =>
         options.Any(o => string.Equals(value, o, StringComparison.OrdinalIgnoreCase));
@@ -613,8 +629,6 @@
         await DrawChartAsync();
     }
 
-    // ---------- Admin overview ----------
-
     private async Task LoadAdminOverviewAsync()
     {
         _isLoading = true;
@@ -673,6 +687,7 @@
         {
             var owner = _adminUsers.FirstOrDefault(u => u.UserId == i.UserId)?.Username ?? "collector";
             var status = (i.Status ?? "DRAFT").ToUpperInvariant();
+            var imageUrl = i.ImageUrls?.FirstOrDefault(u => !string.IsNullOrWhiteSpace(u)) ?? i.ImageUrl;
 
             feed.Add(new AdminFeedRow(
                 i.CreatedAt ?? DateTimeOffset.MinValue,
@@ -680,7 +695,7 @@
                 $"@{owner} added \"{i.Title}\"",
                 $"{(string.IsNullOrWhiteSpace(i.Category) ? "Other" : i.Category)} · {status}",
                 status == "AVAILABLE" ? "#10B981" : "#E2B857",
-                i.ImageUrl));
+                imageUrl));
         }
 
         foreach (var t in _adminTrades.OrderByDescending(x => x.CreatedAt).Take(5))
@@ -717,8 +732,6 @@
         if (span.TotalDays < 30) return $"{(int)span.TotalDays} days ago";
         return when.ToLocalTime().ToString("MMM d, yyyy");
     }
-
-    // ---------- Collector dashboard ----------
 
     private async Task LoadDashboardAsync()
     {

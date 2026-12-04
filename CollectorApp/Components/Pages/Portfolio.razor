@@ -27,44 +27,52 @@
         padding: 4px !important;
     }
 
-    /* Header controls: category dropdown, BECOME SELLER and +ADD ITEM all the same height */
-    .portfolio-action-btn {
+    /* Unified Header Buttons: 40px height, consistent font, padding, and smooth styling */
+    .portfolio-action-btn,
+    .portfolio-category-select .mud-input.mud-input-outlined {
         height: 40px !important;
         min-height: 40px !important;
-        padding: 0 18px !important;
+        box-sizing: border-box !important;
+    }
+
+    .portfolio-action-btn {
+        padding: 0 16px !important;
         display: inline-flex !important;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.8rem;
-        line-height: 1;
-        box-sizing: border-box;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+        text-transform: none !important;
+        line-height: 1 !important;
+        box-shadow: none !important;
     }
 
     .portfolio-category-select {
-        width: 150px;
-        flex: 0 0 150px;
+        width: 155px;
+        flex: 0 0 155px;
+        margin: 0 !important;
     }
 
     .portfolio-category-select .mud-input-control {
         margin: 0 !important;
     }
 
-    /* Outer box: a 40px flex row, so the text and the arrow sit side by side and centered */
     .portfolio-category-select .mud-input.mud-input-outlined {
-        height: 40px !important;
-        min-height: 40px !important;
         display: flex !important;
         align-items: center !important;
+        border-radius: 10px !important;
+        background-color: #111827 !important;
     }
 
-    /* Only the text line ("All") is centered, using line-height. Nothing else is changed. */
     .portfolio-category-select .mud-input-slot {
         height: 40px !important;
         min-height: 40px !important;
         line-height: 40px !important;
         padding-top: 0 !important;
         padding-bottom: 0 !important;
-        box-sizing: border-box;
+        font-size: 0.78rem !important;
+        box-sizing: border-box !important;
     }
 
     .portfolio-category-select .mud-input-adornment {
@@ -87,25 +95,25 @@
                        Margin="Margin.Dense"
                        PopoverClass="category-select-popover"
                        MaxHeight="420">
-                <MudSelectItem Value="@("All")">All</MudSelectItem>
-                <MudSelectItem Value="@("Toys")">Toys</MudSelectItem>
-                <MudSelectItem Value="@("Figures")">Figures</MudSelectItem>
-                <MudSelectItem Value="@("Plushies")">Plushies</MudSelectItem>
-                <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
-                <MudSelectItem Value="@("Video Games")">Video Games</MudSelectItem>
-                <MudSelectItem Value="@("Comics")">Comics</MudSelectItem>
-                <MudSelectItem Value="@("Other")">Other</MudSelectItem>
+                <MudSelectItem T="string" Value="@("All")">All</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Toys")">Toys</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Figures")">Figures</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Plushies")">Plushies</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Cards")">Cards</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Video Games")">Video Games</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Comics")">Comics</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Other")">Other</MudSelectItem>
             </MudSelect>
 
             @if (!_canListItems && SupabaseClient.Auth.CurrentUser != null)
             {
-                <button type="button" @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="btn-custom-secondary btn-sm portfolio-action-btn" style="border-color: #E2B857; color: #E2B857;">
+                <button type="button" @onclick="HandleBecomeSeller" disabled="@_isUpgrading" class="btn-custom-secondary btn-sm portfolio-action-btn" style="border-color: #E2B857; color: #E2B857; background-color: #111827;">
                     @(_isUpgrading ? "UPGRADING..." : "BECOME SELLER")
                 </button>
             }
 
-            <button type="button" @onclick="OpenAddDialog" class="btn-custom-primary btn-sm portfolio-action-btn" style="border: none;">
-                +ADD ITEM
+            <button type="button" @onclick="OpenAddDialog" class="btn-custom-primary btn-sm portfolio-action-btn" style="border: none; background-color: #E2B857; color: #000000;">
+                ADD ITEM
             </button>
         </div>
     </div>
@@ -122,7 +130,7 @@
         <div class="portfolio-empty-state">
             <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Large" Style="color: #475569; font-size: 48px; margin-bottom: 16px;" />
             <div style="color: #94A3B8; font-size: 1rem; font-weight: 700; margin-bottom: 8px;">Nothing here yet...</div>
-            <div style="color: #64748b; font-size: 0.84rem;">Click "+ADD ITEM" to start building your collection.</div>
+            <div style="color: #64748b; font-size: 0.84rem;">Click "ADD ITEM" to start building your collection.</div>
         </div>
     }
     else
@@ -130,13 +138,23 @@
         <MudGrid Spacing="3">
             @foreach (var item in _items.Where(i => _selectedCategory == "All" || (!string.IsNullOrEmpty(i.Category) && i.Category.Equals(_selectedCategory, StringComparison.OrdinalIgnoreCase))))
             {
+                var images = GetItemImages(item);
+                var mainImage = images.FirstOrDefault();
+
                 <MudItem xs="6" sm="6" md="4" lg="3">
                     <MudCard Elevation="0" Class="portfolio-card">
 
                         <div class="portfolio-image-box" style="position: relative;">
-                            @if (!string.IsNullOrEmpty(item.ImageUrl))
+                            @if (!string.IsNullOrEmpty(mainImage))
                             {
-                                <img src="@item.ImageUrl" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover; border-radius: 11px;" />
+                                <img src="@mainImage" alt="@item.Title" style="width: 100%; height: 100%; object-fit: cover; border-radius: 11px;" />
+
+                                @if (images.Count > 1)
+                                {
+                                    <span style="position: absolute; bottom: 6px; right: 6px; background: rgba(11,15,25,0.85); color: #E2B857; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700;">
+                                        +@(images.Count - 1)
+                                    </span>
+                                }
                             }
                             else
                             {
@@ -163,7 +181,7 @@
                                         Sync Price
                                     </MudMenuItem>
 
-                                    @if (item.Status == "AVAILABLE")
+                                    @if (string.Equals(item.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase))
                                     {
                                         <MudMenuItem OnClick="@(() => ToggleMarketplaceStatus(item, "DRAFT"))" Icon="@Icons.Material.Outlined.VisibilityOff">
                                             Remove from Marketplace
@@ -321,6 +339,20 @@
         if (completed != task)
             throw new TimeoutException("Request timed out.");
         return await task;
+    }
+
+    private List<string> GetItemImages(ItemModel item)
+    {
+        var list = new List<string>();
+        if (item.ImageUrls != null && item.ImageUrls.Any())
+        {
+            list.AddRange(item.ImageUrls.Where(u => !string.IsNullOrWhiteSpace(u)));
+        }
+        if (!list.Any() && !string.IsNullOrWhiteSpace(item.ImageUrl))
+        {
+            list.Add(item.ImageUrl);
+        }
+        return list;
     }
 
     private async Task RefreshRoleAsync()
@@ -504,11 +536,20 @@
 
                     if (string.IsNullOrWhiteSpace(newItem.Category)) newItem.Category = "Other";
 
-                    if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
+                    if (dialogResult.ImageBytesList != null && dialogResult.ImageBytesList.Any())
                     {
-                        var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
-                        var imageUrl = await WithTimeoutAsync(PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName), OperationTimeout);
-                        if (!string.IsNullOrEmpty(imageUrl)) newItem.ImageUrl = imageUrl;
+                        List<string> uploadedUrls = new();
+                        for (int i = 0; i < dialogResult.ImageBytesList.Count; i++)
+                        {
+                            var bytes = dialogResult.ImageBytesList[i];
+                            var ext = dialogResult.FileExtensions != null && dialogResult.FileExtensions.Count > i ? dialogResult.FileExtensions[i] : ".jpg";
+                            var fileName = $"{Guid.NewGuid()}{ext}";
+                            var url = await WithTimeoutAsync(PortfolioService.UploadImageAsync(bytes, fileName), OperationTimeout);
+                            if (!string.IsNullOrEmpty(url)) uploadedUrls.Add(url);
+                        }
+
+                        newItem.ImageUrls = uploadedUrls;
+                        newItem.ImageUrl = uploadedUrls.FirstOrDefault() ?? string.Empty;
                     }
 
                     if (string.IsNullOrEmpty(newItem.ImageUrl)) newItem.ImageUrl = string.Empty;
@@ -551,6 +592,7 @@
             Description = itemToEdit.Description,
             Category = itemToEdit.Category,
             ImageUrl = itemToEdit.ImageUrl,
+            ImageUrls = itemToEdit.ImageUrls ?? new(),
             PurchasePrice = itemToEdit.PurchasePrice,
             EbaySearchQuery = itemToEdit.EbaySearchQuery,
             Status = itemToEdit.Status
@@ -571,11 +613,23 @@
                 itemToEdit.PurchasePrice = dialogResult.Item.PurchasePrice;
                 itemToEdit.EbaySearchQuery = dialogResult.Item.Title;
 
-                if (dialogResult.ImageBytes != null && dialogResult.ImageBytes.Length > 0)
+                if (dialogResult.ImageBytesList != null && dialogResult.ImageBytesList.Any())
                 {
-                    var fileName = $"{Guid.NewGuid()}{dialogResult.FileExtension}";
-                    var imageUrl = await WithTimeoutAsync(PortfolioService.UploadImageAsync(dialogResult.ImageBytes, fileName), OperationTimeout);
-                    if (!string.IsNullOrEmpty(imageUrl)) itemToEdit.ImageUrl = imageUrl;
+                    List<string> uploadedUrls = new();
+                    for (int i = 0; i < dialogResult.ImageBytesList.Count; i++)
+                    {
+                        var bytes = dialogResult.ImageBytesList[i];
+                        var ext = dialogResult.FileExtensions != null && dialogResult.FileExtensions.Count > i ? dialogResult.FileExtensions[i] : ".jpg";
+                        var fileName = $"{Guid.NewGuid()}{ext}";
+                        var url = await WithTimeoutAsync(PortfolioService.UploadImageAsync(bytes, fileName), OperationTimeout);
+                        if (!string.IsNullOrEmpty(url)) uploadedUrls.Add(url);
+                    }
+
+                    if (uploadedUrls.Any())
+                    {
+                        itemToEdit.ImageUrls = uploadedUrls;
+                        itemToEdit.ImageUrl = uploadedUrls.First();
+                    }
                 }
 
                 var updatedItem = await WithTimeoutAsync(PortfolioService.UpdateItemAsync(itemToEdit), OperationTimeout);

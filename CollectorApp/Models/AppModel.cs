@@ -1,4 +1,4 @@
-﻿using Supabase.Postgrest.Attributes;
+﻿﻿﻿using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
 namespace CollectorApp.Models;
@@ -22,7 +22,6 @@ public class UserProfile : BaseModel
 [Table("items")]
 public class CollectorItem : BaseModel
 {
-    // Changed true to false. C# will now generate the ID.
     [PrimaryKey("id", false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -40,6 +39,9 @@ public class CollectorItem : BaseModel
 
     [Column("image_url")]
     public string ImageUrl { get; set; } = string.Empty;
+
+    [Column("image_urls")]
+    public List<string> ImageUrls { get; set; } = new();
 
     [Column("purchase_price")]
     public decimal? PurchasePrice { get; set; }

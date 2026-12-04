@@ -9,6 +9,23 @@
 @implements IDisposable
 
 <style>
+    /* Unified Header Buttons: 40px height, consistent font, padding, and smooth styling */
+    .wishlist-action-btn {
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 16px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+        text-transform: none !important;
+        line-height: 1 !important;
+        box-shadow: none !important;
+        box-sizing: border-box !important;
+    }
+
     /* Make the confirmation button red in delete/remove message boxes */
     .mud-message-box .mud-dialog-actions button:last-child {
         color: #EF4444 !important;
@@ -21,18 +38,12 @@
         <h1 class="vault-page-title">WISHLIST</h1>
 
         <div class="vault-page-actions">
-            <MudButton Variant="Variant.Outlined"
-                       OnClick="ToggleCurrency"
-                       Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; border-radius: 10px; min-height: 38px; font-size: 0.78rem; font-weight: 600;">
-                @(Currency.IsPhp ? "₱ PHP" : "$ USD")
-            </MudButton>
-
             <MudButton Variant="Variant.Filled"
-                       Class="@AddButtonClass"
+                       Class="@($"wishlist-action-btn {AddButtonClass}")"
                        OnClick="ToggleAddForm"
                        StartIcon="@Icons.Material.Filled.Add"
-                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
-                Add item
+                       Style="background-color: #E2B857; color: #000000;">
+                ADD ITEM
             </MudButton>
         </div>
     </div>
@@ -98,30 +109,24 @@
                         </MudItem>
 
                         <MudItem xs="12">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-                                @if (_pickedPreview is not null)
+                            <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-bottom: 8px; font-size: 0.8rem;">Item Pictures (Multiple)</MudText>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                                @foreach (var preview in _pickedPreviews)
                                 {
-                                    <img src="@_pickedPreview"
-                                         alt="Selected image"
-                                         style="width: 72px; height: 72px; object-fit: contain; background: #0b0f19; border-radius: 10px; border: 1px solid #404048; flex-shrink: 0;" />
+                                    <div style="position: relative; width: 72px; height: 72px;">
+                                        <img src="@preview"
+                                             alt="Selected image"
+                                             style="width: 100%; height: 100%; object-fit: cover; background: #0b0f19; border-radius: 10px; border: 1px solid #404048;" />
+                                        <button type="button" @onclick="() => RemovePickedImage(preview)" style="position: absolute; top: -6px; right: -6px; background: #EF4444; color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center;">×</button>
+                                    </div>
                                 }
 
-                                <MudButton Variant="Variant.Outlined"
-                                           OnClick="PickImage"
-                                           StartIcon="@Icons.Material.Filled.Image"
-                                           Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; min-height: 40px;">
-                                    @(_pickedPreview is null ? "Choose image" : "Change image")
-                                </MudButton>
-
-                                @if (_pickedPreview is not null)
-                                {
-                                    <MudButton Variant="Variant.Text"
-                                               OnClick="ClearPickedImage"
-                                               Style="color: #94A3B8; text-transform: none; min-height: 40px;">
-                                        Remove
-                                    </MudButton>
-                                }
-                            </MudStack>
+                                <button type="button"
+                                        @onclick="PickImages"
+                                        style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px dashed #2D2D34; background: #111827; color: #F4F4F6; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                    <MudIcon Icon="@Icons.Material.Filled.AddAPhoto" Size="Size.Small" /> Add Pictures
+                                </button>
+                            </div>
                         </MudItem>
                     </MudGrid>
 
@@ -144,7 +149,7 @@
 
         @if (_selectedItem is not null)
         {
-            var selectedSrc = WishlistStore.GetImageSrc(_selectedItem);
+            var images = WishlistStore.GetAllImageSrcs(_selectedItem);
 
             <MudPaper Class="pa-4"
                       Elevation="0"
@@ -175,11 +180,28 @@
                     </MudStack>
                 </MudStack>
 
-                @if (!string.IsNullOrWhiteSpace(selectedSrc))
+                @if (images.Any())
                 {
-                    <img src="@selectedSrc"
-                         alt="@_selectedItem.Name"
-                         style="width: 100%; max-height: 260px; object-fit: contain; background: #0b0f19; border-radius: 12px; margin: 12px 0;" />
+                    <div style="margin: 12px 0;">
+                        <div style="width: 100%; height: 260px; background: #0b0f19; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                            <img src="@(_activePreviewImage ?? images.First())"
+                                 alt="@_selectedItem.Name"
+                                 style="max-width: 100%; max-height: 100%; object-fit: contain;" />
+                        </div>
+                        @if (images.Count > 1)
+                        {
+                            <div style="display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; padding-bottom: 4px;">
+                                @foreach (var img in images)
+                                {
+                                    var isSelected = (_activePreviewImage ?? images.First()) == img;
+                                    <div @onclick="() => _activePreviewImage = img"
+                                         style="width: 50px; height: 50px; border-radius: 8px; overflow: hidden; border: 2px solid @(isSelected ? "#E2B857" : "transparent"); cursor: pointer; flex-shrink: 0; background: #0b0f19;">
+                                        <img src="@img" style="width: 100%; height: 100%; object-fit: cover;" />
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
                 }
 
                 <MudText Typo="Typo.body1"
@@ -285,7 +307,8 @@
                         <MudGrid Spacing="3">
                             @foreach (var item in bucket.Items)
                             {
-                                var imageSrc = WishlistStore.GetImageSrc(item);
+                                var images = WishlistStore.GetAllImageSrcs(item);
+                                var mainImage = images.FirstOrDefault();
 
                                 <MudItem xs="12" sm="6" lg="4">
                                     <MudPaper Class="pa-4 wishlist-card"
@@ -295,12 +318,19 @@
                                         <MudStack Spacing="2" Style="height: 100%; justify-content: space-between;">
 
                                             <MudStack Spacing="2">
-                                                @if (!string.IsNullOrWhiteSpace(imageSrc))
+                                                @if (!string.IsNullOrWhiteSpace(mainImage))
                                                 {
                                                     <div style="position: relative; height: 160px; border-radius: 14px; overflow: hidden; border: 1px solid #404048; background: #0b0f19;">
-                                                        <img src="@imageSrc"
+                                                        <img src="@mainImage"
                                                              alt="@item.Name"
                                                              style="width: 100%; height: 100%; object-fit: contain;" />
+
+                                                        @if (images.Count > 1)
+                                                        {
+                                                            <span style="position: absolute; bottom: 6px; right: 6px; background: rgba(11,15,25,0.85); color: #E2B857; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 700;">
+                                                                +@(images.Count - 1)
+                                                            </span>
+                                                        }
 
                                                         @if (!string.IsNullOrWhiteSpace(item.Category))
                                                         {
@@ -427,10 +457,11 @@
     private DateTime? _newTargetDate;
     private string? _newStatus;
     private WishlistItem? _selectedItem;
+    private string? _activePreviewImage;
 
-    private byte[]? _pickedBytes;
-    private string? _pickedExtension;
-    private string? _pickedPreview;
+    private List<byte[]> _pickedBytesList = new();
+    private List<string> _pickedExtensions = new();
+    private List<string> _pickedPreviews = new();
 
     private IReadOnlyList<WishlistItem> WishlistItems => WishlistStore.Items;
 
@@ -530,44 +561,60 @@
         ResetForm();
     }
 
-    private async Task PickImage()
+    private async Task PickImages()
     {
         try
         {
-            var file = await FilePicker.Default.PickAsync(new PickOptions
+            var files = await FilePicker.Default.PickMultipleAsync(new PickOptions
             {
-                PickerTitle = "Choose an image",
+                PickerTitle = "Choose images",
                 FileTypes = FilePickerFileType.Images
             });
 
-            if (file is null)
+            if (files is null)
                 return;
 
-            using var stream = await file.OpenReadAsync();
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-
-            if (buffer.Length > MaxImageBytes)
+            foreach (var file in files)
             {
-                Snackbar.Add("That image is too large. Choose one under 5 MB.", Severity.Warning);
-                return;
-            }
+                using var stream = await file.OpenReadAsync();
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
 
-            _pickedBytes = buffer.ToArray();
-            _pickedExtension = Path.GetExtension(file.FileName);
-            _pickedPreview = WishlistService.ToDataUri(_pickedBytes, _pickedExtension);
+                if (buffer.Length > MaxImageBytes)
+                {
+                    Snackbar.Add($"Image {file.FileName} is too large (> 5 MB). Skipped.", Severity.Warning);
+                    continue;
+                }
+
+                var bytes = buffer.ToArray();
+                var ext = Path.GetExtension(file.FileName);
+                _pickedBytesList.Add(bytes);
+                _pickedExtensions.Add(ext);
+                _pickedPreviews.Add(WishlistService.ToDataUri(bytes, ext));
+            }
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Could not load the image: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Could not load images: {ex.Message}", Severity.Error);
         }
     }
 
-    private void ClearPickedImage()
+    private void RemovePickedImage(string preview)
     {
-        _pickedBytes = null;
-        _pickedExtension = null;
-        _pickedPreview = null;
+        var index = _pickedPreviews.IndexOf(preview);
+        if (index >= 0)
+        {
+            _pickedPreviews.RemoveAt(index);
+            _pickedBytesList.RemoveAt(index);
+            _pickedExtensions.RemoveAt(index);
+        }
+    }
+
+    private void ClearPickedImages()
+    {
+        _pickedBytesList.Clear();
+        _pickedExtensions.Clear();
+        _pickedPreviews.Clear();
     }
 
     private async Task AddItem()
@@ -580,20 +627,23 @@
         if (!_addForm.IsValid)
             return;
 
-        string? localImageFile = null;
+        List<string> savedFiles = new();
 
-        if (_pickedBytes is not null)
+        for (int i = 0; i < _pickedBytesList.Count; i++)
         {
             try
             {
-                localImageFile = WishlistStore.SaveImage(
-                    _pickedBytes,
-                    _pickedExtension ?? ".png");
+                var savedFile = WishlistStore.SaveImage(
+                    _pickedBytesList[i],
+                    _pickedExtensions[i]);
+                if (!string.IsNullOrEmpty(savedFile))
+                {
+                    savedFiles.Add(savedFile);
+                }
             }
             catch (Exception ex)
             {
-                Snackbar.Add($"Could not save the image: {ex.Message}", Severity.Error);
-                return;
+                Snackbar.Add($"Could not save image: {ex.Message}", Severity.Error);
             }
         }
 
@@ -612,7 +662,8 @@
                 : $"Target: {_newTargetDate.Value:MMM d, yyyy}",
             Status = _newStatus ?? string.Empty,
             Icon = "♡",
-            LocalImageFile = localImageFile
+            LocalImageFile = savedFiles.FirstOrDefault(),
+            LocalImageFiles = savedFiles
         });
 
         _showAddForm = false;
@@ -626,25 +677,24 @@
         _newDescription = string.Empty;
         _newTargetDate = null;
         _newStatus = null;
-        ClearPickedImage();
+        ClearPickedImages();
     }
 
     private void ViewItem(WishlistItem item)
     {
         _selectedItem = item;
+        _activePreviewImage = WishlistStore.GetAllImageSrcs(item).FirstOrDefault();
     }
 
     private void CloseDetails()
     {
         _selectedItem = null;
+        _activePreviewImage = null;
     }
 
     private async Task Unlike(WishlistItem item)
     {
-        var options = new DialogOptions
-        {
-            CloseOnEscapeKey = true
-        };
+        var options = new DialogOptions { CloseOnEscapeKey = true };
 
         bool? confirm = await DialogService.ShowMessageBoxAsync(
             "Remove Item",
@@ -659,20 +709,15 @@
                 return;
 
             if (_selectedItem == item)
-                _selectedItem = null;
+                CloseDetails();
 
-            Snackbar.Add(
-                $"{item.Name} removed from your wishlist.",
-                Severity.Info);
+            Snackbar.Add($"{item.Name} removed from your wishlist.", Severity.Info);
         }
     }
 
     private async Task MarkDone(WishlistItem item)
     {
-        var options = new DialogOptions
-        {
-            CloseOnEscapeKey = true
-        };
+        var options = new DialogOptions { CloseOnEscapeKey = true };
 
         bool? confirm = await DialogService.ShowMessageBoxAsync(
             "Complete Item",
@@ -687,11 +732,9 @@
                 return;
 
             if (_selectedItem == item)
-                _selectedItem = null;
+                CloseDetails();
 
-            Snackbar.Add(
-                $"{item.Name} marked as done and removed from your wishlist.",
-                Severity.Success);
+            Snackbar.Add($"{item.Name} marked as done and removed from your wishlist.", Severity.Success);
         }
     }
 }

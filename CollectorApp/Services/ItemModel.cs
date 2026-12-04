@@ -25,6 +25,9 @@ public class ItemModel : BaseModel
     [Column("image_url")]
     public string ImageUrl { get; set; } = string.Empty;
 
+    [Column("image_urls")]
+    public List<string>? ImageUrls { get; set; }
+
     [Column("purchase_price")]
     public decimal? PurchasePrice { get; set; }
 

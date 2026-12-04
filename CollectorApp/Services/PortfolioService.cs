@@ -78,6 +78,7 @@ public class PortfolioService
                 .Set(x => x.Condition, updatedItem.Condition)
                 .Set(x => x.Category, updatedItem.Category)
                 .Set(x => x.ImageUrl, updatedItem.ImageUrl)
+                .Set(x => x.ImageUrls, updatedItem.ImageUrls)
                 .Set(x => x.PurchasePrice, updatedItem.PurchasePrice)
                 .Set(x => x.AskingPrice, updatedItem.AskingPrice)
                 .Set(x => x.EstimatedMarketPrice, updatedItem.EstimatedMarketPrice)

@@ -19,6 +19,100 @@
 @implements IDisposable
 
 <style>
+    /* Category dropdown list: wider, roomier items, no wrapping or cut-off text */
+    .category-select-popover {
+        min-width: 210px !important;
+    }
+
+    .category-select-popover .mud-list-item {
+        padding: 10px 18px !important;
+        white-space: nowrap;
+    }
+
+    /* Unified Header Buttons & Selects: 40px height, consistent font, padding, and smooth styling */
+    .marketplace-action-btn {
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 16px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+        text-transform: none !important;
+        line-height: 1 !important;
+        box-shadow: none !important;
+        box-sizing: border-box !important;
+        background-color: #111827 !important;
+        color: #F4F4F6 !important;
+        border: 1px solid #1E293B !important;
+    }
+
+    .marketplace-action-btn:hover {
+        border-color: #E2B857 !important;
+        color: #E2B857 !important;
+    }
+
+    .marketplace-category-select {
+        width: 175px !important;
+        flex: 0 0 175px !important;
+        margin: 0 !important;
+    }
+
+    .marketplace-category-select .mud-input-control {
+        margin: 0 !important;
+    }
+
+    .marketplace-category-select .mud-input.mud-input-outlined {
+        height: 40px !important;
+        min-height: 40px !important;
+        display: flex !important;
+        align-items: center !important;
+        border-radius: 10px !important;
+        background-color: #111827 !important;
+        box-sizing: border-box !important;
+    }
+
+    .marketplace-category-select .mud-input-slot {
+        height: 40px !important;
+        min-height: 40px !important;
+        line-height: 40px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        font-size: 0.78rem !important;
+        box-sizing: border-box !important;
+    }
+
+    .marketplace-category-select .mud-input-adornment {
+        align-self: center !important;
+    }
+
+    .marketplace-search-field {
+        height: 40px !important;
+        min-height: 40px !important;
+    }
+
+    .marketplace-search-field .mud-input.mud-input-outlined {
+        height: 40px !important;
+        min-height: 40px !important;
+        border-radius: 10px !important;
+        background-color: #111827 !important;
+        display: flex !important;
+        align-items: center !important;
+        box-sizing: border-box !important;
+    }
+
+    .marketplace-search-field .mud-input-slot {
+        height: 40px !important;
+        min-height: 40px !important;
+        line-height: 40px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        font-size: 0.78rem !important;
+        box-sizing: border-box !important;
+    }
+
     .map-picker-shell {
         border: 1px solid #1E293B;
         border-radius: 10px;
@@ -270,15 +364,15 @@
                           Margin="Margin.Dense"
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search"
-                          Class="custom-input marketplace-search-field"
-                          Style="background-color: #111827;" />
+                          Class="custom-input marketplace-search-field" />
 
             <MudSelect T="string"
                        @bind-Value="_selectedCategory"
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
-                       Class="custom-input"
-                       Style="flex: 1 1 165px; max-width: 240px; background-color: #111827;">
+                       Class="custom-input marketplace-category-select"
+                       PopoverClass="category-select-popover"
+                       MaxHeight="420">
                 <MudSelectItem Value="@("All")">All Categories</MudSelectItem>
                 <MudSelectItem Value="@("Trading Cards")">Trading Cards</MudSelectItem>
                 <MudSelectItem Value="@("Cards")">Cards</MudSelectItem>
@@ -297,17 +391,17 @@
             {
                 <button type="button"
                         @onclick="ToggleIncludeOwnListings"
-                        class="btn-custom-secondary btn-sm"
-                        style="@(_includeOwnListings ? "border-color: #E2B857; color: #E2B857;" : "")">
+                        class="marketplace-action-btn"
+                        style="@(_includeOwnListings ? "border-color: #E2B857 !important; color: #E2B857 !important;" : "")">
                     @(_includeOwnListings ? "Showing Own Items" : "Hide Own Items")
                 </button>
 
-                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="btn-custom-secondary btn-sm">
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="marketplace-action-btn">
                     Trade Proposals
                 </button>
             }
 
-            <button type="button" @onclick="LoadMarketplace" class="btn-custom-secondary btn-sm">
+            <button type="button" @onclick="LoadMarketplace" class="marketplace-action-btn">
                 Refresh
             </button>
         </div>
@@ -986,7 +1080,6 @@
     {
         _placeSearchQuery = e.Value?.ToString() ?? string.Empty;
 
-        _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
 
         if (_placeSearchQuery.Trim().Length < 2)
@@ -1392,10 +1485,6 @@
                 ? Array.Empty<Guid>()
                 : _selectedOfferItemIds.ToArray();
 
-            var cashOfferUsd = _proposalMode == "CASH"
-                ? NormalizeCashOfferToUsd(_cashOfferAmount)
-                : null;
-
             var localMeetup = DateTime.SpecifyKind(_meetupDateTime, DateTimeKind.Local);
             var utcMeetup = new DateTimeOffset(localMeetup.ToUniversalTime(), TimeSpan.Zero);
 
@@ -1409,13 +1498,17 @@
 
             var formattedLocation = $"{_meetupLocation.Trim()}{coordSuffix}{flexSuffix}";
 
-            await WithTimeoutAsync(SupabaseClient.Rpc("propose_trade", new Dictionary<string, object>
+            decimal? cashOfferUsd = (_proposalMode == "CASH" && _cashOfferAmount.HasValue && _cashOfferAmount.Value > 0m)
+                ? NormalizeCashOfferToUsd(_cashOfferAmount)
+                : null;
+
+            await WithTimeoutAsync(SupabaseClient.Rpc("propose_trade", new
             {
-                ["p_target_item"] = _targetItem.Id,
-                ["p_offered_items"] = offeredArray,
-                ["p_meetup_location"] = formattedLocation,
-                ["p_meetup_time"] = utcMeetup,
-                ["p_cash_offer_amount"] = (object?)cashOfferUsd ?? DBNull.Value
+                p_target_item = _targetItem.Id,
+                p_offered_items = offeredArray,
+                p_meetup_location = formattedLocation,
+                p_meetup_time = utcMeetup,
+                p_cash_offer_amount = cashOfferUsd
             }), OperationTimeout);
 
             Snackbar.Add(
