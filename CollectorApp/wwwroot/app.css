@@ -889,3 +889,28 @@ img { max-width: 100%; }
         width: 100%;
     }
 }
+
+/* Hide scrollbars in Blazor Hybrid WebViews while keeping scrolling active */
+html,
+body,
+.app-shell,
+.app-main,
+*,
+*::before,
+*::after {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.app-shell::-webkit-scrollbar,
+.app-main::-webkit-scrollbar,
+*::-webkit-scrollbar,
+*::before::-webkit-scrollbar,
+*::after::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    background: transparent !important;
+}
