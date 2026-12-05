@@ -1,62 +1,7 @@
 begin;
 
 -- ---------------------------------------------------------------------
--- 1. Clean Slate: Drop Existing Policies, Triggers, Views, Functions, Tables
--- ---------------------------------------------------------------------
-do $$
-declare r record;
-begin
-  for r in
-    select policyname, tablename
-    from pg_policies
-    where schemaname = 'public'
-      and tablename in ('profiles', 'items', 'price_history', 'trades', 'trade_items', 'wishlist_items')
-  loop
-    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
-  end loop;
-
-  for r in
-    select policyname
-    from pg_policies
-    where schemaname = 'storage'
-      and tablename = 'objects'
-      and (coalesce(qual, '') ilike '%item-images%' or coalesce(with_check, '') ilike '%item-images%')
-  loop
-    execute format('drop policy if exists %I on storage.objects', r.policyname);
-  end loop;
-end $$;
-
-drop trigger if exists on_auth_user_created on auth.users;
-drop trigger if exists items_record_price_history on public.items;
-drop trigger if exists on_price_change on public.items;
-drop trigger if exists profiles_guard_role on public.profiles;
-
-drop view if exists public.public_profiles cascade;
-
-drop function if exists public.handle_new_user() cascade;
-drop function if exists public.record_price_history() cascade;
-drop function if exists public.profiles_guard_role() cascade;
-drop function if exists public.get_my_role() cascade;
-drop function if exists public.is_admin() cascade;
-drop function if exists public.can_list_items() cascade;
-drop function if exists public.is_trade_participant(uuid) cascade;
-drop function if exists public.can_see_item_via_trade(uuid) cascade;
-drop function if exists public.item_in_any_trade(uuid) cascade;
-drop function if exists public.ensure_my_profile() cascade;
-drop function if exists public.become_seller() cascade;
-drop function if exists public.admin_set_user_role(uuid, text) cascade;
-drop function if exists public.propose_trade(uuid, uuid[], text, timestamptz) cascade;
-drop function if exists public.respond_to_trade(uuid, text) cascade;
-
-drop table if exists public.trade_items cascade;
-drop table if exists public.trades cascade;
-drop table if exists public.wishlist_items cascade;
-drop table if exists public.price_history cascade;
-drop table if exists public.items cascade;
-drop table if exists public.profiles cascade;
-
--- ---------------------------------------------------------------------
--- 2. Tables
+-- 1. Tables
 -- ---------------------------------------------------------------------
 create table public.profiles (
   user_id             uuid primary key references auth.users (id) on delete cascade,
@@ -68,7 +13,12 @@ create table public.profiles (
   favorite_categories text[] not null default '{}',
   role                text not null default 'buyer'
                         constraint profiles_role_check check (role in ('buyer', 'seller', 'admin')),
-  created_at          timestamptz not null default now()
+  created_at          timestamptz not null default now(),
+  approval_status     text default 'APPROVED',
+  is_suspended        boolean default false,
+  suspension_reason   text,
+  appeal_status       text default 'NONE',      -- 'NONE', 'PENDING', 'SUBMITTED'
+  appeal_reason       text
 );
 create unique index profiles_username_lower_key on public.profiles (lower(username));
 
@@ -85,8 +35,12 @@ create table public.items (
   ebay_search_query      text,
   last_price_sync        timestamptz,
   status                 text not null default 'DRAFT'
-                           constraint items_status_check check (status in ('AVAILABLE', 'DRAFT', 'PENDING')),
-  created_at             timestamptz not null default now()
+                           constraint items_status_check
+                           check (status in ('AVAILABLE', 'DRAFT', 'PENDING', 'RESERVED', 'TRADED')),
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz not null default now(),
+  condition              text,
+  image_urls             text[] default '{}'
 );
 create index items_user_id_idx on public.items (user_id);
 create index items_status_idx  on public.items (status);
@@ -106,15 +60,19 @@ create index price_history_item_idx on public.price_history (item_id, recorded_a
 create index price_history_user_idx on public.price_history (user_id, recorded_at);
 
 create table public.trades (
-  id              uuid primary key default gen_random_uuid(),
-  proposer_id     uuid not null references public.profiles (user_id) on delete cascade,
-  receiver_id     uuid not null references public.profiles (user_id) on delete cascade,
-  meetup_location text,
-  meetup_time     timestamptz,
-  status          text not null default 'PENDING'
-                    constraint trades_status_check
-                    check (status in ('PENDING', 'ACCEPTED', 'COMPLETED', 'DECLINED', 'CANCELLED')),
-  created_at      timestamptz not null default now(),
+  id                uuid primary key default gen_random_uuid(),
+  proposer_id       uuid not null references public.profiles (user_id) on delete cascade,
+  receiver_id       uuid not null references public.profiles (user_id) on delete cascade,
+  meetup_location   text,
+  meetup_time       timestamptz,
+  status            text not null default 'PENDING'
+                      constraint trades_status_check
+                      check (status in ('PENDING', 'ACCEPTED', 'COMPLETED', 'DECLINED', 'CANCELLED')),
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  meetup_lat        double precision,
+  meetup_lng        double precision,
+  cash_offer_amount numeric(12, 2) check (cash_offer_amount is null or cash_offer_amount > 0),
   check (proposer_id <> receiver_id)
 );
 create index trades_proposer_idx on public.trades (proposer_id);
@@ -123,7 +81,7 @@ create index trades_receiver_idx on public.trades (receiver_id);
 create table public.trade_items (
   id                 uuid primary key default gen_random_uuid(),
   trade_id           uuid not null references public.trades (id) on delete cascade,
-  item_id            uuid not null references public.items (id),
+  item_id            uuid not null references public.items (id) on delete cascade,
   offered_by_user_id uuid not null references public.profiles (user_id),
   unique (trade_id, item_id)
 );
@@ -138,8 +96,20 @@ create table public.wishlist_items (
   unique (user_id, item_id)
 );
 
+create table public.item_messages (
+  id         uuid primary key default gen_random_uuid(),
+  item_id    uuid not null references public.items (id) on delete cascade,
+  buyer_id   uuid not null references auth.users (id) on delete cascade,
+  seller_id  uuid not null references auth.users (id) on delete cascade,
+  sender_id  uuid not null references auth.users (id) on delete cascade,
+  body       text not null check (char_length(trim(body)) > 0 and char_length(body) <= 1000),
+  created_at timestamptz not null default now()
+);
+create index idx_item_messages_thread
+  on public.item_messages (item_id, buyer_id, seller_id, created_at);
+
 -- ---------------------------------------------------------------------
--- 3. Price History & Price Drop Trigger (SECURITY DEFINER)
+-- 2. Price history trigger (SECURITY DEFINER)
 -- ---------------------------------------------------------------------
 create or replace function public.record_price_history()
 returns trigger
@@ -187,14 +157,14 @@ create trigger items_record_price_history
   for each row execute function public.record_price_history();
 
 -- ---------------------------------------------------------------------
--- 4. Storage Bucket
+-- 3. Storage bucket
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
 values ('item-images', 'item-images', true)
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------
--- 5. Helper Functions (SECURITY DEFINER => avoids RLS recursion)
+-- 4. Helper functions (SECURITY DEFINER => avoids RLS recursion)
 -- ---------------------------------------------------------------------
 create or replace function public.get_my_role()
 returns text
@@ -249,7 +219,7 @@ grant execute on function public.get_my_role(), public.is_admin(), public.can_li
   public.item_in_any_trade(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
--- 6. Signup Trigger & Role Guard
+-- 5. Signup trigger & role guard
 -- ---------------------------------------------------------------------
 create or replace function public.handle_new_user()
 returns trigger
@@ -315,7 +285,7 @@ create trigger profiles_guard_role
   for each row execute function public.profiles_guard_role();
 
 -- ---------------------------------------------------------------------
--- 7. Profile RPCs & Backfill Existing Auth Users
+-- 6. Profile RPCs & backfill of existing auth users
 -- ---------------------------------------------------------------------
 create or replace function public.ensure_my_profile()
 returns void
@@ -415,7 +385,73 @@ from (
 on conflict (user_id) do nothing;
 
 -- ---------------------------------------------------------------------
--- 8. Row Level Security & Public View (Security Invoker)
+-- 7. Admin suspension & appeals
+-- ---------------------------------------------------------------------
+create or replace function public.admin_set_suspension(
+  p_user      uuid,
+  p_suspended boolean,
+  p_reason    text
+)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can suspend or unsuspend users' using errcode = '42501';
+  end if;
+
+  update public.profiles
+     set is_suspended      = p_suspended,
+         suspension_reason = case when p_suspended then p_reason else null end,
+         appeal_status     = 'NONE'
+   where user_id = p_user;
+end;
+$$;
+
+revoke all on function public.admin_set_suspension(uuid, boolean, text) from public, anon;
+grant execute on function public.admin_set_suspension(uuid, boolean, text) to authenticated;
+
+create or replace function public.submit_user_appeal()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update public.profiles
+     set appeal_status = 'PENDING'
+   where user_id = auth.uid();
+end;
+$$;
+
+create or replace function public.submit_user_appeal(p_user_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update public.profiles
+     set appeal_status = 'PENDING'
+   where user_id = p_user_id;
+end;
+$$;
+
+grant execute on function public.submit_user_appeal(uuid) to authenticated;
+grant execute on function public.submit_user_appeal(uuid) to service_role;
+
+create or replace function public.submit_user_appeal_with_reason(p_user_id uuid, p_appeal_reason text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update public.profiles
+     set appeal_status = 'PENDING',
+         appeal_reason = p_appeal_reason
+   where user_id = p_user_id;
+end;
+$$;
+
+grant execute on function public.submit_user_appeal_with_reason(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 8. Row Level Security & public view (security invoker)
 -- ---------------------------------------------------------------------
 alter table public.profiles       enable row level security;
 alter table public.items          enable row level security;
@@ -423,6 +459,7 @@ alter table public.price_history  enable row level security;
 alter table public.trades         enable row level security;
 alter table public.trade_items    enable row level security;
 alter table public.wishlist_items enable row level security;
+alter table public.item_messages  enable row level security;
 
 create policy profiles_select_authenticated on public.profiles
   for select to authenticated using (true);
@@ -522,999 +559,39 @@ create policy wishlist_admin_read on public.wishlist_items
   for select to authenticated
   using (public.is_admin());
 
--- ---------------------------------------------------------------------
--- 9. Trade RPCs
--- ---------------------------------------------------------------------
-create or replace function public.propose_trade(
-  p_target_item     uuid,
-  p_offered_items   uuid[],
-  p_meetup_location text,
-  p_meetup_time     timestamptz
-) returns uuid
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_uid     uuid := auth.uid();
-  v_target  public.items;
-  v_offered uuid[];
-  v_trade   uuid;
-  v_item    uuid;
-begin
-  if v_uid is null then raise exception 'Not signed in' using errcode = '28000'; end if;
-  if coalesce(trim(p_meetup_location), '') = '' then
-    raise exception 'Enter a meetup location';
-  end if;
-  if p_meetup_time is null or p_meetup_time < now() then
-    raise exception 'Pick a meetup time in the future';
-  end if;
-
-  select * into v_target from public.items where id = p_target_item for update;
-  if not found or v_target.status <> 'AVAILABLE' then
-    raise exception 'That item is no longer available';
-  end if;
-  if v_target.user_id = v_uid then
-    raise exception 'You cannot propose a trade on your own item';
-  end if;
-
-  if exists (
-    select 1 from public.trades t
-      join public.trade_items ti on ti.trade_id = t.id
-     where t.proposer_id = v_uid and t.status = 'PENDING' and ti.item_id = v_target.id
-  ) then
-    raise exception 'You already have a pending proposal for this item';
-  end if;
-
-  select coalesce(array_agg(distinct x), '{}') into v_offered
-    from unnest(coalesce(p_offered_items, '{}')) as x;
-
-  if (select count(*) from public.items
-       where id = any(v_offered) and user_id = v_uid and status in ('AVAILABLE', 'DRAFT'))
-     <> cardinality(v_offered) then
-    raise exception 'One or more offered items are not available to you';
-  end if;
-
-  v_trade := gen_random_uuid();
-  insert into public.trades (id, proposer_id, receiver_id, meetup_location, meetup_time, status)
-  values (v_trade, v_uid, v_target.user_id, trim(p_meetup_location), p_meetup_time, 'PENDING');
-
-  insert into public.trade_items (id, trade_id, item_id, offered_by_user_id)
-  values (gen_random_uuid(), v_trade, v_target.id, v_target.user_id);
-
-  foreach v_item in array v_offered loop
-    insert into public.trade_items (id, trade_id, item_id, offered_by_user_id)
-    values (gen_random_uuid(), v_trade, v_item, v_uid);
-  end loop;
-
-  return v_trade;
-end;
-$$;
-
-create or replace function public.respond_to_trade(p_trade uuid, p_action text)
-returns text
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_uid uuid := auth.uid();
-  t     public.trades;
-  v_new text;
-begin
-  if v_uid is null then raise exception 'Not signed in' using errcode = '28000'; end if;
-
-  select * into t from public.trades where id = p_trade for update;
-  if not found or (v_uid not in (t.proposer_id, t.receiver_id)) then
-    raise exception 'Trade not found';
-  end if;
-
-  p_action := upper(coalesce(p_action, ''));
-
-  if p_action = 'ACCEPT' then
-    if v_uid <> t.receiver_id or t.status <> 'PENDING' then
-      raise exception 'Only the receiver can accept a pending proposal';
-    end if;
-    if exists (
-      select 1 from public.trade_items ti join public.items i on i.id = ti.item_id
-       where ti.trade_id = t.id and i.status <> 'AVAILABLE'
-    ) then
-      raise exception 'One of the items is no longer available';
-    end if;
-    update public.items set status = 'PENDING'
-     where id in (select item_id from public.trade_items where trade_id = t.id);
-    update public.trades o set status = 'DECLINED'
-     where o.status = 'PENDING' and o.id <> t.id
-       and exists (select 1 from public.trade_items a
-                    where a.trade_id = o.id
-                      and a.item_id in (select item_id from public.trade_items where trade_id = t.id));
-    v_new := 'ACCEPTED';
-
-  elsif p_action = 'DECLINE' then
-    if v_uid <> t.receiver_id or t.status <> 'PENDING' then
-      raise exception 'Only the receiver can decline a pending proposal';
-    end if;
-    v_new := 'DECLINED';
-
-  elsif p_action = 'CANCEL' then
-    if t.status = 'PENDING' and v_uid = t.proposer_id then
-      v_new := 'CANCELLED';
-    elsif t.status = 'ACCEPTED' then
-      update public.items set status = 'AVAILABLE'
-       where status = 'PENDING'
-         and id in (select item_id from public.trade_items where trade_id = t.id);
-      v_new := 'CANCELLED';
-    else
-      raise exception 'This trade can no longer be cancelled';
-    end if;
-
-  elsif p_action = 'COMPLETE' then
-    if t.status <> 'ACCEPTED' then
-      raise exception 'Only accepted trades can be completed';
-    end if;
-    update public.items i
-       set user_id = case when ti.offered_by_user_id = t.proposer_id then t.receiver_id else t.proposer_id end,
-           status  = 'DRAFT'
-      from public.trade_items ti
-     where ti.trade_id = t.id and ti.item_id = i.id;
-    v_new := 'COMPLETED';
-
-  else
-    raise exception 'Unknown action: %', p_action;
-  end if;
-
-  update public.trades set status = v_new where id = t.id;
-  return v_new;
-end;
-$$;
-
-revoke all on function public.propose_trade(uuid, uuid[], text, timestamptz),
-  public.respond_to_trade(uuid, text) from public, anon;
-grant execute on function public.propose_trade(uuid, uuid[], text, timestamptz),
-  public.respond_to_trade(uuid, text) to authenticated;
-
--- ---------------------------------------------------------------------
--- 10. Storage Policies for item-images Bucket
--- ---------------------------------------------------------------------
-create policy item_images_read on storage.objects
-  for select to public using (bucket_id = 'item-images');
-
-create policy item_images_insert_avatar on storage.objects
-  for insert to authenticated
-  with check (bucket_id = 'item-images'
-              and (storage.foldername(name))[1] = 'avatars'
-              and (storage.foldername(name))[2] = auth.uid()::text);
-
-create policy item_images_insert_items on storage.objects
-  for insert to authenticated
-  with check (bucket_id = 'item-images'
-              and (storage.foldername(name))[1] = 'items'
-              and (storage.foldername(name))[2] = auth.uid()::text);
-
-create policy item_images_update_own on storage.objects
-  for update to authenticated
-  using (bucket_id = 'item-images' and (storage.foldername(name))[2] = auth.uid()::text)
-  with check (bucket_id = 'item-images' and (storage.foldername(name))[2] = auth.uid()::text);
-
-create policy item_images_delete_own on storage.objects
-  for delete to authenticated
-  using (bucket_id = 'item-images' and (storage.foldername(name))[2] = auth.uid()::text);
-
-create policy item_images_admin_delete on storage.objects
-  for delete to authenticated
-  using (bucket_id = 'item-images' and public.is_admin());
-
-commit;
-
-
-
--- ---------------------------------------------------------------------
--- 12. Multiple Offers Per Listing + Auto-Reject Competing Offers & Hide Listing on Accept
--- ---------------------------------------------------------------------
-begin;
-
-drop function if exists public.propose_trade(uuid, uuid[], text, timestamptz);
-drop function if exists public.respond_to_trade(uuid, text);
-
-create or replace function public.propose_trade(
-  p_target_item uuid,
-  p_offered_items uuid[] default '{}'::uuid[],
-  p_meetup_location text default '',
-  p_meetup_time timestamptz default (now() + interval '1 day')
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_target record;
-  v_trade_id uuid;
-  v_offered_id uuid;
-begin
-  if v_uid is null then
-    raise exception 'Not authenticated';
-  end if;
-
-  if length(trim(coalesce(p_meetup_location, ''))) = 0 then
-    raise exception 'Meetup location is required';
-  end if;
-
-  select * into v_target
-    from public.items
-   where id = p_target_item;
-
-  if not found then
-    raise exception 'Target listing not found';
-  end if;
-
-  if upper(coalesce(v_target.status, '')) <> 'AVAILABLE' then
-    raise exception 'This listing is no longer accepting offers';
-  end if;
-
-  if v_target.user_id = v_uid then
-    raise exception 'Cannot propose a trade on your own listing';
-  end if;
-
-  -- Prevent duplicate active PENDING offers from the same buyer on the same item
-  if exists (
-    select 1
-      from public.trades t
-      join public.trade_items ti on ti.trade_id = t.id
-     where t.proposer_id = v_uid
-       and upper(coalesce(t.status, '')) = 'PENDING'
-       and ti.item_id = p_target_item
-       and ti.offered_by_user_id = v_target.user_id
-  ) then
-    raise exception 'You already have a pending offer on this item';
-  end if;
-
-  insert into public.trades (
-    proposer_id,
-    receiver_id,
-    status,
-    meetup_location,
-    meetup_time,
-    created_at,
-    updated_at
-  )
-  values (
-    v_uid,
-    v_target.user_id,
-    'PENDING',
-    trim(p_meetup_location),
-    p_meetup_time,
-    now(),
-    now()
-  )
-  returning id into v_trade_id;
-
-  -- Requested item owned by the listing seller
-  insert into public.trade_items (trade_id, item_id, offered_by_user_id)
-  values (v_trade_id, v_target.id, v_target.user_id);
-
-  -- Offered portfolio items (empty array = cash-only offer)
-  if p_offered_items is not null and array_length(p_offered_items, 1) > 0 then
-    foreach v_offered_id in array p_offered_items
-    loop
-      if v_offered_id is not null and v_offered_id <> v_target.id then
-        perform 1
-          from public.items i
-         where i.id = v_offered_id
-           and i.user_id = v_uid;
-
-        if found then
-          insert into public.trade_items (trade_id, item_id, offered_by_user_id)
-          values (v_trade_id, v_offered_id, v_uid);
-        end if;
-      end if;
-    end loop;
-  end if;
-
-  return v_trade_id;
-end;
-$$;
-
-revoke all on function public.propose_trade(uuid, uuid[], text, timestamptz) from public, anon;
-grant execute on function public.propose_trade(uuid, uuid[], text, timestamptz) to authenticated;
-
-create or replace function public.respond_to_trade(
-  p_trade uuid,
-  p_action text
-)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_trade record;
-  v_action text := upper(trim(coalesce(p_action, '')));
-begin
-  if v_uid is null then
-    raise exception 'Not authenticated';
-  end if;
-
-  select * into v_trade
-    from public.trades
-   where id = p_trade;
-
-  if not found then
-    raise exception 'Trade proposal not found';
-  end if;
-
-  if v_action = 'ACCEPT' then
-    if v_trade.receiver_id <> v_uid then
-      raise exception 'Only the listing owner can accept this proposal';
-    end if;
-
-    if upper(coalesce(v_trade.status, '')) <> 'PENDING' then
-      raise exception 'Only pending offers can be accepted';
-    end if;
-
-    -- 1. Accept selected offer
-    update public.trades
-       set status = 'ACCEPTED', updated_at = now()
-     where id = p_trade;
-
-    -- 2. Mark requested item(s) as RESERVED so they disappear from AVAILABLE marketplace listings
-    update public.items
-       set status = 'RESERVED', updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-          and ti.offered_by_user_id = v_trade.receiver_id
-     );
-
-    -- 3. Reject/decline all other PENDING offers on any of those requested item(s)
-    update public.trades other_t
-       set status = 'DECLINED', updated_at = now()
-     where other_t.id <> p_trade
-       and upper(coalesce(other_t.status, '')) = 'PENDING'
-       and exists (
-         select 1
-           from public.trade_items target_ti
-           join public.trade_items other_ti
-             on other_ti.item_id = target_ti.item_id
-            and other_ti.offered_by_user_id = v_trade.receiver_id
-          where target_ti.trade_id = p_trade
-            and target_ti.offered_by_user_id = v_trade.receiver_id
-            and other_ti.trade_id = other_t.id
-       );
-
-  elsif v_action = 'DECLINE' then
-    if v_trade.receiver_id <> v_uid then
-      raise exception 'Only the listing owner can decline this proposal';
-    end if;
-
-    update public.trades
-       set status = 'DECLINED', updated_at = now()
-     where id = p_trade;
-
-  elsif v_action = 'CANCEL' then
-    if v_trade.proposer_id <> v_uid and v_trade.receiver_id <> v_uid then
-      raise exception 'Not authorized to cancel this trade';
-    end if;
-
-    update public.trades
-       set status = 'CANCELLED', updated_at = now()
-     where id = p_trade;
-
-  elsif v_action = 'COMPLETE' then
-    if v_trade.receiver_id <> v_uid and v_trade.proposer_id <> v_uid then
-      raise exception 'Not authorized to complete this trade';
-    end if;
-
-    update public.trades
-       set status = 'COMPLETED', updated_at = now()
-     where id = p_trade;
-
-    update public.items
-       set status = 'TRADED', updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-     );
-
-  else
-    raise exception 'Unsupported trade action: %', p_action;
-  end if;
-end;
-$$;
-
-revoke all on function public.respond_to_trade(uuid, text) from public, anon;
-grant execute on function public.respond_to_trade(uuid, text) to authenticated;
-
-commit;
-
-begin;
-
-alter table public.items
-  add column if not exists updated_at timestamptz not null default now();
-
-alter table public.items
-  drop constraint if exists items_status_check;
-
-alter table public.items
-  add constraint items_status_check
-  check (status in ('AVAILABLE', 'DRAFT', 'PENDING', 'RESERVED', 'TRADED'));
-
-alter table public.trades
-  add column if not exists updated_at timestamptz not null default now();
-
-create or replace function public.cleanup_expired_declined_trades()
-returns integer
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_deleted integer := 0;
-begin
-  delete from public.trades
-   where upper(coalesce(status, '')) in ('DECLINED', 'REJECTED')
-     and coalesce(updated_at, created_at) <= (now() - interval '5 minutes');
-
-  get diagnostics v_deleted = row_count;
-  return v_deleted;
-end;
-$$;
-
-revoke all on function public.cleanup_expired_declined_trades() from public, anon;
-grant execute on function public.cleanup_expired_declined_trades() to authenticated;
-
-commit;
-
-begin;
-
--- 1. Ensure updated_at exists on items and trades, and allow RESERVED/TRADED statuses
-alter table public.items
-  add column if not exists updated_at timestamptz not null default now();
-
-alter table public.items
-  drop constraint if exists items_status_check;
-
-alter table public.items
-  add constraint items_status_check
-  check (status in ('AVAILABLE', 'DRAFT', 'PENDING', 'RESERVED', 'TRADED'));
-
-alter table public.trades
-  add column if not exists updated_at timestamptz not null default now();
-
--- 2. Replace propose_trade to allow multiple buyers to submit offers on the same AVAILABLE item
-drop function if exists public.propose_trade(uuid, uuid[], text, timestamptz);
-
-create or replace function public.propose_trade(
-  p_target_item uuid,
-  p_offered_items uuid[] default '{}'::uuid[],
-  p_meetup_location text default '',
-  p_meetup_time timestamptz default (now() + interval '1 day')
-)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_target record;
-  v_trade_id uuid;
-  v_offered_id uuid;
-begin
-  if v_uid is null then
-    raise exception 'Not authenticated';
-  end if;
-
-  if length(trim(coalesce(p_meetup_location, ''))) = 0 then
-    raise exception 'Meetup location is required';
-  end if;
-
-  select * into v_target
-    from public.items
-   where id = p_target_item;
-
-  if not found then
-    raise exception 'Target listing not found';
-  end if;
-
-  if upper(coalesce(v_target.status, '')) <> 'AVAILABLE' then
-    raise exception 'This listing is no longer accepting offers';
-  end if;
-
-  if v_target.user_id = v_uid then
-    raise exception 'Cannot propose a trade on your own listing';
-  end if;
-
-  -- Prevent duplicate active PENDING offers from the same buyer on the same item
-  if exists (
-    select 1
-      from public.trades t
-      join public.trade_items ti on ti.trade_id = t.id
-     where t.proposer_id = v_uid
-       and upper(coalesce(t.status, '')) = 'PENDING'
-       and ti.item_id = p_target_item
-       and ti.offered_by_user_id = v_target.user_id
-  ) then
-    raise exception 'You already have a pending offer on this item';
-  end if;
-
-  insert into public.trades (
-    proposer_id,
-    receiver_id,
-    status,
-    meetup_location,
-    meetup_time,
-    created_at,
-    updated_at
-  )
-  values (
-    v_uid,
-    v_target.user_id,
-    'PENDING',
-    trim(p_meetup_location),
-    p_meetup_time,
-    now(),
-    now()
-  )
-  returning id into v_trade_id;
-
-  -- Requested item owned by the listing seller
-  insert into public.trade_items (trade_id, item_id, offered_by_user_id)
-  values (v_trade_id, v_target.id, v_target.user_id);
-
-  -- Offered portfolio items (empty array = cash-only offer)
-  if p_offered_items is not null and array_length(p_offered_items, 1) > 0 then
-    foreach v_offered_id in array p_offered_items
-    loop
-      if v_offered_id is not null and v_offered_id <> v_target.id then
-        perform 1
-          from public.items i
-         where i.id = v_offered_id
-           and i.user_id = v_uid;
-
-        if found then
-          insert into public.trade_items (trade_id, item_id, offered_by_user_id)
-          values (v_trade_id, v_offered_id, v_uid);
-        end if;
-      end if;
-    end loop;
-  end if;
-
-  return v_trade_id;
-end;
-$$;
-
-revoke all on function public.propose_trade(uuid, uuid[], text, timestamptz) from public, anon;
-grant execute on function public.propose_trade(uuid, uuid[], text, timestamptz) to authenticated;
-
--- 3. Replace respond_to_trade: ACCEPT hides listing (RESERVED) & auto-declines competing offers
-drop function if exists public.respond_to_trade(uuid, text);
-
-create or replace function public.respond_to_trade(
-  p_trade uuid,
-  p_action text
-)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_trade record;
-  v_action text := upper(trim(coalesce(p_action, '')));
-begin
-  if v_uid is null then
-    raise exception 'Not authenticated';
-  end if;
-
-  select * into v_trade
-    from public.trades
-   where id = p_trade;
-
-  if not found then
-    raise exception 'Trade proposal not found';
-  end if;
-
-  if v_action = 'ACCEPT' then
-    if v_trade.receiver_id <> v_uid then
-      raise exception 'Only the listing owner can accept this proposal';
-    end if;
-
-    if upper(coalesce(v_trade.status, '')) <> 'PENDING' then
-      raise exception 'Only pending offers can be accepted';
-    end if;
-
-    -- Accept selected offer
-    update public.trades
-       set status = 'ACCEPTED', updated_at = now()
-     where id = p_trade;
-
-    -- Mark requested item(s) as RESERVED so they disappear from AVAILABLE marketplace listings
-    update public.items
-       set status = 'RESERVED', updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-          and ti.offered_by_user_id = v_trade.receiver_id
-     );
-
-    -- Auto-decline all other PENDING offers on any of those requested item(s)
-    update public.trades other_t
-       set status = 'DECLINED', updated_at = now()
-     where other_t.id <> p_trade
-       and upper(coalesce(other_t.status, '')) = 'PENDING'
-       and exists (
-         select 1
-           from public.trade_items target_ti
-           join public.trade_items other_ti
-             on other_ti.item_id = target_ti.item_id
-            and other_ti.offered_by_user_id = v_trade.receiver_id
-          where target_ti.trade_id = p_trade
-            and target_ti.offered_by_user_id = v_trade.receiver_id
-            and other_ti.trade_id = other_t.id
-       );
-
-  elsif v_action = 'DECLINE' then
-    if v_trade.receiver_id <> v_uid then
-      raise exception 'Only the listing owner can decline this proposal';
-    end if;
-
-    update public.trades
-       set status = 'DECLINED', updated_at = now()
-     where id = p_trade;
-
-  elsif v_action = 'CANCEL' then
-    if v_trade.proposer_id <> v_uid and v_trade.receiver_id <> v_uid then
-      raise exception 'Not authorized to cancel this trade';
-    end if;
-
-    update public.trades
-       set status = 'CANCELLED', updated_at = now()
-     where id = p_trade;
-
-    -- Restore requested item back to AVAILABLE if an accepted meetup was cancelled
-    update public.items
-       set status = 'AVAILABLE', updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-          and ti.offered_by_user_id = v_trade.receiver_id
-     )
-     and upper(coalesce(status, '')) = 'RESERVED';
-
-  elsif v_action = 'COMPLETE' then
-    if v_trade.receiver_id <> v_uid and v_trade.proposer_id <> v_uid then
-      raise exception 'Not authorized to complete this trade';
-    end if;
-
-    update public.trades
-       set status = 'COMPLETED', updated_at = now()
-     where id = p_trade;
-
-    update public.items
-       set status = 'TRADED', updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-     );
-
-  else
-    raise exception 'Unsupported trade action: %', p_action;
-  end if;
-end;
-$$;
-
-revoke all on function public.respond_to_trade(uuid, text) from public, anon;
-grant execute on function public.respond_to_trade(uuid, text) to authenticated;
-
--- 4. Auto-delete declined/rejected offers older than 30 minutes
-create or replace function public.cleanup_expired_declined_trades()
-returns integer
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_deleted integer := 0;
-begin
-  delete from public.trades
-   where upper(coalesce(status, '')) in ('DECLINED', 'REJECTED')
-     and coalesce(updated_at, created_at) <= (now() - interval '30 minutes');
-
-  get diagnostics v_deleted = row_count;
-  return v_deleted;
-end;
-$$;
-
-revoke all on function public.cleanup_expired_declined_trades() from public, anon;
-grant execute on function public.cleanup_expired_declined_trades() to authenticated;
-
-commit;
-
-
-begin;
-
-alter table public.trade_items
-  drop constraint if exists trade_items_item_id_fkey;
-
-alter table public.trade_items
-  add constraint trade_items_item_id_fkey
-  foreign key (item_id)
-  references public.items (id)
-  on delete cascade;
-
-commit;
-
-
-begin;
-
-alter table public.trades
-  add column if not exists meetup_lat double precision,
-  add column if not exists meetup_lng double precision;
-
-commit;
-
-alter table public.items
-  add column if not exists condition text;
-
-notify pgrst, 'reload schema';
-
-
-create table if not exists public.item_messages (
-    id uuid primary key default gen_random_uuid(),
-    item_id uuid not null references public.items(id) on delete cascade,
-    buyer_id uuid not null references auth.users(id) on delete cascade,
-    seller_id uuid not null references auth.users(id) on delete cascade,
-    sender_id uuid not null references auth.users(id) on delete cascade,
-    body text not null check (char_length(trim(body)) > 0 and char_length(body) <= 1000),
-    created_at timestamptz not null default now()
-);
-
-create index if not exists idx_item_messages_thread
-    on public.item_messages (item_id, buyer_id, seller_id, created_at);
-
-alter table public.item_messages enable row level security;
-
--- Only the buyer or seller in the thread can view messages
+-- Only the buyer or seller in a message thread can read, send or delete messages
 create policy "Participants can read item messages"
-on public.item_messages
-for select
-using (auth.uid() = buyer_id or auth.uid() = seller_id);
+  on public.item_messages
+  for select
+  using (auth.uid() = buyer_id or auth.uid() = seller_id);
 
--- Only the buyer or seller in the thread can insert as themselves
 create policy "Participants can send item messages"
-on public.item_messages
-for insert
-with check (
+  on public.item_messages
+  for insert
+  with check (
     auth.uid() = sender_id
     and (auth.uid() = buyer_id or auth.uid() = seller_id)
     and buyer_id <> seller_id
-);
+  );
 
+create policy "Participants can delete item messages"
+  on public.item_messages
+  for delete
+  to authenticated
+  using (auth.uid() = buyer_id or auth.uid() = seller_id);
 
-create or replace function public.respond_to_trade(
-    p_trade uuid,
-    p_action text,
-    p_reason text default null
-)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-    v_loc text;
-begin
-    if upper(trim(p_action)) = 'DECLINE' then
-        select meetup_location into v_loc
-        from public.trades
-        where id = p_trade;
-
-        v_loc := regexp_replace(coalesce(v_loc, ''), '\s*\[Reason:\s*.+?\]\s*$', '', 'g');
-
-        if p_reason is not null and btrim(p_reason) <> '' then
-            v_loc := btrim(v_loc || ' [Reason: ' || btrim(p_reason) || ']');
-        end if;
-
-        update public.trades
-        set status = 'DECLINED',
-            meetup_location = v_loc
-        where id = p_trade;
-    else
-        -- Keep your existing ACCEPT / CANCEL / COMPLETE logic here
-        update public.trades
-        set status = upper(trim(p_action))
-        where id = p_trade;
-    end if;
-end;
-$$;
-
-
-begin;
-
--- 1. Fix respond_to_trade(p_trade, p_action, p_reason)
-create or replace function public.respond_to_trade(
-  p_trade uuid,
-  p_action text,
-  p_reason text default null
-)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_trade public.trades;
-  v_act text := upper(trim(coalesce(p_action, '')));
-  v_loc text;
-begin
-  if v_uid is null then
-    raise exception 'Not authenticated' using errcode = '28000';
-  end if;
-
-  select * into v_trade
-    from public.trades
-   where id = p_trade
-   for update;
-
-  if not found then
-    raise exception 'Trade proposal not found';
-  end if;
-
-  if v_act = 'ACCEPT' then
-    if v_trade.receiver_id <> v_uid and not public.is_admin() then
-      raise exception 'Only the listing owner can accept this proposal';
-    end if;
-
-    if upper(coalesce(v_trade.status, '')) <> 'PENDING' then
-      raise exception 'Only pending offers can be accepted';
-    end if;
-
-    update public.trades
-       set status = 'ACCEPTED',
-           updated_at = now()
-     where id = p_trade;
-
-    update public.items
-       set status = 'RESERVED',
-           updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-          and ti.offered_by_user_id = v_trade.receiver_id
-     );
-
-    update public.trades other_t
-       set status = 'DECLINED',
-           updated_at = now()
-     where other_t.id <> p_trade
-       and upper(coalesce(other_t.status, '')) = 'PENDING'
-       and exists (
-         select 1
-           from public.trade_items target_ti
-           join public.trade_items other_ti
-             on other_ti.item_id = target_ti.item_id
-            and other_ti.offered_by_user_id = v_trade.receiver_id
-          where target_ti.trade_id = p_trade
-            and target_ti.offered_by_user_id = v_trade.receiver_id
-            and other_ti.trade_id = other_t.id
-       );
-
-  elsif v_act = 'DECLINE' then
-    if v_trade.receiver_id <> v_uid and not public.is_admin() then
-      raise exception 'Only the listing owner can decline this proposal';
-    end if;
-
-    v_loc := regexp_replace(coalesce(v_trade.meetup_location, ''), '\s*\[Reason:\s*.+?\]\s*$', '', 'g');
-    if p_reason is not null and btrim(p_reason) <> '' then
-      v_loc := btrim(v_loc || ' [Reason: ' || btrim(p_reason) || ']');
-    end if;
-
-    update public.trades
-       set status = 'DECLINED',
-           meetup_location = v_loc,
-           updated_at = now()
-     where id = p_trade;
-
-  elsif v_act = 'CANCEL' then
-    if v_trade.proposer_id <> v_uid and v_trade.receiver_id <> v_uid and not public.is_admin() then
-      raise exception 'Not authorized to cancel this trade';
-    end if;
-
-    update public.trades
-       set status = 'CANCELLED',
-           updated_at = now()
-     where id = p_trade;
-
-    update public.items
-       set status = 'AVAILABLE',
-           updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-          and ti.offered_by_user_id = v_trade.receiver_id
-     )
-     and upper(coalesce(status, '')) = 'RESERVED';
-
-  elsif v_act = 'COMPLETE' then
-    if v_trade.receiver_id <> v_uid and v_trade.proposer_id <> v_uid and not public.is_admin() then
-      raise exception 'Not authorized to complete this trade';
-    end if;
-
-    update public.trades
-       set status = 'COMPLETED',
-           updated_at = now()
-     where id = p_trade;
-
-    update public.items
-       set status = 'TRADED',
-           updated_at = now()
-     where id in (
-       select ti.item_id
-         from public.trade_items ti
-        where ti.trade_id = p_trade
-     );
-
-  else
-    raise exception 'Unsupported trade action: %', p_action;
-  end if;
-end;
-$$;
-
-revoke all on function public.respond_to_trade(uuid, text, text) from public, anon;
-grant execute on function public.respond_to_trade(uuid, text, text) to authenticated;
-
--- 2. Admin helper to remove an item from the Marketplace without deleting it from the owner's Portfolio
-create or replace function public.admin_delist_item(p_item uuid)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if not public.is_admin() then
-    raise exception 'Only admins can delist marketplace items' using errcode = '42501';
-  end if;
-
-  update public.items
-     set status = 'DRAFT',
-         updated_at = now()
-   where id = p_item;
-
-  if not found then
-    raise exception 'Item not found';
-  end if;
-end;
-$$;
-
-revoke all on function public.admin_delist_item(uuid) from public, anon;
-grant execute on function public.admin_delist_item(uuid) to authenticated;
-
-commit;
-
-ALTER TABLE profiles 
-ADD COLUMN IF NOT EXISTS approval_status text DEFAULT 'APPROVED',
-ADD COLUMN IF NOT EXISTS is_suspended boolean DEFAULT false;
-
-
-begin;
-
-alter table public.trades
-  add column if not exists cash_offer_amount numeric(12, 2)
-    check (cash_offer_amount is null or cash_offer_amount > 0);
-
+-- ---------------------------------------------------------------------
+-- 9. Trade RPCs
+--    propose_trade: multiple buyers can make offers on the same listing,
+--                   with items, cash, or both.
+--    respond_to_trade: ACCEPT reserves the listing and auto-declines
+--                   competing offers; DECLINE can carry a reason.
+-- ---------------------------------------------------------------------
 create or replace function public.propose_trade(
-  p_target_item uuid,
-  p_offered_items uuid[] default '{}'::uuid[],
-  p_meetup_location text default '',
-  p_meetup_time timestamptz default (now() + interval '1 day'),
+  p_target_item       uuid,
+  p_offered_items     uuid[] default '{}'::uuid[],
+  p_meetup_location   text default '',
+  p_meetup_time       timestamptz default (now() + interval '1 day'),
   p_cash_offer_amount numeric default null
 )
 returns uuid
@@ -1523,12 +600,12 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
-  v_target record;
-  v_trade_id uuid;
-  v_offered_id uuid;
-  v_has_items boolean;
-  v_clean_cash numeric(12, 2);
+  v_uid         uuid := auth.uid();
+  v_target      record;
+  v_trade_id    uuid;
+  v_offered_id  uuid;
+  v_has_items   boolean;
+  v_clean_cash  numeric(12, 2);
 begin
   if v_uid is null then
     raise exception 'Not authenticated';
@@ -1567,6 +644,7 @@ begin
     raise exception 'Cannot propose a trade on your own listing';
   end if;
 
+  -- One active PENDING offer per buyer per listing
   if exists (
     select 1
       from public.trades t
@@ -1601,9 +679,11 @@ begin
   )
   returning id into v_trade_id;
 
+  -- The requested item (owned by the listing seller)
   insert into public.trade_items (trade_id, item_id, offered_by_user_id)
   values (v_trade_id, v_target.id, v_target.user_id);
 
+  -- Items offered by the buyer (none = cash-only offer)
   if v_has_items then
     foreach v_offered_id in array p_offered_items
     loop
@@ -1628,110 +708,222 @@ $$;
 revoke all on function public.propose_trade(uuid, uuid[], text, timestamptz, numeric) from public, anon;
 grant execute on function public.propose_trade(uuid, uuid[], text, timestamptz, numeric) to authenticated;
 
-commit;
-
-ALTER TABLE profiles 
-ADD COLUMN IF NOT EXISTS suspension_reason text,
-ADD COLUMN IF NOT EXISTS appeal_status text DEFAULT 'NONE'; -- 'NONE', 'PENDING', 'SUBMITTED'
-
-ALTER TABLE profiles 
-ADD COLUMN IF NOT EXISTS is_suspended boolean DEFAULT false,
-ADD COLUMN IF NOT EXISTS suspension_reason text,
-ADD COLUMN IF NOT EXISTS appeal_status text DEFAULT 'NONE';
-
-CREATE OR REPLACE FUNCTION admin_set_suspension(
-    p_user uuid,
-    p_suspended boolean,
-    p_reason text
+create or replace function public.respond_to_trade(
+  p_trade  uuid,
+  p_action text,
+  p_reason text default null
 )
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-    UPDATE profiles
-    SET is_suspended = p_suspended,
-        suspension_reason = CASE WHEN p_suspended THEN p_reason ELSE NULL END,
-        appeal_status = 'NONE'
-    WHERE user_id = p_user;
-END;
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid   uuid := auth.uid();
+  v_trade public.trades;
+  v_act   text := upper(trim(coalesce(p_action, '')));
+  v_loc   text;
+begin
+  if v_uid is null then
+    raise exception 'Not authenticated' using errcode = '28000';
+  end if;
+
+  select * into v_trade
+    from public.trades
+   where id = p_trade
+   for update;
+
+  if not found then
+    raise exception 'Trade proposal not found';
+  end if;
+
+  if v_act = 'ACCEPT' then
+    if v_trade.receiver_id <> v_uid and not public.is_admin() then
+      raise exception 'Only the listing owner can accept this proposal';
+    end if;
+
+    if upper(coalesce(v_trade.status, '')) <> 'PENDING' then
+      raise exception 'Only pending offers can be accepted';
+    end if;
+
+    update public.trades
+       set status = 'ACCEPTED',
+           updated_at = now()
+     where id = p_trade;
+
+    -- Reserve the requested item(s) so they leave the AVAILABLE marketplace
+    update public.items
+       set status = 'RESERVED',
+           updated_at = now()
+     where id in (
+       select ti.item_id
+         from public.trade_items ti
+        where ti.trade_id = p_trade
+          and ti.offered_by_user_id = v_trade.receiver_id
+     );
+
+    -- Auto-decline every other PENDING offer on those item(s)
+    update public.trades other_t
+       set status = 'DECLINED',
+           updated_at = now()
+     where other_t.id <> p_trade
+       and upper(coalesce(other_t.status, '')) = 'PENDING'
+       and exists (
+         select 1
+           from public.trade_items target_ti
+           join public.trade_items other_ti
+             on other_ti.item_id = target_ti.item_id
+            and other_ti.offered_by_user_id = v_trade.receiver_id
+          where target_ti.trade_id = p_trade
+            and target_ti.offered_by_user_id = v_trade.receiver_id
+            and other_ti.trade_id = other_t.id
+       );
+
+  elsif v_act = 'DECLINE' then
+    if v_trade.receiver_id <> v_uid and not public.is_admin() then
+      raise exception 'Only the listing owner can decline this proposal';
+    end if;
+
+    -- The decline reason is stored at the end of meetup_location as "[Reason: ...]"
+    v_loc := regexp_replace(coalesce(v_trade.meetup_location, ''), '\s*\[Reason:\s*.+?\]\s*$', '', 'g');
+    if p_reason is not null and btrim(p_reason) <> '' then
+      v_loc := btrim(v_loc || ' [Reason: ' || btrim(p_reason) || ']');
+    end if;
+
+    update public.trades
+       set status = 'DECLINED',
+           meetup_location = v_loc,
+           updated_at = now()
+     where id = p_trade;
+
+  elsif v_act = 'CANCEL' then
+    if v_trade.proposer_id <> v_uid and v_trade.receiver_id <> v_uid and not public.is_admin() then
+      raise exception 'Not authorized to cancel this trade';
+    end if;
+
+    update public.trades
+       set status = 'CANCELLED',
+           updated_at = now()
+     where id = p_trade;
+
+    -- Only an ACCEPTED trade holds a reservation. Cancelling a declined or
+    -- pending one must not release an item reserved for a different trade.
+    if upper(coalesce(v_trade.status, '')) = 'ACCEPTED' then
+      update public.items
+         set status = 'AVAILABLE',
+             updated_at = now()
+       where id in (
+         select ti.item_id
+           from public.trade_items ti
+          where ti.trade_id = p_trade
+            and ti.offered_by_user_id = v_trade.receiver_id
+       )
+       and upper(coalesce(status, '')) = 'RESERVED';
+    end if;
+
+  elsif v_act = 'COMPLETE' then
+    if v_trade.receiver_id <> v_uid and v_trade.proposer_id <> v_uid and not public.is_admin() then
+      raise exception 'Not authorized to complete this trade';
+    end if;
+
+    update public.trades
+       set status = 'COMPLETED',
+           updated_at = now()
+     where id = p_trade;
+
+    update public.items
+       set status = 'TRADED',
+           updated_at = now()
+     where id in (
+       select ti.item_id
+         from public.trade_items ti
+        where ti.trade_id = p_trade
+     );
+
+  else
+    raise exception 'Unsupported trade action: %', p_action;
+  end if;
+end;
 $$;
 
-CREATE OR REPLACE FUNCTION submit_user_appeal()
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-    UPDATE profiles
-    SET appeal_status = 'PENDING'
-    WHERE user_id = auth.uid();
-END;
+revoke all on function public.respond_to_trade(uuid, text, text) from public, anon;
+grant execute on function public.respond_to_trade(uuid, text, text) to authenticated;
+
+-- Admin: remove an item from the Marketplace without deleting it from the owner's Portfolio
+create or replace function public.admin_delist_item(p_item uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can delist marketplace items' using errcode = '42501';
+  end if;
+
+  update public.items
+     set status = 'DRAFT',
+         updated_at = now()
+   where id = p_item;
+
+  if not found then
+    raise exception 'Item not found';
+  end if;
+end;
 $$;
 
-CREATE OR REPLACE FUNCTION submit_user_appeal(p_user_id uuid)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-    UPDATE profiles
-    SET appeal_status = 'PENDING'
-    WHERE user_id = p_user_id;
-END;
+revoke all on function public.admin_delist_item(uuid) from public, anon;
+grant execute on function public.admin_delist_item(uuid) to authenticated;
+
+-- Delete declined / cancelled offers 30 minutes after they were created
+create or replace function public.cleanup_expired_declined_trades()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.trades
+   where status in ('DECLINED', 'CANCELLED')
+     and created_at < (now() - interval '30 minutes');
+end;
 $$;
 
-GRANT EXECUTE ON FUNCTION submit_user_appeal(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION submit_user_appeal(uuid) TO service_role;
+revoke all on function public.cleanup_expired_declined_trades() from public, anon;
+grant execute on function public.cleanup_expired_declined_trades() to authenticated;
 
-ALTER TABLE profiles 
-ADD COLUMN IF NOT EXISTS appeal_reason text;
+-- ---------------------------------------------------------------------
+-- 10. Storage policies for the item-images bucket
+-- ---------------------------------------------------------------------
+create policy item_images_read on storage.objects
+  for select to public using (bucket_id = 'item-images');
 
-CREATE OR REPLACE FUNCTION submit_user_appeal_with_reason(p_user_id uuid, p_appeal_reason text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-    UPDATE profiles
-    SET appeal_status = 'PENDING',
-        appeal_reason = p_appeal_reason
-    WHERE user_id = p_user_id;
-END;
-$$;
+create policy item_images_insert_avatar on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'item-images'
+              and (storage.foldername(name))[1] = 'avatars'
+              and (storage.foldername(name))[2] = auth.uid()::text);
 
-GRANT EXECUTE ON FUNCTION submit_user_appeal_with_reason(uuid, text) TO authenticated;
+create policy item_images_insert_items on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'item-images'
+              and (storage.foldername(name))[1] = 'items'
+              and (storage.foldername(name))[2] = auth.uid()::text);
 
-alter table public.item_messages enable row level security;
+create policy item_images_update_own on storage.objects
+  for update to authenticated
+  using (bucket_id = 'item-images' and (storage.foldername(name))[2] = auth.uid()::text)
+  with check (bucket_id = 'item-images' and (storage.foldername(name))[2] = auth.uid()::text);
 
-drop policy if exists "Participants can delete item messages" on public.item_messages;
+create policy item_images_delete_own on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'item-images' and (storage.foldername(name))[2] = auth.uid()::text);
 
-create policy "Participants can delete item messages"
-on public.item_messages
-for delete
-to authenticated
-using (
-    auth.uid() = buyer_id
-    or auth.uid() = seller_id
-);
+create policy item_images_admin_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'item-images' and public.is_admin());
 
-DROP FUNCTION IF EXISTS public.cleanup_expired_declined_trades();
+-- Make the API pick up the new schema
+notify pgrst, 'reload schema';
 
-CREATE OR REPLACE FUNCTION public.cleanup_expired_declined_trades()
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-BEGIN
-  DELETE FROM public.trades
-  WHERE status IN ('DECLINED', 'CANCELLED')
-    AND created_at < (NOW() - INTERVAL '30 minutes');
-END;
-$$;
-
-ALTER TABLE public.items 
-ADD COLUMN IF NOT EXISTS image_urls text[] DEFAULT '{}';
+commit;
