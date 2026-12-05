@@ -1,0 +1,26 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-bottom: 8px;">Reason for reporting this listing</MudText>
+        <MudSelect T="string" @bind-Value="_reason" Variant="Variant.Outlined" Margin="Margin.Dense" Class="custom-input">
+            <MudSelectItem Value="@("Suspicious / Scam")">Suspicious / Scam</MudSelectItem>
+            <MudSelectItem Value="@("Inappropriate Content")">Inappropriate Content</MudSelectItem>
+            <MudSelectItem Value="@("Counterfeit / Fake")">Counterfeit / Fake</MudSelectItem>
+            <MudSelectItem Value="@("Duplicate Listing")">Duplicate Listing</MudSelectItem>
+            <MudSelectItem Value="@("Other")">Other</MudSelectItem>
+        </MudSelect>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Style="color: #94A3B8;">Cancel</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="Submit" Disabled="@(string.IsNullOrWhiteSpace(_reason))">Submit Report</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+    private string _reason = "Suspicious / Scam";
+
+    private void Submit() => MudDialog.Close(DialogResult.Ok(_reason));
+    private void Cancel() => MudDialog.Cancel();
+}

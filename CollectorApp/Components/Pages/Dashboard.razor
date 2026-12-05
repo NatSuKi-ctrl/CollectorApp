@@ -13,10 +13,10 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
+@inject AdminNotificationService AdminNotifs
 @implements IDisposable
 
 <style>
-    /* Unified Header Buttons: 40px height, consistent font, padding, and smooth styling */
     .dashboard-action-btn {
         height: 40px !important;
         min-height: 40px !important;
@@ -72,13 +72,29 @@
     }
     else if (_isAdmin)
     {
-        <!-- ===================== ADMIN: PLATFORM OVERVIEW ===================== -->
+        @if (AdminNotifs.PendingApprovals > 0)
+        {
+            <div class="mb-4" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1.1rem; background: rgba(226, 184, 87, 0.10); border: 1px solid rgba(226, 184, 87, 0.45); border-radius: 12px;">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                    <MudIcon Icon="@Icons.Material.Outlined.HowToReg" Style="color: #E2B857; font-size: 22px; flex-shrink: 0;" />
+                    <span style="color: #F4F4F6; font-size: 0.86rem; font-weight: 600;">
+                        @(AdminNotifs.PendingApprovals == 1
+                            ? "1 seller request is waiting for your approval"
+                            : $"{AdminNotifs.PendingApprovals} seller requests are waiting for your approval")
+                    </span>
+                </div>
+                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-primary btn-sm dashboard-action-btn" style="border: none; background-color: #E2B857; color: #000000;">
+                    Review requests
+                </button>
+            </div>
+        }
+
         <MudGrid Spacing="3" Class="mb-4">
             <MudItem xs="6" sm="6" md="3">
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
                     <div class="vault-metric-label">Total Users</div>
                     <div class="vault-metric-value" style="color: #F4F4F6;">@_adminUsers.Count</div>
-                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">+@NewUsersThisWeek this week</div>
+                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">+@NewUsersThisWeek this week · @BuyerCount buyers · @SellerCount sellers · @AdminCount admins</div>
                 </div>
             </MudItem>
 
@@ -86,7 +102,7 @@
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
                     <div class="vault-metric-label">Active Listings</div>
                     <div class="vault-metric-value" style="color: #10B981;">@ActiveListingCount</div>
-                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">of @_adminItems.Count total listings</div>
+                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">of @_adminItems.Count total · @ReservedListingCount reserved · @DraftListingCount draft</div>
                 </div>
             </MudItem>
 
@@ -102,19 +118,16 @@
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
                     <div class="vault-metric-label">Pending / Total Trades</div>
                     <div class="vault-metric-value" style="color: #38BDF8;">@PendingTradeCount / @_adminTrades.Count</div>
-                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">trades awaiting a response</div>
+                    <div style="color: #64748B; font-size: 0.7rem; margin-top: 4px;">@AcceptedTradeCount accepted · @CompletedTradeCount completed · @DeclinedTradeCount declined</div>
                 </div>
             </MudItem>
         </MudGrid>
 
         <MudGrid Spacing="3">
-            <MudItem xs="12" lg="7">
+            <MudItem xs="12">
                 <div class="metric-card" style="padding: 1.2rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 1rem;">
+                    <div style="margin-bottom: 1rem;">
                         <span class="vault-section-title">Recent Platform Activity</span>
-                        <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-secondary btn-sm dashboard-action-btn" style="background-color: #111827;">
-                            Open Admin Panel
-                        </button>
                     </div>
 
                     @if (!_adminFeed.Any())
@@ -159,40 +172,10 @@
                     }
                 </div>
             </MudItem>
-
-            <MudItem xs="12" lg="5">
-                @foreach (var breakdown in BreakdownSections)
-                {
-                    var total = Math.Max(1, breakdown.Rows.Sum(r => r.Count));
-
-                    <div class="metric-card mb-4" style="padding: 1.2rem;">
-                        <div class="vault-section-title" style="margin-bottom: 0.85rem;">@breakdown.Title</div>
-
-                        <div style="display: flex; flex-direction: column; gap: 0.7rem;">
-                            @foreach (var r in breakdown.Rows)
-                            {
-                                var pct = (int)Math.Round(r.Count * 100.0 / total);
-
-                                <div>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                        <span style="color: #F4F4F6; font-size: 0.78rem; font-weight: 600;">@r.Label</span>
-                                        <span style="color: @r.Color; font-size: 0.78rem; font-weight: 700;">@r.Count</span>
-                                    </div>
-                                    <div style="height: 6px; background: #1E293B; border-radius: 999px; overflow: hidden;">
-                                        <div style="height: 100%; width: @(pct)%; background: @r.Color; border-radius: 999px;"></div>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                }
-            </MudItem>
         </MudGrid>
     }
     else
     {
-        <!-- ===================== COLLECTOR: VAULT DASHBOARD ===================== -->
-        <!-- Summary Metrics Row -->
         <MudGrid Spacing="3" Class="mb-4">
             <MudItem xs="6" sm="6" md="3">
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
@@ -223,7 +206,6 @@
             </MudItem>
         </MudGrid>
 
-        <!-- Trading-Style Portfolio Valuation & Price Drop Graph -->
         <div class="metric-card mb-4" style="padding: 1.2rem;">
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 1rem;">
                 <div style="min-width: 0;">
@@ -265,7 +247,6 @@
             </div>
         </div>
 
-        <!-- Main 2-Column Content -->
         <MudGrid Spacing="3">
             <MudItem xs="12" lg="7">
                 <div class="metric-card" style="padding: 1.2rem;">
@@ -433,9 +414,6 @@
         string Color,
         string? ImageUrl);
 
-    private sealed record BreakdownRow(string Label, int Count, string Color);
-    private sealed record BreakdownSection(string Title, List<BreakdownRow> Rows);
-
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
 
     private bool _isLoading = true;
@@ -494,33 +472,22 @@
 
     private int PendingTradeCount => _adminTrades.Count(t => Is(t.Status, "PENDING"));
 
-    private List<BreakdownSection> BreakdownSections => new()
-    {
-        new BreakdownSection("Users by Role", new List<BreakdownRow>
-        {
-            new("Buyers", _adminUsers.Count(u => Is(u.Role, "buyer")), "#94A3B8"),
-            new("Sellers", _adminUsers.Count(u => Is(u.Role, "seller")), "#10B981"),
-            new("Admins", _adminUsers.Count(u => Is(u.Role, "admin")), "#E2B857")
-        }),
-        new BreakdownSection("Listings by Status", new List<BreakdownRow>
-        {
-            new("Available", _adminItems.Count(i => Is(i.Status, "AVAILABLE")), "#10B981"),
-            new("Pending / Reserved", _adminItems.Count(i => Is(i.Status, "PENDING", "RESERVED")), "#E2B857"),
-            new("Draft (unlisted)", _adminItems.Count(i => Is(i.Status, "DRAFT")), "#94A3B8")
-        }),
-        new BreakdownSection("Trades by Status", new List<BreakdownRow>
-        {
-            new("Pending", _adminTrades.Count(t => Is(t.Status, "PENDING")), "#E2B857"),
-            new("Accepted", _adminTrades.Count(t => Is(t.Status, "ACCEPTED")), "#10B981"),
-            new("Completed", _adminTrades.Count(t => Is(t.Status, "COMPLETED")), "#38BDF8"),
-            new("Declined / Cancelled", _adminTrades.Count(t => Is(t.Status, "DECLINED", "CANCELLED")), "#EF4444")
-        })
-    };
+    private int BuyerCount => _adminUsers.Count(u => Is(u.Role, "buyer"));
+    private int SellerCount => _adminUsers.Count(u => Is(u.Role, "seller"));
+    private int AdminCount => _adminUsers.Count(u => Is(u.Role, "admin"));
+
+    private int ReservedListingCount => _adminItems.Count(i => Is(i.Status, "PENDING", "RESERVED"));
+    private int DraftListingCount => _adminItems.Count(i => Is(i.Status, "DRAFT"));
+
+    private int AcceptedTradeCount => _adminTrades.Count(t => Is(t.Status, "ACCEPTED"));
+    private int CompletedTradeCount => _adminTrades.Count(t => Is(t.Status, "COMPLETED"));
+    private int DeclinedTradeCount => _adminTrades.Count(t => Is(t.Status, "DECLINED", "CANCELLED"));
 
     protected override async Task OnInitializedAsync()
     {
         Currency.CurrencyChanged += HandleCurrencyChanged;
         AutoRefresh.AutoRefreshCompleted += HandleAutoRefreshCompleted;
+        AdminNotifs.Changed += HandleAdminNotifsChanged;
 
         await AuthService.TryRestoreSessionAsync();
         await DetermineRoleAsync();
@@ -581,6 +548,11 @@
                 await DrawChartAsync();
             }
         });
+    }
+
+    private void HandleAdminNotifsChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void HandleAutoRefreshCompleted()
@@ -900,5 +872,6 @@
     {
         Currency.CurrencyChanged -= HandleCurrencyChanged;
         AutoRefresh.AutoRefreshCompleted -= HandleAutoRefreshCompleted;
+        AdminNotifs.Changed -= HandleAdminNotifsChanged;
     }
 }

@@ -12,6 +12,7 @@
 @inject ISnackbar Snackbar
 @inject CurrencyService Currency
 @inject PriceAutoRefreshService AutoRefresh
+@inject AdminNotificationService AdminNotifs
 @implements IAsyncDisposable
 
 @if (WindowService.IsWindows)
@@ -274,6 +275,23 @@
         letter-spacing: -0.015em;
     }
 
+    .vault-nav-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        margin-left: 8px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #EF4444;
+        color: #FFFFFF;
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        line-height: 1;
+    }
+
     .vault-mobile-bar {
         display: none;
     }
@@ -298,7 +316,6 @@
 <div class="window-anim-wrapper @_windowAnimClass vault-app-root">
     @if (_isSuspended)
     {
-        <!-- Full-screen suspension lockout overlay -->
         <div class="suspension-lockout-backdrop">
             <div class="suspension-lockout-card">
                 <MudIcon Icon="@Icons.Material.Filled.Block" Style="color: #EF4444; font-size: 48px; margin-bottom: 16px;" />
@@ -393,7 +410,13 @@
                             }
                             else
                             {
-                                <MudNavLink Href="/Admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857;">ADMIN</MudNavLink>
+                                <MudNavLink Href="/Admin" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857;">
+                                    ADMIN
+                                    @if (AdminNotifs.TotalAdminAlerts > 0)
+                                    {
+                                        <span class="vault-nav-badge" title="Admin items waiting for review">@AdminNotifs.TotalAdminAlerts</span>
+                                    }
+                                </MudNavLink>
                             }
                         </MudNavMenu>
                     </div>
@@ -427,10 +450,15 @@
             <MudMainContent Class="vault-main-content">
                 <div class="vault-shell-frame @(WindowService.IsWindows ? "has-window-controls" : "")">
                     <div class="vault-mobile-bar">
-                        <MudIconButton Icon="@Icons.Material.Filled.Menu"
-                                       Color="Color.Default"
-                                       Style="color: #94A3B8; min-width: 44px; min-height: 44px; background: rgba(18,18,20,0.85); border: 1px solid #2D2D34; border-radius: 10px;"
-                                       OnClick="() => _drawerOpen = !_drawerOpen" />
+                        <MudBadge Content="@AdminNotifs.TotalAdminAlerts"
+                                  Visible="@(IsAdmin && AdminNotifs.TotalAdminAlerts > 0)"
+                                  Color="Color.Error"
+                                  Overlap="true">
+                            <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                                           Color="Color.Default"
+                                           Style="color: #94A3B8; min-width: 44px; min-height: 44px; background: rgba(18,18,20,0.85); border: 1px solid #2D2D34; border-radius: 10px;"
+                                           OnClick="() => _drawerOpen = !_drawerOpen" />
+                        </MudBadge>
                     </div>
 
                     <ErrorBoundary @ref="_errorBoundary">
@@ -526,6 +554,10 @@
 
         ProfileService.ProfileChanged += OnProfileChanged;
 
+        AdminNotifs.Changed += HandleAdminNotifsChanged;
+        AdminNotifs.NewSellerRequests += HandleNewSellerRequests;
+        AdminNotifs.NewReportedItems += HandleNewReportedItems;
+
         await RestorePersistedSessionAsync();
         await LoadSidebarProfileAsync();
     }
@@ -563,6 +595,7 @@
             _role = "buyer";
             _canListItems = false;
             _isSuspended = false;
+            AdminNotifs.Stop();
             return;
         }
 
@@ -597,6 +630,12 @@
                 _avatarUrl = profile.AvatarUrl;
                 _role = string.IsNullOrWhiteSpace(profile.Role) ? "buyer" : profile.Role.Trim().ToLowerInvariant();
                 _canListItems = _role is "seller" or "admin";
+
+                if (IsAdmin)
+                    AdminNotifs.Start();
+                else
+                    AdminNotifs.Stop();
+
                 RedirectAdminIfOnCollectorPage();
             }
         }
@@ -631,6 +670,37 @@
     private void HandleCurrencyChanged()
     {
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleAdminNotifsChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleNewSellerRequests(int total)
+    {
+        _ = InvokeAsync(() =>
+        {
+            var text = total == 1
+                ? "1 seller request is waiting for approval"
+                : $"{total} seller requests are waiting for approval";
+
+            Snackbar.Add(text, Severity.Warning);
+            StateHasChanged();
+        });
+    }
+
+    private void HandleNewReportedItems(int total)
+    {
+        _ = InvokeAsync(() =>
+        {
+            var text = total == 1
+                ? "1 reported listing is waiting for review"
+                : $"{total} reported listings are waiting for review";
+
+            Snackbar.Add(text, Severity.Warning);
+            StateHasChanged();
+        });
     }
 
     private void OnProfileChanged()
@@ -710,6 +780,10 @@
         WindowService.OnWindowRestored -= ResetWindowAnimation;
 
         ProfileService.ProfileChanged -= OnProfileChanged;
+
+        AdminNotifs.Changed -= HandleAdminNotifsChanged;
+        AdminNotifs.NewSellerRequests -= HandleNewSellerRequests;
+        AdminNotifs.NewReportedItems -= HandleNewReportedItems;
 
         _dotNetRef?.Dispose();
     }

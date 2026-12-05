@@ -10,6 +10,7 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject AdminNotificationService AdminNotifs
 @implements IDisposable
 
 <style>
@@ -151,84 +152,106 @@
     }
     else
     {
-        <!-- Top Admin Metrics -->
+        <!-- Action-oriented metrics -->
         <MudGrid Spacing="3" Class="mb-4">
             <MudItem xs="6" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                    <div class="vault-metric-label">Total Users</div>
-                    <div class="vault-metric-value" style="color: #F4F4F6;">@_users.Count</div>
-                </div>
-            </MudItem>
-
-            <MudItem xs="6" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                <div class="metric-card"
+                     @onclick="@(() => _activeTab = 0)"
+                     style="padding: 1.1rem 1.2rem; cursor: pointer; @(_pendingApprovalsCount > 0 ? "border-color: rgba(226, 184, 87, 0.6);" : "")">
                     <div class="vault-metric-label">Pending Approvals</div>
                     <div class="vault-metric-value" style="color: #E2B857;">@_pendingApprovalsCount</div>
                 </div>
             </MudItem>
 
             <MudItem xs="6" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                    <div class="vault-metric-label">Total Listings</div>
-                    <div class="vault-metric-value" style="color: #10B981;">@_allItems.Count</div>
-                </div>
-            </MudItem>
-
-            <MudItem xs="6" sm="6" md="3">
-                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                <div class="metric-card"
+                     @onclick="@(() => _activeTab = 1)"
+                     style="padding: 1.1rem 1.2rem; cursor: pointer;">
                     <div class="vault-metric-label">Suspended Users</div>
                     <div class="vault-metric-value" style="color: #EF4444;">@_suspendedCount</div>
                 </div>
             </MudItem>
+
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card"
+                     @onclick="@(() => _activeTab = 2)"
+                     style="padding: 1.1rem 1.2rem; cursor: pointer; @(_reportedListingsCount > 0 ? "border-color: rgba(239, 68, 68, 0.6);" : "")">
+                    <div class="vault-metric-label">Reported Items</div>
+                    <div class="vault-metric-value" style="color: #EF4444;">@_reportedListingsCount</div>
+                </div>
+            </MudItem>
+
+            <MudItem xs="6" sm="6" md="3">
+                <div class="metric-card"
+                     @onclick="@(() => _activeTab = 5)"
+                     style="padding: 1.1rem 1.2rem; cursor: pointer;">
+                    <div class="vault-metric-label">Audit Logs</div>
+                    <div class="vault-metric-value" style="color: #38BDF8;">@_auditLogs.Count</div>
+                </div>
+            </MudItem>
         </MudGrid>
 
-        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Style="background-color: transparent;">
+        <MudTabs @bind-ActivePanelIndex="_activeTab" Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Style="background-color: transparent;">
             
-            <!-- Tab 1: Account Approvals -->
-            <MudTabPanel Text="@($"Approvals ({_pendingApprovalsCount})")" Icon="@Icons.Material.Outlined.HowToReg">
-                <div class="metric-card" style="padding: 1.15rem;">
-                    <div class="admin-row-title mb-3" style="font-size: 0.95rem;">Pending Seller Requests</div>
-                    
-                    @if (!FilteredPendingUsers.Any())
-                    {
-                        <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No pending approvals found.</div>
-                    }
-                    else
-                    {
-                        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                            @foreach (var usr in FilteredPendingUsers)
-                            {
-                                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
-                                    <div style="min-width: 0; flex: 1 1 200px;">
-                                        <div class="admin-row-title">@@@usr.Username</div>
-                                        <div class="admin-row-meta">
-                                            @(string.IsNullOrWhiteSpace(usr.Email) ? "No email" : usr.Email) · Current Role: <b>@usr.Role</b>
+            <!-- Tab 1: Account Approvals (Red Action Badge) -->
+            <MudTabPanel>
+                <TabContent>
+                    <div style="display: inline-flex; align-items: center; gap: 8px;">
+                        <MudIcon Icon="@Icons.Material.Outlined.HowToReg" Size="Size.Small" />
+                        <span>Approvals</span>
+                        @if (_pendingApprovalsCount > 0)
+                        {
+                            <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 6px; border-radius: 999px; background: #EF4444; color: #FFFFFF; font-size: 0.65rem; font-weight: 700;">
+                                @_pendingApprovalsCount
+                            </span>
+                        }
+                    </div>
+                </TabContent>
+                <ChildContent>
+                    <div class="metric-card" style="padding: 1.15rem;">
+                        <div class="admin-row-title mb-3" style="font-size: 0.95rem;">Pending Seller Requests</div>
+                        
+                        @if (!FilteredPendingUsers.Any())
+                        {
+                            <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No pending approvals found.</div>
+                        }
+                        else
+                        {
+                            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                                @foreach (var usr in FilteredPendingUsers)
+                                {
+                                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                        <div style="min-width: 0; flex: 1 1 200px;">
+                                            <div class="admin-row-title">@@@usr.Username</div>
+                                            <div class="admin-row-meta">
+                                                @(string.IsNullOrWhiteSpace(usr.Email) ? "No email" : usr.Email) · Current Role: <b>@usr.Role</b>
+                                            </div>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <button type="button"
+                                                    disabled="@_isBusy"
+                                                    @onclick="@(() => SetUserApprovalAsync(usr.UserId, "APPROVED"))"
+                                                    class="btn-custom-primary btn-sm"
+                                                    style="background-color: #10B981; border: none; font-weight: 600;">
+                                                Approve
+                                            </button>
+                                            <button type="button"
+                                                    disabled="@_isBusy"
+                                                    @onclick="@(() => SetUserApprovalAsync(usr.UserId, "REJECTED"))"
+                                                    class="btn-custom-secondary btn-sm"
+                                                    style="border-color: #EF4444; color: #EF4444; font-weight: 600;">
+                                                Reject
+                                            </button>
                                         </div>
                                     </div>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <button type="button"
-                                                disabled="@_isBusy"
-                                                @onclick="@(() => SetUserApprovalAsync(usr.UserId, "APPROVED"))"
-                                                class="btn-custom-primary btn-sm"
-                                                style="background-color: #10B981; border: none; font-weight: 600;">
-                                            Approve
-                                        </button>
-                                        <button type="button"
-                                                disabled="@_isBusy"
-                                                @onclick="@(() => SetUserApprovalAsync(usr.UserId, "REJECTED"))"
-                                                class="btn-custom-secondary btn-sm"
-                                                style="border-color: #EF4444; color: #EF4444; font-weight: 600;">
-                                            Reject
-                                        </button>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    }
-                </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </ChildContent>
             </MudTabPanel>
 
-            <!-- Tab 2: Users & Roles -->
+            <!-- Tab 2: Users & Roles (Clean text count) -->
             <MudTabPanel Text="@($"Users ({_users.Count})")" Icon="@Icons.Material.Outlined.People">
                 <div class="metric-card" style="padding: 1.15rem;">
                     <div class="admin-filter-row">
@@ -333,7 +356,7 @@
                 </div>
             </MudTabPanel>
 
-            <!-- Tab 3: Listings Moderation -->
+            <!-- Tab 3: Listings Moderation (Clean text count) -->
             <MudTabPanel Text="@($"Listings ({_allItems.Count})")" Icon="@Icons.Material.Outlined.Inventory2">
                 <div class="metric-card" style="padding: 1.15rem;">
                     <div class="admin-filter-row">
@@ -395,7 +418,92 @@
                 </div>
             </MudTabPanel>
 
-            <!-- Tab 4: Trades Oversight -->
+            <!-- Tab 4: Reported Items (Red Action Badge) -->
+            <MudTabPanel>
+                <TabContent>
+                    <div style="display: inline-flex; align-items: center; gap: 8px;">
+                        <MudIcon Icon="@Icons.Material.Outlined.ReportProblem" Size="Size.Small" />
+                        <span>Reported Items</span>
+                        @if (_reportedListingsCount > 0)
+                        {
+                            <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 6px; border-radius: 999px; background: #EF4444; color: #FFFFFF; font-size: 0.65rem; font-weight: 700;">
+                                @_reportedListingsCount
+                            </span>
+                        }
+                    </div>
+                </TabContent>
+                <ChildContent>
+                    <div class="metric-card" style="padding: 1.15rem;">
+                        <div class="admin-row-title mb-3" style="font-size: 0.95rem;">Flagged &amp; Reported Marketplace Listings</div>
+
+                        @if (!_reportedListings.Any())
+                        {
+                            <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No reported listings found. Everything looks clean!</div>
+                        }
+                        else
+                        {
+                            <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                                @foreach (var rep in _reportedListings)
+                                {
+                                    var reportedItem = _allItems.FirstOrDefault(i => i.Id == rep.ItemId);
+                                    var itemOwner = reportedItem != null ? _users.FirstOrDefault(u => u.UserId == reportedItem.UserId)?.Username : null;
+                                    var itemThumb = reportedItem != null ? ((reportedItem.ImageUrls != null && reportedItem.ImageUrls.Any()) ? reportedItem.ImageUrls.First() : reportedItem.ImageUrl) : null;
+
+                                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                        <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 240px;">
+                                            @if (!string.IsNullOrWhiteSpace(itemThumb))
+                                            {
+                                                <img src="@itemThumb" style="width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0; border: 1px solid #2D2D34;" />
+                                            }
+                                            else
+                                            {
+                                                <div style="width: 48px; height: 48px; background: #121214; border-radius: 8px; border: 1px solid #2D2D34; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                    <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" Style="color: #475569;" />
+                                                </div>
+                                            }
+
+                                            <div style="min-width: 0;">
+                                                <div class="admin-row-title">
+                                                    @(reportedItem?.Title ?? $"Listing ID: {rep.ItemId.ToString().Substring(0, 8)}...")
+                                                </div>
+                                                <div class="admin-row-meta" style="color: #EF4444; font-weight: 600;">
+                                                    Reason: @rep.Reason @(itemOwner != null ? $"· Seller: @{itemOwner}" : "")
+                                                </div>
+                                                <div class="admin-row-meta">
+                                                    Reported: @rep.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
+                                                    @if (reportedItem?.AskingPrice.HasValue == true)
+                                                    {
+                                                        <text> · Asking: @Currency.FormatUsd(reportedItem.AskingPrice)</text>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <button type="button"
+                                                    disabled="@_isBusy"
+                                                    @onclick="@(() => ResolveReportAsync(rep.Id, rep.ItemId, true))"
+                                                    class="btn-custom-secondary btn-sm"
+                                                    style="border-color: #EF4444; color: #EF4444; font-weight: 600;">
+                                                Take Down Item
+                                            </button>
+                                            <button type="button"
+                                                    disabled="@_isBusy"
+                                                    @onclick="@(() => ResolveReportAsync(rep.Id, rep.ItemId, false))"
+                                                    class="btn-custom-secondary btn-sm"
+                                                    style="border-color: #10B981; color: #10B981; font-weight: 600;">
+                                                Dismiss Report
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </ChildContent>
+            </MudTabPanel>
+
+            <!-- Tab 5: Trades Oversight (Clean text count) -->
             <MudTabPanel Text="@($"Trades ({_allTrades.Count})")" Icon="@Icons.Material.Outlined.SwapHoriz">
                 <div class="metric-card" style="padding: 1.15rem; display: flex; flex-direction: column; gap: 0.65rem;">
                     @if (!_allTrades.Any())
@@ -406,8 +514,8 @@
                     {
                         @foreach (var tr in _allTrades)
                         {
-                            var proposer = _users.FirstOrDefault(u => u.UserId == tr.ProposerId)?.Username ?? "Buyer";
-                            var receiver = _users.FirstOrDefault(u => u.UserId == tr.ReceiverId)?.Username ?? "Seller";
+                            var proposer = _users.FirstOrDefault(u => u.UserId == tr?.ProposerId)?.Username ?? "Buyer";
+                            var receiver = _users.FirstOrDefault(u => u.UserId == tr?.ReceiverId)?.Username ?? "Seller";
                             var st = (tr.Status ?? "PENDING").ToUpperInvariant();
                             var stColor = st == "ACCEPTED" ? "#10B981" : st == "COMPLETED" ? "#38BDF8" : st is "DECLINED" or "CANCELLED" ? "#EF4444" : "#E2B857";
 
@@ -418,7 +526,7 @@
                                     </div>
                                     <div class="admin-row-meta">
                                         @(string.IsNullOrWhiteSpace(tr.MeetupLocation) ? "No meetup location" : tr.MeetupLocation)
-                                        @(tr.CreatedAt != default ? $" · {tr.CreatedAt.ToLocalTime():MMM d, yyyy h:mm tt}" : "")
+                                        · @tr.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")
                                     </div>
                                 </div>
 
@@ -433,6 +541,37 @@
                                             style="border-color: #EF4444; color: #EF4444; font-weight: 600;">
                                         Remove
                                     </button>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </MudTabPanel>
+
+            <!-- Tab 6: Audit Logs (Clean text count) -->
+            <MudTabPanel Text="@($"Audit Logs ({_auditLogs.Count})")" Icon="@Icons.Material.Outlined.History">
+                <div class="metric-card" style="padding: 1.15rem; display: flex; flex-direction: column; gap: 0.65rem;">
+                    @if (!_auditLogs.Any())
+                    {
+                        <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No admin audit actions recorded yet.</div>
+                    }
+                    else
+                    {
+                        @foreach (var log in _auditLogs)
+                        {
+                            var adminName = _users.FirstOrDefault(u => u.UserId == log.AdminId)?.Username ?? "Admin";
+
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                <div style="min-width: 0; flex: 1 1 200px;">
+                                    <div class="admin-row-title">
+                                        @@@adminName — <span style="color: #38BDF8;">@log.Action</span>
+                                    </div>
+                                    <div class="admin-row-meta">
+                                        @log.Details
+                                    </div>
+                                </div>
+                                <div class="admin-row-meta" style="white-space: nowrap;">
+                                    @(log.CreatedAt != default ? log.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt") : "")
                                 </div>
                             </div>
                         }
@@ -480,6 +619,72 @@
         public DateTimeOffset CreatedAt { get; set; }
     }
 
+    [Table("reported_items")]
+    public sealed class ReportedItemModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+
+        [Column("item_id")]
+        public Guid ItemId { get; set; }
+
+        [Column("reporter_id")]
+        public Guid ReporterId { get; set; }
+
+        [Column("reason")]
+        public string Reason { get; set; } = string.Empty;
+
+        [Column("status")]
+        public string Status { get; set; } = "PENDING";
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
+    [Table("notifications")]
+    public sealed class NotificationModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+
+        [Column("user_id")]
+        public Guid UserId { get; set; }
+
+        [Column("title")]
+        public string Title { get; set; } = string.Empty;
+
+        [Column("message")]
+        public string Message { get; set; } = string.Empty;
+
+        [Column("is_read")]
+        public bool IsRead { get; set; } = false;
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
+    [Table("admin_audit_logs")]
+    public sealed class AdminAuditLogModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+
+        [Column("admin_id")]
+        public Guid AdminId { get; set; }
+
+        [Column("action")]
+        public string Action { get; set; } = string.Empty;
+
+        [Column("details")]
+        public string Details { get; set; } = string.Empty;
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
 
     private bool _isLoading = true;
@@ -487,8 +692,10 @@
     private bool _isAdmin = false;
     private string? _loadError;
     private Guid? _currentUserId;
+    private Timer? _cleanupTimer;
 
     private int _roleSelectVersion = 0;
+    private int _activeTab = 0;
 
     private string _userSearch = string.Empty;
     private string _roleFilter = "all";
@@ -496,10 +703,13 @@
 
     private List<AdminProfileRow> _users = new();
     private List<ItemModel> _allItems = new();
-    private List<TradeModel> _allTrades = new();
+    private List<CollectorApp.Models.TradeModel> _allTrades = new();
+    private List<ReportedItemModel> _reportedListings = new();
+    private List<AdminAuditLogModel> _auditLogs = new();
 
     private int _pendingApprovalsCount => _users.Count(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase));
     private int _suspendedCount => _users.Count(u => u.IsSuspended);
+    private int _reportedListingsCount => _reportedListings.Count(r => string.Equals(r.Status, "PENDING", StringComparison.OrdinalIgnoreCase));
 
     private IEnumerable<AdminProfileRow> FilteredPendingUsers => _users
         .Where(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase));
@@ -520,7 +730,51 @@
     protected override async Task OnInitializedAsync()
     {
         Currency.CurrencyChanged += HandleCurrencyChanged;
+        AdminNotifs.Changed += HandleApprovalsChanged;
         await LoadAdminDataAsync();
+        await AdminNotifs.RefreshAsync();
+
+        // Background timer running cleanup automatically every 30 minutes
+        _cleanupTimer = new Timer(async _ =>
+        {
+            await InvokeAsync(async () =>
+            {
+                try
+                {
+                    await SupabaseClient.Rpc("cleanup_expired_declined_trades", new Dictionary<string, object>());
+                    await LoadAdminDataAsync();
+                    await LogAdminActionAsync("AUTO_CLEANUP_TRADES", "Executed automated background cleanup of expired/declined trades older than 30 minutes");
+                }
+                catch { }
+            });
+        }, null, TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(30));
+    }
+
+    private void HandleApprovalsChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (_isAdmin && !_isLoading && AdminNotifs.PendingApprovals > _pendingApprovalsCount)
+                await RefreshUsersSilentlyAsync();
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task RefreshUsersSilentlyAsync()
+    {
+        try
+        {
+            var res = await WithTimeoutAsync(SupabaseClient
+                .From<AdminProfileRow>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get(), OperationTimeout);
+
+            _users = res.Models;
+        }
+        catch
+        {
+        }
     }
 
     private void HandleCurrencyChanged()
@@ -531,6 +785,8 @@
     public void Dispose()
     {
         Currency.CurrencyChanged -= HandleCurrencyChanged;
+        AdminNotifs.Changed -= HandleApprovalsChanged;
+        _cleanupTimer?.Dispose();
     }
 
     private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
@@ -588,15 +844,29 @@
                 .Get();
 
             var tradesTask = SupabaseClient
-                .From<TradeModel>()
+                .From<CollectorApp.Models.TradeModel>()
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
                 .Get();
 
-            await WithTimeoutAsync(Task.WhenAll(usersTask, itemsTask, tradesTask), OperationTimeout);
+            var reportedTask = SupabaseClient
+                .From<ReportedItemModel>()
+                .Filter("status", Supabase.Postgrest.Constants.Operator.Equals, "PENDING")
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+
+            var auditTask = SupabaseClient
+                .From<AdminAuditLogModel>()
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Limit(50)
+                .Get();
+
+            await WithTimeoutAsync(Task.WhenAll(usersTask, itemsTask, tradesTask, reportedTask, auditTask), OperationTimeout);
 
             _users = usersTask.Result.Models;
             _allItems = itemsTask.Result.Models;
             _allTrades = tradesTask.Result.Models;
+            _reportedListings = reportedTask.Result.Models;
+            _auditLogs = auditTask.Result.Models;
         }
         catch (Exception ex)
         {
@@ -607,6 +877,25 @@
         {
             _isLoading = false;
         }
+    }
+
+    private async Task LogAdminActionAsync(string action, string details)
+    {
+        if (!_currentUserId.HasValue) return;
+        try
+        {
+            var log = new AdminAuditLogModel
+            {
+                Id = Guid.NewGuid(),
+                AdminId = _currentUserId.Value,
+                Action = action,
+                Details = details,
+                CreatedAt = DateTimeOffset.UtcNow
+            };
+            await SupabaseClient.From<AdminAuditLogModel>().Insert(log);
+            _auditLogs.Insert(0, log);
+        }
+        catch { }
     }
 
     private async Task SetUserApprovalAsync(Guid targetUserId, string status)
@@ -639,7 +928,10 @@
                 usr.Role = newRole;
             }
 
+            await LogAdminActionAsync("SET_USER_APPROVAL", $"Set approval status to {status} for user @{usr?.Username}");
             Snackbar.Add(status == "APPROVED" ? "Seller request approved and user promoted!" : "Request rejected.", Severity.Success);
+
+            await AdminNotifs.RefreshAsync();
         }
         catch (Exception ex)
         {
@@ -689,9 +981,10 @@
             {
                 usr.IsSuspended = suspend;
                 usr.SuspensionReason = suspend ? reason : null;
-                usr.AppealStatus = suspend ? "NONE" : "NONE";
+                usr.AppealStatus = "NONE";
             }
 
+            await LogAdminActionAsync(suspend ? "SUSPEND_USER" : "LIFT_SUSPENSION", $"{(suspend ? "Suspended" : "Lifted suspension for")} user @{usr?.Username}{(suspend ? $" due to: {reason}" : "")}");
             Snackbar.Add(suspend ? "User suspended successfully." : "User suspension lifted.", Severity.Success);
         }
         catch (Exception ex)
@@ -732,6 +1025,7 @@
             if (row != null)
                 row.Role = newRole;
 
+            await LogAdminActionAsync("CHANGE_USER_ROLE", $"Changed role for @{name} to {newRole}");
             Snackbar.Add($"Updated role to {newRole}.", Severity.Success);
         }
         catch (Exception ex)
@@ -767,11 +1061,98 @@
             if (item != null)
                 item.Status = "DRAFT";
 
+            await LogAdminActionAsync("DELIST_ITEM", $"Removed listing \"{title}\" ({itemId}) from marketplace");
             Snackbar.Add($"Removed \"{title}\" from Marketplace (kept in portfolio).", Severity.Success);
         }
         catch (Exception ex)
         {
             Snackbar.Add($"Failed to remove from Marketplace: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ResolveReportAsync(Guid reportId, Guid itemId, bool takeDown)
+    {
+        if (_isBusy) return;
+
+        _isBusy = true;
+        try
+        {
+            Guid sellerId = default;
+            string itemTitle = "Your listing";
+
+            try
+            {
+                var itemRes = await SupabaseClient
+                    .From<ItemModel>()
+                    .Where(x => x.Id == itemId)
+                    .Get();
+
+                var dbItem = itemRes.Models.FirstOrDefault();
+                if (dbItem != null)
+                {
+                    sellerId = dbItem.UserId;
+                    itemTitle = dbItem.Title ?? "Your listing";
+                }
+            }
+            catch
+            {
+                var localItem = _allItems.FirstOrDefault(i => i.Id == itemId);
+                if (localItem != null)
+                {
+                    sellerId = localItem.UserId;
+                    itemTitle = localItem.Title ?? "Your listing";
+                }
+            }
+
+            if (takeDown)
+            {
+                await WithTimeoutAsync(SupabaseClient.Rpc("admin_delist_item", new Dictionary<string, object>
+                {
+                    ["p_item"] = itemId
+                }), OperationTimeout);
+
+                var localItem = _allItems.FirstOrDefault(i => i.Id == itemId);
+                if (localItem != null)
+                    localItem.Status = "DRAFT";
+
+                if (sellerId != default)
+                {
+                    try
+                    {
+                        var notification = new NotificationModel
+                        {
+                            Id = Guid.NewGuid(),
+                            UserId = sellerId,
+                            Title = "Listing Taken Down",
+                            Message = $"Your listing \"{itemTitle}\" was removed from the Marketplace by an administrator due to a report violation.",
+                            IsRead = false,
+                            CreatedAt = DateTimeOffset.UtcNow
+                        };
+                        await SupabaseClient.From<NotificationModel>().Insert(notification);
+                    }
+                    catch { }
+                }
+            }
+
+            await WithTimeoutAsync(SupabaseClient
+                .From<ReportedItemModel>()
+                .Where(x => x.Id == reportId)
+                .Set(x => x.Status, takeDown ? "RESOLVED_TAKEDOWN" : "DISMISSED")
+                .Update(), OperationTimeout);
+
+            _reportedListings.RemoveAll(r => r.Id == reportId);
+            await AdminNotifs.RefreshAsync();
+
+            await LogAdminActionAsync("RESOLVE_REPORT", $"Resolved item report {reportId} (Action taken: {(takeDown ? "Item Taken Down & Seller Notified" : "Dismissed")})");
+            Snackbar.Add(takeDown ? "Listing taken down and report resolved." : "Report dismissed.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to resolve report: {ex.Message}", Severity.Error);
         }
         finally
         {
@@ -797,11 +1178,12 @@
         try
         {
             await WithTimeoutAsync(SupabaseClient
-                .From<TradeModel>()
+                .From<CollectorApp.Models.TradeModel>()
                 .Where(x => x.Id == tradeId)
                 .Delete(), OperationTimeout);
 
             _allTrades.RemoveAll(t => t.Id == tradeId);
+            await LogAdminActionAsync("DELETE_TRADE", $"Deleted trade record {tradeId} between @{proposer} and @{receiver}");
             Snackbar.Add("Trade record removed.", Severity.Success);
         }
         catch (Exception ex)
@@ -829,6 +1211,7 @@
         {
             await WithTimeoutAsync(SupabaseClient.Rpc("cleanup_expired_declined_trades", new Dictionary<string, object>()), OperationTimeout);
             await LoadAdminDataAsync();
+            await LogAdminActionAsync("CLEANUP_TRADES", "Executed automated cleanup of expired/declined trades older than 30 minutes");
             Snackbar.Add("Cleaned up declined and cancelled offers older than 30 minutes.", Severity.Success);
         }
         catch (Exception ex)
