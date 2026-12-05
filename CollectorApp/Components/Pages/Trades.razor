@@ -5,6 +5,7 @@
 @using CollectorApp.Models
 @using CollectorApp.Services
 @using CollectorApp.Components.Shared
+@using CollectorApp.Components.Dialogs
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
@@ -12,6 +13,7 @@
 @inject CurrencyService Currency
 @inject PriceAutoRefreshService AutoRefresh
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -109,7 +111,7 @@
     }
     else
     {
-        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pt-4"
+        <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4"
                  Style="background-color: transparent;">
             <MudTabPanel Text="@($"Incoming Proposals ({_incomingTrades.Count})")" Icon="@Icons.Material.Outlined.MoveToInbox">
                 @if (!_incomingTrades.Any())
@@ -319,6 +321,32 @@
         public string? Location { get; set; }
     }
 
+    [Table("user_ratings")]
+    public sealed class UserRatingModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+
+        [Column("trade_id")]
+        public Guid TradeId { get; set; }
+
+        [Column("reviewer_id")]
+        public Guid ReviewerId { get; set; }
+
+        [Column("target_user_id")]
+        public Guid TargetUserId { get; set; }
+
+        [Column("rating")]
+        public int Rating { get; set; }
+
+        [Column("comment")]
+        public string? Comment { get; set; }
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
     private sealed class TradeViewModel
     {
         public TradeModel Trade { get; set; } = new();
@@ -326,12 +354,14 @@
         public List<ItemModel> OfferedItems { get; set; } = new();
         public decimal? CashOfferAmount { get; set; }
         public string CounterpartyName { get; set; } = "Collector";
+        public Guid CounterpartyUserId { get; set; }
         public decimal TotalOfferedMarketValue => OfferedItems.Sum(i => i.EstimatedMarketPrice ?? 0m) + (CashOfferAmount ?? 0m);
         public int CompetingPendingOfferCount { get; set; }
         public double? PinnedLat { get; set; }
         public double? PinnedLng { get; set; }
         public string DisplayLocation { get; set; } = "No location specified";
         public string? RejectionReason { get; set; }
+        public bool HasReviewed { get; set; }
     }
 
     private const string OtherOptionLabel = "Other";
@@ -382,25 +412,6 @@
             return fallback;
 
         return Currency.FormatUsd(amount.Value, fallback);
-    }
-
-    private static decimal? ExtractCashOfferAmount(TradeModel trade)
-    {
-        var prop = typeof(TradeModel).GetProperty("CashOfferAmount")
-            ?? typeof(TradeModel).GetProperty("CashAmount");
-        if (prop == null)
-            return null;
-
-        var raw = prop.GetValue(trade);
-        return raw switch
-        {
-            decimal d when d > 0 => d,
-            double db when db > 0 => Convert.ToDecimal(db),
-            float fl when fl > 0 => Convert.ToDecimal(fl),
-            int i when i > 0 => i,
-            long l when l > 0 => l,
-            _ => null
-        };
     }
 
     protected override async Task OnInitializedAsync()
@@ -562,6 +573,44 @@
         _chatSellerId = Guid.Empty;
     }
 
+    private async Task OpenRateDialogAsync(TradeViewModel vm)
+    {
+        if (!_currentUserId.HasValue) return;
+
+        var parameters = new DialogParameters<RateTradeDialog>
+        {
+            { x => x.TargetUsername, vm.CounterpartyName }
+        };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<RateTradeDialog>("Rate Trader", parameters, options);
+        var result = await dialog.Result;
+
+        if (result != null && !result.Canceled && result.Data is RateTradeDialog.RatingResult ratingData)
+        {
+            try
+            {
+                var review = new UserRatingModel
+                {
+                    Id = Guid.NewGuid(),
+                    TradeId = vm.Trade.Id,
+                    ReviewerId = _currentUserId.Value,
+                    TargetUserId = vm.CounterpartyUserId,
+                    Rating = ratingData.Rating,
+                    Comment = ratingData.Comment,
+                    CreatedAt = DateTimeOffset.UtcNow
+                };
+
+                await WithTimeoutAsync(SupabaseClient.From<UserRatingModel>().Insert(review), OperationTimeout);
+                Snackbar.Add("Rating submitted successfully! Thank you.", Severity.Success);
+                await LoadTradesAsync();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Failed to submit review: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
     private void HandleCurrencyChanged()
     {
         _ = InvokeAsync(StateHasChanged);
@@ -690,14 +739,16 @@
             var tradeItemsTask = SupabaseClient.From<TradeItemModel>().Get();
             var itemsTask = SupabaseClient.From<ItemModel>().Get();
             var profilesTask = SupabaseClient.From<TradeUserProfile>().Get();
+            var ratingsTask = SupabaseClient.From<UserRatingModel>().Get();
 
-            await WithTimeoutAsync(Task.WhenAll(tradeItemsTask, itemsTask, profilesTask), OperationTimeout);
+            await WithTimeoutAsync(Task.WhenAll(tradeItemsTask, itemsTask, profilesTask, ratingsTask), OperationTimeout);
 
             var itemsById = itemsTask.Result.Models.ToDictionary(i => i.Id, i => i);
             var profilesById = profilesTask.Result.Models.ToDictionary(p => p.UserId, p => p);
             var tradeItemsByTrade = tradeItemsTask.Result.Models
                 .GroupBy(ti => ti.TradeId)
                 .ToDictionary(g => g.Key, g => g.ToList());
+            var userRatings = ratingsTask.Result.Models;
 
             var pendingTrades = trades
                 .Where(t => string.Equals((t.Status ?? "PENDING").Trim(), "PENDING", StringComparison.OrdinalIgnoreCase))
@@ -733,6 +784,7 @@
                 var isIncoming = trade.ReceiverId == uid;
                 var otherUserId = isIncoming ? trade.ProposerId : trade.ReceiverId;
                 var counterparty = profilesById.GetValueOrDefault(otherUserId)?.Username ?? "Collector";
+                var hasReviewed = userRatings.Any(r => r.TradeId == trade.Id && r.ReviewerId == uid);
 
                 var competingCount = requested.Any()
                     ? requested.Max(r => pendingCountByRequestedItem.GetValueOrDefault(r.Id))
@@ -745,13 +797,15 @@
                     Trade = trade,
                     RequestedItems = requested,
                     OfferedItems = offered,
-                    CashOfferAmount = ExtractCashOfferAmount(trade),
+                    CashOfferAmount = trade.CashOfferAmount is > 0m ? trade.CashOfferAmount : null,
                     CounterpartyName = counterparty,
+                    CounterpartyUserId = otherUserId,
                     CompetingPendingOfferCount = competingCount,
                     DisplayLocation = displayLoc,
                     PinnedLat = lat,
                     PinnedLng = lng,
-                    RejectionReason = reason
+                    RejectionReason = reason,
+                    HasReviewed = hasReviewed
                 };
 
                 if (isIncoming)
@@ -1029,6 +1083,26 @@
                             style="flex: 1 1 130px; justify-content: center; border: none;">
                         @(isBusy ? "Updating..." : "Complete Meetup")
                     </button>
+                </div>
+            }
+            else if (status == "COMPLETED")
+            {
+                <div style="padding-top: 0.5rem; border-top: 1px solid #1E293B;">
+                    @if (vm.HasReviewed)
+                    {
+                        <div style="font-size: 0.78rem; color: #10B981; font-weight: 600; text-align: center; padding: 6px;">
+                            ✓ You have reviewed this trader
+                        </div>
+                    }
+                    else
+                    {
+                        <button type="button"
+                                @onclick="@(() => OpenRateDialogAsync(vm))"
+                                class="btn-custom-primary btn-sm"
+                                style="width: 100%; justify-content: center; border: none; background-color: #10B981; color: #000000; font-weight: 700;">
+                            Rate Trader
+                        </button>
+                    }
                 </div>
             }
             else if (!isIncoming && status == "PENDING")

@@ -3,6 +3,8 @@
 @using Microsoft.Maui.Storage
 @using CollectorApp.Models
 @using CollectorApp.Services
+@using Supabase.Postgrest.Attributes
+@using Supabase.Postgrest.Models
 @inject ProfileService ProfileService
 @inject PortfolioService PortfolioService
 @inject WishlistService WishlistStore
@@ -233,6 +235,16 @@
                             </MudText>
                         </MudStack>
 
+                        @if (!IsAdmin)
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudRating ReadOnly="true" SelectedValue="@((int)Math.Round(_averageRating))" Size="Size.Small" Color="Color.Warning" />
+                                <MudText Typo="Typo.caption" Style="color: #E2B857; font-weight: 700;">
+                                    @(_averageRating > 0 ? $"{_averageRating:F1} / 5.0 ({_totalReviews} {(_totalReviews == 1 ? "review" : "reviews")})" : "No reviews yet")
+                                </MudText>
+                            </MudStack>
+                        }
+
                         @if (_profile.MemberSince.HasValue)
                         {
                             <MudText Typo="Typo.caption" Style="color: #64748B;">Member since @_profile.MemberSince.Value.ToString("MMMM yyyy")</MudText>
@@ -382,6 +394,78 @@
                     </div>
                 }
 
+                <!-- Ratings & Reviews Section -->
+                <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 1rem;">
+                        <div>
+                            <MudText Typo="Typo.h6" Class="vault-section-title">Ratings & Reviews</MudText>
+                            <div style="font-size: 0.78rem; color: #94A3B8; margin-top: 2px;">Feedback from completed trades</div>
+                        </div>
+
+                        <div style="display: flex; align-items: center; gap: 10px; background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 8px 14px;">
+                            <div style="font-size: 1.25rem; font-weight: 800; color: #E2B857;">
+                                @(_averageRating > 0 ? _averageRating.ToString("F1") : "0.0") <span style="font-size: 0.78rem; color: #94A3B8; font-weight: 600;">/ 5</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; align-items: flex-end;">
+                                <MudRating ReadOnly="true" SelectedValue="@((int)Math.Round(_averageRating))" Size="Size.Small" Color="Color.Warning" />
+                                <span style="font-size: 0.68rem; color: #64748B;">@_totalReviews @(_totalReviews == 1 ? "review" : "reviews")</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (!_userReviews.Any())
+                    {
+                        <div style="text-align: center; padding: 2rem 1rem; color: #64748B; font-size: 0.84rem; border-top: 1px solid #1E293B;">
+                            No reviews yet. Complete trades in the Marketplace to receive ratings from other collectors!
+                        </div>
+                    }
+                    else
+                    {
+                        var visibleReviews = _userReviews.Take(_visibleReviews).ToList();
+
+                        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                            @foreach (var review in visibleReviews)
+                            {
+                                var reviewerName = _reviewerUsernames.GetValueOrDefault(review.ReviewerId, "Collector");
+
+                                <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 12px 16px;">
+                                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <span style="font-size: 0.8rem; font-weight: 700; color: #E2B857;">@@@reviewerName</span>
+                                            <MudRating ReadOnly="true" SelectedValue="@review.Rating" Size="Size.Small" Color="Color.Warning" />
+                                        </div>
+                                        <span style="font-size: 0.7rem; color: #64748B;">@review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                    {
+                                        <p style="font-size: 0.82rem; color: #F4F4F6; margin: 0; line-height: 1.45; overflow-wrap: anywhere;">
+                                            "@review.Comment"
+                                        </p>
+                                    }
+                                    else
+                                    {
+                                        <p style="font-size: 0.78rem; color: #64748B; font-style: italic; margin: 0;">
+                                            No comment provided.
+                                        </p>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        @if (_userReviews.Count > _visibleReviews)
+                        {
+                            <div style="display: flex; justify-content: center; padding-top: 12px; margin-top: 8px; border-top: 1px solid #1E293B;">
+                                <MudButton Variant="Variant.Outlined"
+                                           OnClick="ShowMoreReviews"
+                                           Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
+                                    Show more reviews (@(_userReviews.Count - _visibleReviews))
+                                </MudButton>
+                            </div>
+                        }
+                    }
+                </MudPaper>
+
                 <!-- Recent activity -->
                 <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
@@ -493,6 +577,43 @@
 </div>
 
 @code {
+    [Table("user_ratings")]
+    public sealed class UserRatingModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+
+        [Column("trade_id")]
+        public Guid TradeId { get; set; }
+
+        [Column("reviewer_id")]
+        public Guid ReviewerId { get; set; }
+
+        [Column("target_user_id")]
+        public Guid TargetUserId { get; set; }
+
+        [Column("rating")]
+        public int Rating { get; set; }
+
+        [Column("comment")]
+        public string? Comment { get; set; }
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
+    [Table("public_profiles")]
+    public sealed class PublicReviewerProfileModel : BaseModel
+    {
+        [PrimaryKey("user_id", false)]
+        [Column("user_id")]
+        public Guid UserId { get; set; }
+
+        [Column("username")]
+        public string Username { get; set; } = string.Empty;
+    }
+
     private const long MaxPhotoBytes = 5 * 1024 * 1024;
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
     private static readonly TimeSpan ActivityTimeout = TimeSpan.FromSeconds(25);
@@ -505,6 +626,11 @@
     private ProfileData? _profile;
     private ProfileStats _stats = new();
     private List<ItemModel> _topItems = new();
+    private List<UserRatingModel> _userReviews = new();
+    private Dictionary<Guid, string> _reviewerUsernames = new();
+    private double _averageRating = 0.0;
+    private int _totalReviews = 0;
+    private int _visibleReviews = 5;
     private bool _isLoading = true;
     private bool _isEditing;
     private bool _isSaving;
@@ -598,11 +724,37 @@
             var user = SupabaseClient.Auth.CurrentUser;
             if (user != null && Guid.TryParse(user.Id, out var userGuid))
             {
-                var items = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(userGuid), OperationTimeout) ?? new List<ItemModel>();
+                var itemsTask = PortfolioService.GetUserItemsAsync(userGuid);
+                var ratingsTask = SupabaseClient.From<UserRatingModel>()
+                    .Where(r => r.TargetUserId == userGuid)
+                    .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                    .Get();
+                var profilesTask = SupabaseClient.From<PublicReviewerProfileModel>().Get();
+
+                await WithTimeoutAsync(Task.WhenAll(itemsTask, ratingsTask, profilesTask), OperationTimeout);
+
+                var items = itemsTask.Result ?? new List<ItemModel>();
                 _topItems = items
                     .OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
                     .Take(3)
                     .ToList();
+
+                _userReviews = ratingsTask.Result.Models ?? new List<UserRatingModel>();
+                _reviewerUsernames = (profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>())
+                    .ToDictionary(
+                        p => p.UserId,
+                        p => string.IsNullOrWhiteSpace(p.Username) ? "Collector" : p.Username);
+
+                if (_userReviews.Any())
+                {
+                    _averageRating = _userReviews.Average(r => r.Rating);
+                    _totalReviews = _userReviews.Count;
+                }
+                else
+                {
+                    _averageRating = 0.0;
+                    _totalReviews = 0;
+                }
             }
         }
         catch (Exception ex)
@@ -613,6 +765,11 @@
         {
             _isLoading = false;
         }
+    }
+
+    private void ShowMoreReviews()
+    {
+        _visibleReviews += 5;
     }
 
     // ---------- Activity feed ----------

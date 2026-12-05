@@ -1,0 +1,66 @@
+@using MudBlazor
+
+<MudDialog>
+    <DialogContent>
+        <div style="display: flex; flex-direction: column; gap: 16px; min-width: 280px; padding-top: 4px;">
+            <MudText Typo="Typo.subtitle2" Style="color: #94A3B8;">
+                How was your experience trading with <strong style="color: #E2B857;">@@@TargetUsername</strong>?
+            </MudText>
+
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                <MudRating @bind-SelectedValue="_rating" Size="Size.Large" Color="Color.Warning" />
+                <span style="font-size: 0.78rem; font-weight: 700; color: #E2B857;">
+                    @GetRatingLabel(_rating)
+                </span>
+            </div>
+
+            <MudTextField T="string"
+                          @bind-Value="_comment"
+                          Label="Review Comment (Optional)"
+                          Placeholder="Punctual, item was in mint condition, smooth meetup..."
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Lines="3"
+                          Class="custom-input" />
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Style="color: #94A3B8;">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   OnClick="Submit"
+                   Disabled="@(_rating < 1)"
+                   Style="background-color: #E2B857; color: #000000; font-weight: 700;">
+            Submit Review
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string TargetUsername { get; set; } = "Collector";
+
+    private int _rating = 5;
+    private string _comment = string.Empty;
+
+    public sealed record RatingResult(int Rating, string? Comment);
+
+    private static string GetRatingLabel(int rating) => rating switch
+    {
+        5 => "5 / 5 - Excellent",
+        4 => "4 / 5 - Good",
+        3 => "3 / 5 - Okay",
+        2 => "2 / 5 - Poor",
+        1 => "1 / 5 - Terrible",
+        _ => "Select a rating"
+    };
+
+    private void Submit()
+    {
+        if (_rating < 1) return;
+        var cleanComment = string.IsNullOrWhiteSpace(_comment) ? null : _comment.Trim();
+        MudDialog.Close(DialogResult.Ok(new RatingResult(_rating, cleanComment)));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

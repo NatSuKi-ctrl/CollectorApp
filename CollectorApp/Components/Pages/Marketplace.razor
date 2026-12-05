@@ -4,6 +4,7 @@
 @using CollectorApp.Models
 @using CollectorApp.Services
 @using CollectorApp.Components.Shared
+@using CollectorApp.Components.Dialogs
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
 @inject Supabase.Client SupabaseClient
@@ -464,6 +465,11 @@
                                            Size="Size.Small"
                                            OnClick="@(() => ToggleWishlist(item, seller))"
                                            Style="@heartStyle" />
+
+                            <MudIconButton Icon="@Icons.Material.Outlined.Flag"
+                                           Size="Size.Small"
+                                           OnClick="@(() => OpenReportDialog(item.Id))"
+                                           Style="position: absolute; top: 0.5rem; right: 3.25rem; min-width: 40px; min-height: 40px; background: rgba(11,15,25,0.85); color: #EF4444;" />
                         }
                     </div>
 
@@ -852,6 +858,29 @@
         public string Role { get; set; } = "buyer";
     }
 
+    [Table("reported_items")]
+    public sealed class ReportedItemModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+
+        [Column("item_id")]
+        public Guid ItemId { get; set; }
+
+        [Column("reporter_id")]
+        public Guid ReporterId { get; set; }
+
+        [Column("reason")]
+        public string Reason { get; set; } = string.Empty;
+
+        [Column("status")]
+        public string Status { get; set; } = "PENDING";
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
     public sealed class PlaceSuggestion
     {
         public string Title { get; set; } = string.Empty;
@@ -999,6 +1028,43 @@
             cancelText: "Cancel");
 
         return result == true;
+    }
+
+    private async Task OpenReportDialog(Guid itemId)
+    {
+        if (_isAdmin || !_currentUserId.HasValue)
+        {
+            Snackbar.Add("Please sign in as a buyer or seller to report listings.", Severity.Warning);
+            return;
+        }
+
+        var parameters = new DialogParameters<ReportDialog>();
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<ReportDialog>("Report Listing", parameters, options);
+        var result = await dialog.Result;
+
+        if (result != null && !result.Canceled && result.Data is string reason)
+        {
+            try
+            {
+                var report = new ReportedItemModel
+                {
+                    Id = Guid.NewGuid(),
+                    ItemId = itemId,
+                    ReporterId = _currentUserId.Value,
+                    Reason = reason,
+                    Status = "PENDING",
+                    CreatedAt = DateTimeOffset.UtcNow
+                };
+
+                await WithTimeoutAsync(SupabaseClient.From<ReportedItemModel>().Insert(report), OperationTimeout);
+                Snackbar.Add("Listing reported to admins. Thank you for keeping the marketplace safe!", Severity.Success);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Failed to submit report: {ex.Message}", Severity.Error);
+            }
+        }
     }
 
     private async Task RemoveListingAsAdminAsync(ItemModel item)
