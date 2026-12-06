@@ -1,9 +1,11 @@
 ﻿@page "/Admin"
+@using CollectorApp.Components.Dialogs
 @using MudBlazor
 @using CollectorApp.Models
 @using CollectorApp.Services
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
+@using System.Threading
 @inject Supabase.Client SupabaseClient
 @inject ProfileService ProfileService
 @inject CurrencyService Currency
@@ -91,6 +93,26 @@
         transform: translate(14px, -6px) scale(0.75) !important;
     }
 
+    .vault-icon-action-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+    }
+
+    @@keyframes vaultSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    .vault-spin {
+        animation: vaultSpin 0.85s linear infinite;
+    }
+
     @@media (max-width: 600px) {
         .admin-search-field,
         .admin-role-filter {
@@ -112,10 +134,13 @@
             </button>
             <button type="button"
                     @onclick="LoadAdminDataAsync"
-                    class="btn-custom-primary btn-sm"
-                    style="border: none;"
+                    class="btn-custom-secondary vault-icon-action-btn"
+                    title="@(_isLoading ? "Refreshing..." : "Refresh Data")"
+                    aria-label="@(_isLoading ? "Refreshing..." : "Refresh Data")"
                     disabled="@_isLoading">
-                @(_isLoading ? "Refreshing..." : "Refresh Data")
+                <MudIcon Icon="@Icons.Material.Outlined.Refresh"
+                         Class="@(_isLoading ? "vault-spin" : "")"
+                         Style="font-size: 18px;" />
             </button>
         </div>
     </div>
@@ -152,7 +177,6 @@
     }
     else
     {
-        <!-- Action-oriented metrics -->
         <MudGrid Spacing="3" Class="mb-4">
             <MudItem xs="6" sm="6" md="3">
                 <div class="metric-card"
@@ -192,8 +216,7 @@
         </MudGrid>
 
         <MudTabs @bind-ActivePanelIndex="_activeTab" Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pt-4" Style="background-color: transparent;">
-            
-            <!-- Tab 1: Account Approvals (Red Action Badge) -->
+
             <MudTabPanel>
                 <TabContent>
                     <div style="display: inline-flex; align-items: center; gap: 8px;">
@@ -210,7 +233,7 @@
                 <ChildContent>
                     <div class="metric-card" style="padding: 1.15rem;">
                         <div class="admin-row-title mb-3" style="font-size: 0.95rem;">Pending Seller Requests</div>
-                        
+
                         @if (!FilteredPendingUsers.Any())
                         {
                             <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No pending approvals found.</div>
@@ -251,7 +274,6 @@
                 </ChildContent>
             </MudTabPanel>
 
-            <!-- Tab 2: Users & Roles (Clean text count) -->
             <MudTabPanel Text="@($"Users ({_users.Count})")" Icon="@Icons.Material.Outlined.People">
                 <div class="metric-card" style="padding: 1.15rem;">
                     <div class="admin-filter-row">
@@ -356,7 +378,6 @@
                 </div>
             </MudTabPanel>
 
-            <!-- Tab 3: Listings Moderation (Clean text count) -->
             <MudTabPanel Text="@($"Listings ({_allItems.Count})")" Icon="@Icons.Material.Outlined.Inventory2">
                 <div class="metric-card" style="padding: 1.15rem;">
                     <div class="admin-filter-row">
@@ -418,7 +439,6 @@
                 </div>
             </MudTabPanel>
 
-            <!-- Tab 4: Reported Items (Red Action Badge) -->
             <MudTabPanel>
                 <TabContent>
                     <div style="display: inline-flex; align-items: center; gap: 8px;">
@@ -503,7 +523,6 @@
                 </ChildContent>
             </MudTabPanel>
 
-            <!-- Tab 5: Trades Oversight (Clean text count) -->
             <MudTabPanel Text="@($"Trades ({_allTrades.Count})")" Icon="@Icons.Material.Outlined.SwapHoriz">
                 <div class="metric-card" style="padding: 1.15rem; display: flex; flex-direction: column; gap: 0.65rem;">
                     @if (!_allTrades.Any())
@@ -548,7 +567,6 @@
                 </div>
             </MudTabPanel>
 
-            <!-- Tab 6: Audit Logs (Clean text count) -->
             <MudTabPanel Text="@($"Audit Logs ({_auditLogs.Count})")" Icon="@Icons.Material.Outlined.History">
                 <div class="metric-card" style="padding: 1.15rem; display: flex; flex-direction: column; gap: 0.65rem;">
                     @if (!_auditLogs.Any())
@@ -686,13 +704,16 @@
     }
 
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(30);
 
     private bool _isLoading = true;
     private bool _isBusy = false;
     private bool _isAdmin = false;
+    private bool _disposed = false;
     private string? _loadError;
     private Guid? _currentUserId;
     private Timer? _cleanupTimer;
+    private readonly SemaphoreSlim _cleanupLock = new(1, 1);
 
     private int _roleSelectVersion = 0;
     private int _activeTab = 0;
@@ -734,26 +755,53 @@
         await LoadAdminDataAsync();
         await AdminNotifs.RefreshAsync();
 
-        // Background timer running cleanup automatically every 30 minutes
-        _cleanupTimer = new Timer(async _ =>
+        _cleanupTimer = new Timer(
+            _ => _ = RunScheduledCleanupAsync(),
+            null,
+            CleanupInterval,
+            CleanupInterval);
+    }
+
+    private async Task RunScheduledCleanupAsync()
+    {
+        if (_disposed || !await _cleanupLock.WaitAsync(0))
+            return;
+
+        try
         {
+            if (_disposed || !_isAdmin || _isBusy)
+                return;
+
+            await WithTimeoutAsync(
+                SupabaseClient.Rpc("cleanup_expired_declined_trades", new Dictionary<string, object>()),
+                OperationTimeout);
+
             await InvokeAsync(async () =>
             {
-                try
-                {
-                    await SupabaseClient.Rpc("cleanup_expired_declined_trades", new Dictionary<string, object>());
-                    await LoadAdminDataAsync();
-                    await LogAdminActionAsync("AUTO_CLEANUP_TRADES", "Executed automated background cleanup of expired/declined trades older than 30 minutes");
-                }
-                catch { }
+                if (_disposed)
+                    return;
+
+                await LoadAdminDataAsync();
+                await LogAdminActionAsync(
+                    "AUTO_CLEANUP_TRADES",
+                    "Executed automated 30-minute cleanup of expired/declined trades older than 30 minutes");
+                StateHasChanged();
             });
-        }, null, TimeSpan.FromMinutes(30), TimeSpan.FromMinutes(30));
+        }
+        catch { }
+        finally
+        {
+            _cleanupLock.Release();
+        }
     }
 
     private void HandleApprovalsChanged()
     {
         _ = InvokeAsync(async () =>
         {
+            if (_disposed)
+                return;
+
             if (_isAdmin && !_isLoading && AdminNotifs.PendingApprovals > _pendingApprovalsCount)
                 await RefreshUsersSilentlyAsync();
 
@@ -779,14 +827,20 @@
 
     private void HandleCurrencyChanged()
     {
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            if (!_disposed)
+                StateHasChanged();
+        });
     }
 
     public void Dispose()
     {
+        _disposed = true;
         Currency.CurrencyChanged -= HandleCurrencyChanged;
         AdminNotifs.Changed -= HandleApprovalsChanged;
         _cleanupTimer?.Dispose();
+        _cleanupLock.Dispose();
     }
 
     private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
