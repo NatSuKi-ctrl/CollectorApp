@@ -1,14 +1,17 @@
 ﻿@page "/Profile"
+@page "/Profile/{TargetUserId:guid}"
 @using MudBlazor
 @using Microsoft.Maui.Storage
 @using CollectorApp.Models
 @using CollectorApp.Services
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
+@using Supabase.Postgrest.Responses
 @inject ProfileService ProfileService
 @inject PortfolioService PortfolioService
 @inject WishlistService WishlistStore
 @inject CurrencyService Currency
+@inject NavigationManager Navigation
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
 @implements IDisposable
@@ -291,9 +294,20 @@
 
 <div class="vault-page-root">
     <div class="vault-page-header">
-        <h1 class="vault-page-title">PROFILE</h1>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            @if (!IsOwnProfile)
+            {
+                <MudButton Variant="Variant.Outlined"
+                           StartIcon="@Icons.Material.Filled.ArrowBack"
+                           OnClick="@(() => Navigation.NavigateTo("/Marketplace"))"
+                           Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; font-weight: 600; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
+                    Marketplace
+                </MudButton>
+            }
+            <h1 class="vault-page-title">@(IsOwnProfile ? "PROFILE" : "COLLECTOR PROFILE")</h1>
+        </div>
 
-        @if (_profile is not null && !_isEditing)
+        @if (_profile is not null && IsOwnProfile && !_isEditing)
         {
             <div class="vault-page-actions">
                 @if (string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
@@ -328,9 +342,17 @@
         else if (_profile is null)
         {
             <MudPaper Class="pa-6" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px; text-align: center;">
-                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-size: 1rem; font-weight: 700;">Couldn't load your profile</MudText>
-                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">Check your connection and try again.</MudText>
-                <MudButton Variant="Variant.Outlined" OnClick="LoadAll" Style="border-color: #E2B857; color: #E2B857; text-transform: none; min-height: 40px;">Try again</MudButton>
+                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-size: 1rem; font-weight: 700;">
+                    @(IsOwnProfile ? "Couldn't load your profile" : "User profile not found")
+                </MudText>
+                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">
+                    @(IsOwnProfile ? "Check your connection and try again." : "This collector's profile could not be loaded.")
+                </MudText>
+                <MudButton Variant="Variant.Outlined"
+                           OnClick="@(async () => { if (IsOwnProfile) await LoadAll(); else Navigation.NavigateTo("/Marketplace"); })"
+                           Style="border-color: #E2B857; color: #E2B857; text-transform: none; min-height: 40px;">
+                    @(IsOwnProfile ? "Try again" : "Back to Marketplace")
+                </MudButton>
             </MudPaper>
         }
         else
@@ -357,7 +379,11 @@
                                 @_profile.Role.ToUpperInvariant()
                             </MudChip>
                         </MudStack>
-                        <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.82rem; overflow-wrap: anywhere;">@_profile.Email</MudText>
+
+                        @if (IsOwnProfile && !string.IsNullOrWhiteSpace(_profile.Email))
+                        {
+                            <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.82rem; overflow-wrap: anywhere;">@_profile.Email</MudText>
+                        }
 
                         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="font-size: 0.8rem; color: #94A3B8;">
                             @if (!string.IsNullOrWhiteSpace(_profile.Location))
@@ -397,14 +423,13 @@
                 }
             </MudPaper>
 
-            <!-- Edit form -->
-            @if (_isEditing)
+            <!-- Edit form (Own profile only) -->
+            @if (IsOwnProfile && _isEditing)
             {
                 <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
                     <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 12px;">Edit Profile</MudText>
                     <MudForm @ref="_form">
                         <MudGrid Spacing="2">
-
                             <MudItem xs="12">
                                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
                                     <MudAvatar Style="width: 72px; height: 72px; font-size: 1.6rem; font-weight: 700; background-color: #E2B857; color: #000000; flex-shrink: 0;">
@@ -571,7 +596,9 @@
                         @if (!_userReviews.Any())
                         {
                             <div style="text-align: center; padding: 2rem 1rem; color: #64748B; font-size: 0.84rem;">
-                                No reviews yet. Complete trades in the Marketplace to receive ratings from other collectors!
+                                @(IsOwnProfile
+                                    ? "No reviews yet. Complete trades in the Marketplace to receive ratings from other collectors!"
+                                    : "No reviews yet for this collector.")
                             </div>
                         }
                         else
@@ -649,7 +676,9 @@
                             if (filtered.Count == 0)
                             {
                                 <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
-                                    Nothing yet. Add an item in your Portfolio to see it here.
+                                    @(IsOwnProfile
+                                        ? "Nothing yet. Add an item in your Portfolio to see it here."
+                                        : "No recent public activity for this collector.")
                                 </MudText>
                             }
                             else
@@ -822,7 +851,42 @@
 
         [Column("username")]
         public string Username { get; set; } = string.Empty;
+
+        [Column("location")]
+        public string? Location { get; set; }
+
+        [Column("role")]
+        public string Role { get; set; } = "buyer";
     }
+
+    [Table("trades")]
+    public sealed class PublicTradeRecordModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+
+        [Column("proposer_id")]
+        public Guid ProposerId { get; set; }
+
+        [Column("receiver_id")]
+        public Guid ReceiverId { get; set; }
+
+        [Column("target_item_id")]
+        public Guid? TargetItemId { get; set; }
+
+        [Column("cash_offer_amount")]
+        public decimal? CashOfferAmount { get; set; }
+
+        [Column("status")]
+        public string? Status { get; set; }
+
+        [Column("created_at")]
+        public DateTimeOffset CreatedAt { get; set; }
+    }
+
+    [Parameter]
+    public Guid? TargetUserId { get; set; }
 
     private const long MaxPhotoBytes = 5 * 1024 * 1024;
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
@@ -831,6 +895,8 @@
     private static readonly string[] _allCategories =
         { "Toys", "Figures", "Plushies", "Cards", "Video Games", "Comics", "Other" };
 
+    private Guid? _currentUserId;
+    private Guid? _loadedTargetId;
     private ProfileData? _profile;
     private ProfileStats _stats = new();
     private List<ItemModel> _topItems = new();
@@ -866,6 +932,18 @@
     private string? _pickedPreview;
     private bool _removePhoto;
 
+    private bool IsOwnProfile
+    {
+        get
+        {
+            if (!TargetUserId.HasValue) return true;
+            var uid = GetCurrentUserId();
+            return uid.HasValue && TargetUserId.Value == uid.Value;
+        }
+    }
+
+    private Guid? EffectiveUserId => IsOwnProfile ? GetCurrentUserId() : TargetUserId;
+
     private bool IsAdmin => string.Equals(_profile?.Role, "admin", StringComparison.OrdinalIgnoreCase);
 
     private string Initial =>
@@ -874,20 +952,52 @@
     private string? EditAvatarSrc =>
         _pickedPreview ?? (_removePhoto ? null : _profile?.AvatarUrl);
 
-    private IEnumerable<(string Label, string Value)> Stats => new[]
+    private IEnumerable<(string Label, string Value)> Stats => IsOwnProfile
+        ? new[]
+        {
+            ("Items in vault", _stats.ItemCount.ToString()),
+            ("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
+            ("Listed on marketplace", _stats.ListedCount.ToString()),
+            ("Wishlist", WishlistStore.Items.Count.ToString())
+        }
+        : new[]
+        {
+            ("Items in vault", _stats.ItemCount.ToString()),
+            ("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
+            ("Listed on marketplace", _stats.ListedCount.ToString()),
+            ("Rating", _totalReviews > 0 ? $"{_averageRating:F1} / 5" : "No ratings")
+        };
+
+    private Guid? GetCurrentUserId()
     {
-        ("Items in vault", _stats.ItemCount.ToString()),
-        ("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
-        ("Listed on marketplace", _stats.ListedCount.ToString()),
-        ("Wishlist", WishlistStore.Items.Count.ToString())
-    };
+        var user = SupabaseClient.Auth.CurrentUser;
+        if (user != null && Guid.TryParse(user.Id, out var userGuid))
+        {
+            _currentUserId = userGuid;
+        }
+        return _currentUserId;
+    }
 
     protected override async Task OnInitializedAsync()
     {
         Currency.CurrencyChanged += HandleCurrencyChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var effectiveId = EffectiveUserId;
+        if (effectiveId == _loadedTargetId && _profile != null)
+            return;
+
+        _loadedTargetId = effectiveId;
+        _isEditing = false;
+        _activeTab = "Overview";
+        _visibleReviews = 5;
+        _visibleActivity = 10;
+
         await LoadAll();
 
-        if (!IsAdmin)
+        if (!IsAdmin && EffectiveUserId.HasValue)
             _ = LoadActivityAsync();
     }
 
@@ -935,49 +1045,86 @@
     private async Task LoadAll()
     {
         _isLoading = true;
+        _profile = null;
+        _stats = new ProfileStats();
+        _topItems = new();
+        _userReviews = new();
+        _averageRating = 0.0;
+        _totalReviews = 0;
+
         try
         {
-            var profileTask = ProfileService.GetMyProfileAsync();
-            var statsTask = ProfileService.GetMyStatsAsync();
-            await WithTimeoutAsync(Task.WhenAll(profileTask, statsTask), OperationTimeout);
+            var targetId = EffectiveUserId;
+            if (!targetId.HasValue)
+                return;
 
-            _profile = profileTask.Result;
-            _stats = statsTask.Result ?? new ProfileStats();
+            var itemsTask = PortfolioService.GetUserItemsAsync(targetId.Value);
+            var ratingsTask = SupabaseClient.From<UserRatingModel>()
+                .Where(r => r.TargetUserId == targetId.Value)
+                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Get();
+            var profilesTask = SupabaseClient.From<PublicReviewerProfileModel>().Get();
 
-            var user = SupabaseClient.Auth.CurrentUser;
-            if (user != null && Guid.TryParse(user.Id, out var userGuid))
+            if (IsOwnProfile)
             {
-                var itemsTask = PortfolioService.GetUserItemsAsync(userGuid);
-                var ratingsTask = SupabaseClient.From<UserRatingModel>()
-                    .Where(r => r.TargetUserId == userGuid)
-                    .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
-                    .Get();
-                var profilesTask = SupabaseClient.From<PublicReviewerProfileModel>().Get();
+                var profileTask = ProfileService.GetMyProfileAsync();
+                var statsTask = ProfileService.GetMyStatsAsync();
 
+                await WithTimeoutAsync(Task.WhenAll(profileTask, statsTask, itemsTask, ratingsTask, profilesTask), OperationTimeout);
+
+                _profile = profileTask.Result;
+                _stats = statsTask.Result ?? new ProfileStats();
+            }
+            else
+            {
                 await WithTimeoutAsync(Task.WhenAll(itemsTask, ratingsTask, profilesTask), OperationTimeout);
 
-                var items = itemsTask.Result ?? new List<ItemModel>();
-                _topItems = items
-                    .OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
-                    .Take(3)
-                    .ToList();
+                var profilesList = profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>();
+                var found = profilesList.FirstOrDefault(p => p.UserId == targetId.Value);
+                var itemsList = itemsTask.Result ?? new List<ItemModel>();
 
-                _userReviews = ratingsTask.Result.Models ?? new List<UserRatingModel>();
-                _reviewerUsernames = (profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>())
-                    .ToDictionary(
-                        p => p.UserId,
-                        p => string.IsNullOrWhiteSpace(p.Username) ? "Collector" : p.Username);
+                if (found != null)
+                {
+                    _profile = new ProfileData
+                    {
+                        Username = string.IsNullOrWhiteSpace(found.Username) ? "Collector" : found.Username,
+                        Location = found.Location ?? string.Empty,
+                        Role = string.IsNullOrWhiteSpace(found.Role) ? "buyer" : found.Role
+                    };
+                }
+                else if (itemsList.Any())
+                {
+                    _profile = new ProfileData
+                    {
+                        Username = "Collector",
+                        Role = "seller"
+                    };
+                }
 
-                if (_userReviews.Any())
+                _stats = new ProfileStats
                 {
-                    _averageRating = _userReviews.Average(r => r.Rating);
-                    _totalReviews = _userReviews.Count;
-                }
-                else
-                {
-                    _averageRating = 0.0;
-                    _totalReviews = 0;
-                }
+                    ItemCount = itemsList.Count,
+                    TotalValue = itemsList.Sum(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0m),
+                    ListedCount = itemsList.Count(i => string.Equals(i.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase))
+                };
+            }
+
+            var items = itemsTask.Result ?? new List<ItemModel>();
+            _topItems = items
+                .OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
+                .Take(3)
+                .ToList();
+
+            _userReviews = ratingsTask.Result.Models ?? new List<UserRatingModel>();
+            _reviewerUsernames = (profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>())
+                .ToDictionary(
+                    p => p.UserId,
+                    p => string.IsNullOrWhiteSpace(p.Username) ? "Collector" : p.Username);
+
+            if (_userReviews.Any())
+            {
+                _averageRating = _userReviews.Average(r => r.Rating);
+                _totalReviews = _userReviews.Count;
             }
         }
         catch (Exception ex)
@@ -1000,10 +1147,75 @@
         _isLoadingActivity = true;
         try
         {
-            _activity = (await WithTimeoutAsync(ProfileService.GetMyActivityAsync(), ActivityTimeout)
-                ?? new List<ActivityEntry>())
-                .Where(e => e.Kind != ActivityKind.PriceUp && e.Kind != ActivityKind.PriceDown)
-                .ToList();
+            var targetId = EffectiveUserId;
+            if (!targetId.HasValue)
+            {
+                _activity = new();
+                return;
+            }
+
+            if (IsOwnProfile)
+            {
+                _activity = (await WithTimeoutAsync<List<ActivityEntry>>(ProfileService.GetMyActivityAsync(), ActivityTimeout)
+                    ?? new List<ActivityEntry>())
+                    .Where(e => e.Kind != ActivityKind.PriceUp && e.Kind != ActivityKind.PriceDown)
+                    .ToList();
+            }
+            else
+            {
+                var items = await WithTimeoutAsync<List<ItemModel>>(PortfolioService.GetUserItemsAsync(targetId.Value), OperationTimeout)
+                    ?? new List<ItemModel>();
+
+                var entries = new List<ActivityEntry>();
+                foreach (var item in items.Take(15))
+                {
+                    entries.Add(new ActivityEntry
+                    {
+                        Kind = ActivityKind.ItemAdded,
+                        ItemTitle = item.Title,
+                        ImageUrl = item.ImageUrl,
+                        NewPrice = item.EstimatedMarketPrice,
+                        When = item.CreatedAt.GetValueOrDefault(DateTimeOffset.UtcNow).UtcDateTime
+                    });
+                }
+
+                var tradesResp = await WithTimeoutAsync<ModeledResponse<PublicTradeRecordModel>>(
+                    SupabaseClient.From<PublicTradeRecordModel>()
+                        .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                        .Get(),
+                    OperationTimeout);
+
+                var itemTitles = items.ToDictionary(i => i.Id, i => i.Title);
+                var itemImages = items.ToDictionary(i => i.Id, i => i.ImageUrl);
+
+                foreach (var tr in (tradesResp.Models ?? new List<PublicTradeRecordModel>())
+                    .Where(t => t.ProposerId == targetId.Value || t.ReceiverId == targetId.Value)
+                    .Take(15))
+                {
+                    var isIncoming = tr.ReceiverId == targetId.Value;
+                    var otherId = isIncoming ? tr.ProposerId : tr.ReceiverId;
+                    var title = tr.TargetItemId.HasValue && itemTitles.TryGetValue(tr.TargetItemId.Value, out var tName)
+                        ? tName
+                        : "an item";
+                    var img = tr.TargetItemId.HasValue && itemImages.TryGetValue(tr.TargetItemId.Value, out var iUrl)
+                        ? iUrl
+                        : null;
+
+                    entries.Add(new ActivityEntry
+                    {
+                        Kind = ActivityKind.Trade,
+                        ItemTitle = title,
+                        ImageUrl = img,
+                        Counterparty = _reviewerUsernames.GetValueOrDefault(otherId, "Collector"),
+                        IsIncoming = isIncoming,
+                        IsCash = tr.CashOfferAmount.HasValue && tr.CashOfferAmount.Value > 0m,
+                        TradeStatus = tr.Status,
+                        When = tr.CreatedAt.UtcDateTime
+                    });
+                }
+
+                _activity = entries.OrderByDescending(e => e.When).ToList();
+            }
         }
         catch
         {
@@ -1055,7 +1267,9 @@
         switch (e.Kind)
         {
             case ActivityKind.ItemAdded:
-                return $"Added \"{e.ItemTitle}\" to your vault";
+                return IsOwnProfile
+                    ? $"Added \"{e.ItemTitle}\" to your vault"
+                    : $"Added \"{e.ItemTitle}\" to vault";
             case ActivityKind.PriceUp:
                 return $"\"{e.ItemTitle}\" went up {Currency.FormatUsd((e.NewPrice ?? 0m) - (e.OldPrice ?? 0m))}";
             case ActivityKind.PriceDown:
@@ -1067,23 +1281,23 @@
         }
     }
 
-    private static string TradeHeadline(ActivityEntry e)
+    private string TradeHeadline(ActivityEntry e)
     {
         var who = string.IsNullOrWhiteSpace(e.Counterparty) ? "a collector" : "@" + e.Counterparty;
         var known = e.ItemTitle != "an item";
 
         if (e.IsIncoming)
         {
-            var yourItem = known ? $"your \"{e.ItemTitle}\"" : "one of your items";
+            var yourItem = known ? $"\"{e.ItemTitle}\"" : "an item";
             return e.IsCash
-                ? $"{who} sent you a cash offer for {yourItem}"
+                ? $"{who} sent a cash offer for {yourItem}"
                 : $"{who} proposed a trade for {yourItem}";
         }
 
         var theirItem = known ? $"\"{e.ItemTitle}\"" : "an item";
         return e.IsCash
-            ? $"You sent {who} a cash offer for {theirItem}"
-            : $"You proposed a trade with {who} for {theirItem}";
+            ? $"Sent {who} a cash offer for {theirItem}"
+            : $"Proposed a trade with {who} for {theirItem}";
     }
 
     private string SubLine(ActivityEntry e)
@@ -1127,12 +1341,12 @@
 
     private async Task HandleBecomeSeller()
     {
-        if (_profile is null || _isUpgradingRole) return;
+        if (_profile is null || !IsOwnProfile || _isUpgradingRole) return;
 
         _isUpgradingRole = true;
         try
         {
-            var (success, role, error) = await WithTimeoutAsync(ProfileService.BecomeSellerAsync(), OperationTimeout);
+            var (success, role, error) = await WithTimeoutAsync<(bool, string, string?)>(ProfileService.BecomeSellerAsync(), OperationTimeout);
             if (!success)
             {
                 Snackbar.Add(error ?? "Could not upgrade to seller.", Severity.Error);
@@ -1154,7 +1368,7 @@
 
     private void StartEdit()
     {
-        if (_profile is null) return;
+        if (_profile is null || !IsOwnProfile) return;
 
         _editUsername = _profile.Username;
         _editLocation = _profile.Location;
@@ -1221,7 +1435,7 @@
 
     private async Task SaveProfile()
     {
-        if (_form is null || _profile is null) return;
+        if (_form is null || _profile is null || !IsOwnProfile) return;
 
         await _form.ValidateAsync();
         if (!_form.IsValid) return;
@@ -1238,7 +1452,7 @@
             else if (_pickedBytes is not null)
             {
                 var fileName = $"{Guid.NewGuid()}{_pickedExtension ?? ".jpg"}";
-                var (successUpload, url, errorUpload) = await WithTimeoutAsync(
+                var (successUpload, url, errorUpload) = await WithTimeoutAsync<(bool, string?, string?)>(
                     ProfileService.UploadAvatarAsync(_pickedBytes, fileName), OperationTimeout);
 
                 if (successUpload && !string.IsNullOrEmpty(url))
@@ -1252,7 +1466,7 @@
                 }
             }
 
-            var (successUpdate, errorUpdate) = await WithTimeoutAsync(
+            var (successUpdate, errorUpdate) = await WithTimeoutAsync<(bool, string?)>(
                 ProfileService.UpdateMyProfileAsync(
                     _editUsername.Trim(),
                     _editLocation.Trim(),
