@@ -14,42 +14,182 @@
 @implements IDisposable
 
 <style>
-    .activity-filters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 6px;
+    /* Red asterisk for required MudTextField labels */
+    .required-red-asterisk .mud-input-label::after {
+        content: " *";
+        color: #EF4444 !important;
+        font-weight: 700;
     }
 
-    .activity-chip {
-        min-height: 34px;
-        padding: 4px 12px;
+    .profile-tabs {
+        display: flex;
+        gap: 8px;
+        border-bottom: 1px solid #1E293B;
+        padding-bottom: 12px;
+        margin-bottom: 20px;
+        overflow-x: auto;
+    }
+
+    .profile-tab-btn {
+        min-height: 38px;
+        padding: 0 16px;
         border-radius: 999px;
         border: 1px solid #2D2D34;
         background: transparent;
         color: #94A3B8;
-        font-size: 0.75rem;
+        font-size: 0.78rem;
         font-weight: 600;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        white-space: nowrap;
+        transition: all 0.15s ease;
     }
 
-    .activity-chip:hover {
+    .profile-tab-btn:hover {
         border-color: #E2B857;
         color: #E2B857;
     }
 
-    .activity-chip.active {
+    .profile-tab-btn.active {
         border-color: #E2B857;
         color: #E2B857;
         background: rgba(226, 184, 87, 0.12);
     }
 
-    .activity-chip-count {
-        font-size: 0.65rem;
-        opacity: 0.8;
+    .showcase-card {
+        background: linear-gradient(180deg, #16161A 0%, #121214 100%);
+        border: 1px solid rgba(226, 184, 87, 0.28);
+        border-radius: 16px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        cursor: pointer;
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .showcase-card:hover {
+        transform: translateY(-2px);
+        border-color: #E2B857;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .showcase-media {
+        position: relative;
+        width: 100%;
+        height: 150px;
+        background: #0B0F19;
+        border-bottom: 1px solid #23232A;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        box-sizing: border-box;
+    }
+
+    .showcase-media img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        border-radius: 8px;
+        transition: transform 0.2s ease;
+    }
+
+    .showcase-card:hover .showcase-media img {
+        transform: scale(1.03);
+    }
+
+    .showcase-rank {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(11, 15, 25, 0.9);
+        color: #E2B857;
+        border: 1px solid rgba(226, 184, 87, 0.45);
+        font-size: 0.68rem;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 6px;
+        letter-spacing: 0.04em;
+    }
+
+    .showcase-cat {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: rgba(30, 41, 59, 0.9);
+        color: #CBD5E1;
+        border: 1px solid #334155;
+        font-size: 0.66rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 6px;
+    }
+
+    .showcase-body {
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+        flex: 1;
+    }
+
+    /* Enlarged Showcase Preview Modal */
+    .showcase-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(5, 7, 12, 0.85);
+        backdrop-filter: blur(6px);
+        z-index: 1400;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .showcase-modal-card {
+        width: 100%;
+        max-width: 540px;
+        background: #121214;
+        border: 1px solid #E2B857;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+        animation: showcaseZoomIn 0.16s ease-out;
+    }
+
+    @@keyframes showcaseZoomIn {
+        from {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    .showcase-modal-media {
+        position: relative;
+        width: 100%;
+        height: 320px;
+        background: #0B0F19;
+        border-bottom: 1px solid #23232A;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        box-sizing: border-box;
+    }
+
+    .showcase-modal-media img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        border-radius: 12px;
     }
 
     .activity-refresh {
@@ -68,15 +208,6 @@
     .activity-refresh:hover {
         border-color: #E2B857;
         color: #E2B857;
-    }
-
-    .activity-day {
-        font-size: 0.68rem;
-        font-weight: 700;
-        color: #64748B;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        margin: 16px 0 4px;
     }
 
     .activity-row {
@@ -204,10 +335,10 @@
         }
         else
         {
-            <!-- Profile header card -->
+            <!-- Clean Profile Header Card -->
             <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-                    <MudAvatar Style="width: 80px; height: 80px; font-size: 2rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857; flex-shrink: 0;">
+                    <MudAvatar Style="width: 72px; height: 72px; font-size: 1.8rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857; flex-shrink: 0;">
                         @if (!string.IsNullOrWhiteSpace(_profile.AvatarUrl))
                         {
                             <img src="@_profile.AvatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
@@ -220,41 +351,36 @@
 
                     <MudStack Spacing="1" Style="min-width: 0; flex: 1 1 200px;">
                         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                            <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700; font-size: 1.25rem; letter-spacing: -0.015em; overflow-wrap: anywhere;">@_profile.Username</MudText>
+                            <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.015em; overflow-wrap: anywhere;">@_profile.Username</MudText>
                             <MudChip T="string" Size="Size.Small"
-                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #E2B857; font-weight: 700; font-size: 0.68rem;">
+                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #E2B857; font-weight: 700; font-size: 0.65rem;">
                                 @_profile.Role.ToUpperInvariant()
                             </MudChip>
                         </MudStack>
-                        <MudText Typo="Typo.body2" Style="color: #94A3B8; overflow-wrap: anywhere;">@_profile.Email</MudText>
+                        <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.82rem; overflow-wrap: anywhere;">@_profile.Email</MudText>
 
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857; flex-shrink: 0;" />
-                            <MudText Typo="Typo.body2" Style="color: #94A3B8; overflow-wrap: anywhere;">
-                                @(string.IsNullOrWhiteSpace(_profile.Location) ? "No location set" : _profile.Location)
-                            </MudText>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="font-size: 0.8rem; color: #94A3B8;">
+                            @if (!string.IsNullOrWhiteSpace(_profile.Location))
+                            {
+                                <div style="display: flex; align-items: center; gap: 4px;">
+                                    <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857; font-size: 14px;" />
+                                    <span>@_profile.Location</span>
+                                </div>
+                            }
+                            @if (!IsAdmin && _totalReviews > 0)
+                            {
+                                <div style="display: flex; align-items: center; gap: 4px; color: #E2B857; font-weight: 600;">
+                                    <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Style="font-size: 14px;" />
+                                    <span>@_averageRating.ToString("F1") (@_totalReviews)</span>
+                                </div>
+                            }
                         </MudStack>
-
-                        @if (!IsAdmin)
-                        {
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                <MudRating ReadOnly="true" SelectedValue="@((int)Math.Round(_averageRating))" Size="Size.Small" Color="Color.Warning" />
-                                <MudText Typo="Typo.caption" Style="color: #E2B857; font-weight: 700;">
-                                    @(_averageRating > 0 ? $"{_averageRating:F1} / 5.0 ({_totalReviews} {(_totalReviews == 1 ? "review" : "reviews")})" : "No reviews yet")
-                                </MudText>
-                            </MudStack>
-                        }
-
-                        @if (_profile.MemberSince.HasValue)
-                        {
-                            <MudText Typo="Typo.caption" Style="color: #64748B;">Member since @_profile.MemberSince.Value.ToString("MMMM yyyy")</MudText>
-                        }
                     </MudStack>
                 </MudStack>
 
                 @if (!string.IsNullOrWhiteSpace(_profile.Bio))
                 {
-                    <MudText Typo="Typo.body2" Style="color: #94A3B8; margin-top: 16px; overflow-wrap: anywhere;">@_profile.Bio</MudText>
+                    <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.84rem; margin-top: 12px; overflow-wrap: anywhere;">@_profile.Bio</MudText>
                 }
 
                 @if (_profile.FavoriteCategories.Count > 0)
@@ -263,7 +389,7 @@
                         @foreach (var tag in _profile.FavoriteCategories)
                         {
                             <MudChip T="string" Size="Size.Small"
-                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 500;">
+                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 500; font-size: 0.7rem;">
                                 @tag
                             </MudChip>
                         }
@@ -308,7 +434,8 @@
 
                             <MudItem xs="12" sm="6">
                                 <MudTextField T="string" @bind-Value="_editUsername" Label="Username"
-                                              Required="true" RequiredError="Enter a username."
+                                              Class="required-red-asterisk"
+                                              Required="true" RequiredIndicator="false" RequiredError="Enter a username."
                                               MaxLength="50" Variant="Variant.Outlined" />
                             </MudItem>
                             <MudItem xs="12" sm="6">
@@ -346,235 +473,318 @@
                 </MudPaper>
             }
 
-            @if (!IsAdmin)
+            @if (!IsAdmin && !_isEditing)
             {
-                <!-- Collection stats -->
-                <MudGrid Spacing="3">
-                    @foreach (var stat in Stats)
-                    {
-                        <MudItem xs="6" sm="6" md="3">
-                            <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                                <div class="vault-metric-label">@stat.Label</div>
-                                <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@stat.Value</div>
-                            </MudPaper>
-                        </MudItem>
-                    }
-                </MudGrid>
+                <!-- Streamlined Navigation Tabs -->
+                <div class="profile-tabs">
+                    <button type="button" class="profile-tab-btn @(_activeTab == "Overview" ? "active" : "")" @onclick="@(() => _activeTab = "Overview")">
+                        Overview
+                    </button>
+                    <button type="button" class="profile-tab-btn @(_activeTab == "Reviews" ? "active" : "")" @onclick="@(() => _activeTab = "Reviews")">
+                        Reviews (@_totalReviews)
+                    </button>
+                    <button type="button" class="profile-tab-btn @(_activeTab == "Activity" ? "active" : "")" @onclick="@(() => _activeTab = "Activity")">
+                        Activity
+                    </button>
+                </div>
 
-                <!-- Top 3 Showcase Items (No outer box, matches stats grid layout) -->
-                @if (_topItems.Any())
+                <!-- TAB 1: OVERVIEW -->
+                @if (_activeTab == "Overview")
                 {
-                    <div style="display: flex; flex-direction: column; gap: 8px;">
-                        <div class="vault-section-title" style="font-size: 0.78rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.06em;">Top Showcase Items</div>
+                    <MudStack Spacing="4">
                         <MudGrid Spacing="3">
-                            @foreach (var item in _topItems)
+                            @foreach (var stat in Stats)
                             {
-                                <MudItem xs="12" sm="4">
-                                    <div style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px; padding: 16px; display: flex; align-items: center; gap: 14px; height: 100%;">
-                                        @if (!string.IsNullOrEmpty(item.ImageUrl))
-                                        {
-                                            <img src="@item.ImageUrl" alt="@item.Title" style="width: 52px; height: 52px; object-fit: cover; border-radius: 12px; border: 1px solid #2D2D34; flex-shrink: 0;" />
-                                        }
-                                        else
-                                        {
-                                            <div style="width: 52px; height: 52px; background: #0b0f19; border-radius: 12px; border: 1px solid #2D2D34; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                                <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" Style="color: #475569;" />
-                                            </div>
-                                        }
-                                        <div style="min-width: 0; flex: 1;">
-                                            <div style="color: #F4F4F6; font-size: 0.88rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@item.Title</div>
-                                            <div style="color: #10B981; font-size: 0.8rem; font-weight: 700; margin-top: 3px;">
-                                                @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
-                                            </div>
-                                        </div>
-                                    </div>
+                                <MudItem xs="6" sm="6" md="3">
+                                    <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                                        <div class="vault-metric-label">@stat.Label</div>
+                                        <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@stat.Value</div>
+                                    </MudPaper>
                                 </MudItem>
                             }
                         </MudGrid>
-                    </div>
+
+                        @if (_topItems.Any())
+                        {
+                            <div style="display: flex; flex-direction: column; gap: 12px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <MudIcon Icon="@Icons.Material.Filled.WorkspacePremium" Size="Size.Small" Style="color: #E2B857;" />
+                                        <div class="vault-section-title" style="font-size: 0.82rem; font-weight: 700; color: #F4F4F6; text-transform: uppercase; letter-spacing: 0.06em;">
+                                            Top Showcase Items
+                                        </div>
+                                    </div>
+                                    <span style="font-size: 0.72rem; color: #64748B;">Click an item to enlarge</span>
+                                </div>
+
+                                <MudGrid Spacing="3">
+                                    @for (int i = 0; i < _topItems.Count; i++)
+                                    {
+                                        var item = _topItems[i];
+                                        var rank = i + 1;
+
+                                        <MudItem xs="12" sm="4">
+                                            <div class="showcase-card" @onclick="@(() => OpenShowcasePreview(item, rank))">
+                                                <div class="showcase-media">
+                                                    <span class="showcase-rank">#@rank</span>
+
+                                                    @if (!string.IsNullOrWhiteSpace(item.Category))
+                                                    {
+                                                        <span class="showcase-cat">@item.Category</span>
+                                                    }
+
+                                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                                    {
+                                                        <img src="@item.ImageUrl" alt="@item.Title" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #475569;" />
+                                                    }
+                                                </div>
+
+                                                <div class="showcase-body">
+                                                    <div style="color: #F4F4F6; font-size: 0.96rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;">
+                                                        @item.Title
+                                                    </div>
+
+                                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px;">
+                                                        <span style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Est. Value</span>
+                                                        <span style="color: #10B981; font-size: 0.92rem; font-weight: 800;">
+                                                            @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </MudItem>
+                                    }
+                                </MudGrid>
+                            </div>
+                        }
+                    </MudStack>
                 }
 
-                <!-- Ratings & Reviews Section -->
-                <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px;">
-                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 1rem;">
-                        <div>
-                            <MudText Typo="Typo.h6" Class="vault-section-title">Ratings & Reviews</MudText>
-                            <div style="font-size: 0.78rem; color: #94A3B8; margin-top: 2px;">Feedback from completed trades</div>
-                        </div>
-
-                        <div style="display: flex; align-items: center; gap: 10px; background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 8px 14px;">
-                            <div style="font-size: 1.25rem; font-weight: 800; color: #E2B857;">
-                                @(_averageRating > 0 ? _averageRating.ToString("F1") : "0.0") <span style="font-size: 0.78rem; color: #94A3B8; font-weight: 600;">/ 5</span>
-                            </div>
-                            <div style="display: flex; flex-direction: column; align-items: flex-end;">
-                                <MudRating ReadOnly="true" SelectedValue="@((int)Math.Round(_averageRating))" Size="Size.Small" Color="Color.Warning" />
-                                <span style="font-size: 0.68rem; color: #64748B;">@_totalReviews @(_totalReviews == 1 ? "review" : "reviews")</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    @if (!_userReviews.Any())
-                    {
-                        <div style="text-align: center; padding: 2rem 1rem; color: #64748B; font-size: 0.84rem; border-top: 1px solid #1E293B;">
-                            No reviews yet. Complete trades in the Marketplace to receive ratings from other collectors!
-                        </div>
-                    }
-                    else
-                    {
-                        var visibleReviews = _userReviews.Take(_visibleReviews).ToList();
-
-                        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                            @foreach (var review in visibleReviews)
-                            {
-                                var reviewerName = _reviewerUsernames.GetValueOrDefault(review.ReviewerId, "Collector");
-
-                                <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 12px 16px;">
-                                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span style="font-size: 0.8rem; font-weight: 700; color: #E2B857;">@@@reviewerName</span>
-                                            <MudRating ReadOnly="true" SelectedValue="@review.Rating" Size="Size.Small" Color="Color.Warning" />
-                                        </div>
-                                        <span style="font-size: 0.7rem; color: #64748B;">@review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
-                                    </div>
-
-                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
-                                    {
-                                        <p style="font-size: 0.82rem; color: #F4F4F6; margin: 0; line-height: 1.45; overflow-wrap: anywhere;">
-                                            "@review.Comment"
-                                        </p>
-                                    }
-                                    else
-                                    {
-                                        <p style="font-size: 0.78rem; color: #64748B; font-style: italic; margin: 0;">
-                                            No comment provided.
-                                        </p>
-                                    }
-                                </div>
-                            }
-                        </div>
-
-                        @if (_userReviews.Count > _visibleReviews)
+                <!-- TAB 2: REVIEWS -->
+                @if (_activeTab == "Reviews")
+                {
+                    <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px;">
+                        @if (!_userReviews.Any())
                         {
-                            <div style="display: flex; justify-content: center; padding-top: 12px; margin-top: 8px; border-top: 1px solid #1E293B;">
-                                <MudButton Variant="Variant.Outlined"
-                                           OnClick="ShowMoreReviews"
-                                           Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
-                                    Show more reviews (@(_userReviews.Count - _visibleReviews))
-                                </MudButton>
+                            <div style="text-align: center; padding: 2rem 1rem; color: #64748B; font-size: 0.84rem;">
+                                No reviews yet. Complete trades in the Marketplace to receive ratings from other collectors!
                             </div>
-                        }
-                    }
-                </MudPaper>
-
-                <!-- Recent activity -->
-                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
-                        <MudText Typo="Typo.h6" Class="vault-section-title">Recent Activity</MudText>
-
-                        <button type="button" class="activity-refresh" title="Refresh" @onclick="LoadActivityAsync" disabled="@_isLoadingActivity">
-                            <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
-                        </button>
-                    </div>
-
-                    <div class="activity-filters">
-                        @foreach (var filter in ActivityFilters)
-                        {
-                            <button type="button"
-                                    class="activity-chip @(_activityFilter == filter ? "active" : "")"
-                                    @onclick="() => SetFilter(filter)">
-                                @filter
-                                <span class="activity-chip-count">@CountFor(filter)</span>
-                            </button>
-                        }
-                    </div>
-
-                    @if (_isLoadingActivity && _activity.Count == 0)
-                    {
-                        <div style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2rem 0;">
-                            <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
-                            <span style="color: #94A3B8; font-size: 0.78rem;">Loading activity...</span>
-                        </div>
-                    }
-                    else
-                    {
-                        var filtered = FilterEntries(_activityFilter).ToList();
-                        var visible = filtered.Take(_visibleActivity).ToList();
-
-                        if (filtered.Count == 0)
-                        {
-                            <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
-                                @(_activityFilter == "All"
-                                    ? "Nothing yet. Add an item in your Portfolio to see it here."
-                                    : $"No {_activityFilter.ToLowerInvariant()} activity yet.")
-                            </MudText>
                         }
                         else
                         {
-                            @foreach (var group in visible.GroupBy(e => DayLabel(e.When)))
-                            {
-                                <div class="activity-day">@group.Key</div>
+                            var visibleReviews = _userReviews.Take(_visibleReviews).ToList();
 
-                                @foreach (var entry in group)
+                            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                                @foreach (var review in visibleReviews)
                                 {
-                                    var color = KindColor(entry.Kind);
-                                    var subLine = SubLine(entry);
+                                    var reviewerName = _reviewerUsernames.GetValueOrDefault(review.ReviewerId, "Collector");
 
-                                    <div class="activity-row">
-                                        <div class="activity-thumb">
-                                            @if (!string.IsNullOrWhiteSpace(entry.ImageUrl))
-                                            {
-                                                <img src="@entry.ImageUrl" alt="" />
-                                            }
-                                            else
-                                            {
-                                                <div class="tile">
-                                                    <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Style="color: #475569;" />
-                                                </div>
-                                            }
-
-                                            <span class="activity-kind" style="@($"background: {color};")">
-                                                <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
-                                            </span>
+                                    <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 12px 16px;">
+                                        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+                                            <div style="display: flex; align-items: center; gap: 8px;">
+                                                <span style="font-size: 0.8rem; font-weight: 700; color: #E2B857;">@@@reviewerName</span>
+                                                <MudRating ReadOnly="true" SelectedValue="@review.Rating" Size="Size.Small" Color="Color.Warning" />
+                                            </div>
+                                            <span style="font-size: 0.7rem; color: #64748B;">@review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
                                         </div>
 
-                                        <div class="activity-main">
-                                            <div class="activity-headline">@Headline(entry)</div>
-
-                                            @if (!string.IsNullOrWhiteSpace(subLine))
-                                            {
-                                                <div class="activity-sub">@subLine</div>
-                                            }
-                                        </div>
-
-                                        <div class="activity-side">
-                                            <span class="activity-time">@TimeAgo(entry.When)</span>
-
-                                            @if (entry.Kind == ActivityKind.Trade)
-                                            {
-                                                <span style="@TradeBadgeStyle(entry.TradeStatus)">@TradeStatusLabel(entry.TradeStatus)</span>
-                                            }
-                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                        {
+                                            <p style="font-size: 0.82rem; color: #F4F4F6; margin: 0; line-height: 1.45; overflow-wrap: anywhere;">
+                                                "@review.Comment"
+                                            </p>
+                                        }
+                                        else
+                                        {
+                                            <p style="font-size: 0.78rem; color: #64748B; font-style: italic; margin: 0;">
+                                                No comment provided.
+                                            </p>
+                                        }
                                     </div>
                                 }
-                            }
+                            </div>
 
-                            @if (filtered.Count > _visibleActivity)
+                            @if (_userReviews.Count > _visibleReviews)
                             {
-                                <div style="display: flex; justify-content: center; padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 4px;">
+                                <div style="display: flex; justify-content: center; padding-top: 12px; margin-top: 8px; border-top: 1px solid #1E293B;">
                                     <MudButton Variant="Variant.Outlined"
-                                               OnClick="ShowMore"
+                                               OnClick="ShowMoreReviews"
                                                Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
-                                        Show more (@(filtered.Count - _visibleActivity))
+                                        Show more reviews (@(_userReviews.Count - _visibleReviews))
                                     </MudButton>
                                 </div>
                             }
                         }
-                    }
-                </MudPaper>
+                    </MudPaper>
+                }
+
+                <!-- TAB 3: ACTIVITY -->
+                @if (_activeTab == "Activity")
+                {
+                    <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
+                            <MudText Typo="Typo.h6" Class="vault-section-title">Recent Activity</MudText>
+
+                            <button type="button" class="activity-refresh" title="Refresh" @onclick="LoadActivityAsync" disabled="@_isLoadingActivity">
+                                <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                            </button>
+                        </div>
+
+                        @if (_isLoadingActivity && _activity.Count == 0)
+                        {
+                            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2rem 0;">
+                                <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
+                                <span style="color: #94A3B8; font-size: 0.78rem;">Loading activity...</span>
+                            </div>
+                        }
+                        else
+                        {
+                            var filtered = _activity;
+                            var visible = filtered.Take(_visibleActivity).ToList();
+
+                            if (filtered.Count == 0)
+                            {
+                                <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
+                                    Nothing yet. Add an item in your Portfolio to see it here.
+                                </MudText>
+                            }
+                            else
+                            {
+                                @foreach (var group in visible.GroupBy(e => DayLabel(e.When)))
+                                {
+                                    <div class="activity-day" style="font-size: 0.68rem; font-weight: 700; color: #64748B; text-transform: uppercase; margin: 12px 0 4px;">@group.Key</div>
+
+                                    @foreach (var entry in group)
+                                    {
+                                        var color = KindColor(entry.Kind);
+                                        var subLine = SubLine(entry);
+
+                                        <div class="activity-row">
+                                            <div class="activity-thumb">
+                                                @if (!string.IsNullOrWhiteSpace(entry.ImageUrl))
+                                                {
+                                                    <img src="@entry.ImageUrl" alt="" />
+                                                }
+                                                else
+                                                {
+                                                    <div class="tile">
+                                                        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Style="color: #475569;" />
+                                                    </div>
+                                                }
+
+                                                <span class="activity-kind" style="@($"background: {color};")">
+                                                    <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
+                                                </span>
+                                            </div>
+
+                                            <div class="activity-main">
+                                                <div class="activity-headline">@Headline(entry)</div>
+
+                                                @if (!string.IsNullOrWhiteSpace(subLine))
+                                                {
+                                                    <div class="activity-sub">@subLine</div>
+                                                }
+                                            </div>
+
+                                            <div class="activity-side">
+                                                <span class="activity-time">@TimeAgo(entry.When)</span>
+
+                                                @if (entry.Kind == ActivityKind.Trade)
+                                                {
+                                                    <span style="@TradeBadgeStyle(entry.TradeStatus)">@TradeStatusLabel(entry.TradeStatus)</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                }
+
+                                @if (filtered.Count > _visibleActivity)
+                                {
+                                    <div style="display: flex; justify-content: center; padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 4px;">
+                                        <MudButton Variant="Variant.Outlined"
+                                                   OnClick="ShowMore"
+                                                   Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
+                                            Show more (@(filtered.Count - _visibleActivity))
+                                        </MudButton>
+                                    </div>
+                                }
+                            }
+                        }
+                    </MudPaper>
+                }
             }
         }
     </MudStack>
 </div>
+
+<!-- Enlarged Showcase Preview Modal -->
+@if (_selectedShowcaseItem is not null)
+{
+    <div class="showcase-modal-backdrop" @onclick="CloseShowcasePreview">
+        <div class="showcase-modal-card" @onclick:stopPropagation="true">
+            <div class="showcase-modal-media">
+                <span class="showcase-rank">#@_selectedShowcaseRank</span>
+
+                @if (!string.IsNullOrWhiteSpace(_selectedShowcaseItem.Category))
+                {
+                    <span class="showcase-cat" style="right: 52px;">@_selectedShowcaseItem.Category</span>
+                }
+
+                <button type="button"
+                        @onclick="CloseShowcasePreview"
+                        title="Close preview"
+                        style="position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; background: rgba(18, 18, 20, 0.9); border: 1px solid #2D2D34; color: #F4F4F6; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                </button>
+
+                @if (!string.IsNullOrEmpty(_selectedShowcaseItem.ImageUrl))
+                {
+                    <img src="@_selectedShowcaseItem.ImageUrl" alt="@_selectedShowcaseItem.Title" />
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Outlined.Image" Style="font-size: 56px; color: #475569;" />
+                }
+            </div>
+
+            <div style="padding: 20px;">
+                <div style="color: #F4F4F6; font-size: 1.2rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere;">
+                    @_selectedShowcaseItem.Title
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_selectedShowcaseItem.Description))
+                {
+                    <p style="color: #94A3B8; font-size: 0.85rem; margin: 10px 0 0; line-height: 1.5; overflow-wrap: anywhere;">
+                        @_selectedShowcaseItem.Description
+                    </p>
+                }
+
+                <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #1E293B; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-size: 0.68rem; color: #64748B; text-transform: uppercase; font-weight: 700;">Est. Market Value</div>
+                        <div style="color: #10B981; font-size: 1.15rem; font-weight: 800;">
+                            @(_selectedShowcaseItem.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(_selectedShowcaseItem.EstimatedMarketPrice.Value) : "Pending")
+                        </div>
+                    </div>
+
+                    @if (_selectedShowcaseItem.PurchasePrice.HasValue)
+                    {
+                        <div style="text-align: right;">
+                            <div style="font-size: 0.68rem; color: #64748B; text-transform: uppercase; font-weight: 700;">Purchase Price</div>
+                            <div style="color: #E2B857; font-size: 0.98rem; font-weight: 700;">
+                                @Currency.FormatUsd(_selectedShowcaseItem.PurchasePrice.Value)
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 @code {
     [Table("user_ratings")]
@@ -621,11 +831,11 @@
     private static readonly string[] _allCategories =
         { "Toys", "Figures", "Plushies", "Cards", "Video Games", "Comics", "Other" };
 
-    private static readonly string[] ActivityFilters = { "All", "Items", "Trades" };
-
     private ProfileData? _profile;
     private ProfileStats _stats = new();
     private List<ItemModel> _topItems = new();
+    private ItemModel? _selectedShowcaseItem;
+    private int _selectedShowcaseRank;
     private List<UserRatingModel> _userReviews = new();
     private Dictionary<Guid, string> _reviewerUsernames = new();
     private double _averageRating = 0.0;
@@ -638,10 +848,12 @@
     private bool _disposed;
     private MudForm? _form;
 
+    // Tabs
+    private string _activeTab = "Overview";
+
     // Activity feed
     private List<ActivityEntry> _activity = new();
     private bool _isLoadingActivity = true;
-    private string _activityFilter = "All";
     private int _visibleActivity = 10;
 
     private string _editUsername = string.Empty;
@@ -654,7 +866,6 @@
     private string? _pickedPreview;
     private bool _removePhoto;
 
-    // Admins are moderator-only: no collection stats or activity feed on their profile.
     private bool IsAdmin => string.Equals(_profile?.Role, "admin", StringComparison.OrdinalIgnoreCase);
 
     private string Initial =>
@@ -689,6 +900,18 @@
     {
         _disposed = true;
         Currency.CurrencyChanged -= HandleCurrencyChanged;
+    }
+
+    private void OpenShowcasePreview(ItemModel item, int rank)
+    {
+        _selectedShowcaseItem = item;
+        _selectedShowcaseRank = rank;
+    }
+
+    private void CloseShowcasePreview()
+    {
+        _selectedShowcaseItem = null;
+        _selectedShowcaseRank = 0;
     }
 
     private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
@@ -772,8 +995,6 @@
         _visibleReviews += 5;
     }
 
-    // ---------- Activity feed ----------
-
     private async Task LoadActivityAsync()
     {
         _isLoadingActivity = true;
@@ -786,7 +1007,6 @@
         }
         catch
         {
-            // Keep previous items
         }
         finally
         {
@@ -797,22 +1017,6 @@
         {
             try { await InvokeAsync(StateHasChanged); } catch { }
         }
-    }
-
-    private IEnumerable<ActivityEntry> FilterEntries(string filter) => filter switch
-    {
-        "Items" => _activity.Where(e => e.Kind == ActivityKind.ItemAdded),
-        "Prices" => _activity.Where(e => e.Kind == ActivityKind.PriceUp || e.Kind == ActivityKind.PriceDown),
-        "Trades" => _activity.Where(e => e.Kind == ActivityKind.Trade),
-        _ => _activity
-    };
-
-    private int CountFor(string filter) => FilterEntries(filter).Count();
-
-    private void SetFilter(string filter)
-    {
-        _activityFilter = filter;
-        _visibleActivity = 10;
     }
 
     private void ShowMore()
@@ -852,16 +1056,12 @@
         {
             case ActivityKind.ItemAdded:
                 return $"Added \"{e.ItemTitle}\" to your vault";
-
             case ActivityKind.PriceUp:
                 return $"\"{e.ItemTitle}\" went up {Currency.FormatUsd((e.NewPrice ?? 0m) - (e.OldPrice ?? 0m))}";
-
             case ActivityKind.PriceDown:
                 return $"\"{e.ItemTitle}\" dropped {Currency.FormatUsd((e.OldPrice ?? 0m) - (e.NewPrice ?? 0m))}";
-
             case ActivityKind.Trade:
                 return TradeHeadline(e);
-
             default:
                 return e.ItemTitle;
         }
@@ -892,16 +1092,12 @@
         {
             case ActivityKind.ItemAdded:
                 return e.NewPrice.HasValue ? $"Est. value {Currency.FormatUsd(e.NewPrice)}" : string.Empty;
-
             case ActivityKind.PriceUp:
             case ActivityKind.PriceDown:
                 return $"Now {Currency.FormatUsd(e.NewPrice)} (was {Currency.FormatUsd(e.OldPrice)})";
-
             case ActivityKind.Trade:
-                if (e.IsCash)
-                    return "Cash purchase";
+                if (e.IsCash) return "Cash purchase";
                 return string.IsNullOrWhiteSpace(e.OfferedTitles) ? "Item trade" : $"Offered: {e.OfferedTitles}";
-
             default:
                 return string.Empty;
         }
@@ -929,12 +1125,9 @@
         return $"font-size: 0.62rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; color: {color}; border: 1px solid {color}; background: {color}1A;";
     }
 
-    // ---------- Profile actions ----------
-
     private async Task HandleBecomeSeller()
     {
-        if (_profile is null || _isUpgradingRole)
-            return;
+        if (_profile is null || _isUpgradingRole) return;
 
         _isUpgradingRole = true;
         try
@@ -961,8 +1154,7 @@
 
     private void StartEdit()
     {
-        if (_profile is null)
-            return;
+        if (_profile is null) return;
 
         _editUsername = _profile.Username;
         _editLocation = _profile.Location;
@@ -996,8 +1188,7 @@
                 FileTypes = FilePickerFileType.Images
             });
 
-            if (file is null)
-                return;
+            if (file is null) return;
 
             using var stream = await file.OpenReadAsync();
             using var buffer = new MemoryStream();
@@ -1030,12 +1221,10 @@
 
     private async Task SaveProfile()
     {
-        if (_form is null || _profile is null)
-            return;
+        if (_form is null || _profile is null) return;
 
         await _form.ValidateAsync();
-        if (!_form.IsValid)
-            return;
+        if (!_form.IsValid) return;
 
         _isSaving = true;
         try
