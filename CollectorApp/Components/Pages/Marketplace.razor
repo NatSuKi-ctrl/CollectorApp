@@ -485,10 +485,13 @@
                                            OnClick="@(() => ToggleWishlist(item, seller))"
                                            Style="@heartStyle" />
 
-                            <MudIconButton Icon="@Icons.Material.Outlined.Flag"
-                                           Size="Size.Small"
-                                           OnClick="@(() => OpenReportDialog(item.Id))"
-                                           Style="position: absolute; top: 0.5rem; right: 3.25rem; min-width: 40px; min-height: 40px; background: rgba(11,15,25,0.85); color: #EF4444;" />
+                            @if (!isOwnItem)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Outlined.Flag"
+                                               Size="Size.Small"
+                                               OnClick="@(() => OpenReportDialog(item.Id))"
+                                               Style="position: absolute; top: 0.5rem; right: 3.25rem; min-width: 40px; min-height: 40px; background: rgba(11,15,25,0.85); color: #EF4444;" />
+                            }
                         }
                     </div>
 

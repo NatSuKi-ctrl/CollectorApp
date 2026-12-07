@@ -568,31 +568,64 @@
             </MudTabPanel>
 
             <MudTabPanel Text="@($"Audit Logs ({_auditLogs.Count})")" Icon="@Icons.Material.Outlined.History">
-                <div class="metric-card" style="padding: 1.15rem; display: flex; flex-direction: column; gap: 0.65rem;">
-                    @if (!_auditLogs.Any())
+                <div class="metric-card" style="padding: 1.15rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                    <!-- Audit Log Category & Search Controls -->
+                    <div class="admin-filter-row" style="margin-bottom: 4px;">
+                        <MudTextField T="string"
+                                      @bind-Value="_auditSearch"
+                                      Immediate="true"
+                                      Placeholder="Search audit details or actions..."
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      Class="custom-input admin-filter-input admin-search-field"
+                                      Style="background-color: #0B0F19;" />
+
+                        <MudSelect T="string"
+                                   @bind-Value="_auditCategoryFilter"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Class="custom-input admin-filter-input"
+                                   Style="width: 175px; min-width: 160px; background-color: #0B0F19;">
+                            <MudSelectItem T="string" Value="@("ALL")">ALL CATEGORIES</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("USERS")">USERS &amp; ROLES</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("MARKETPLACE")">MARKETPLACE</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("SYSTEM")">SYSTEM &amp; CLEANUP</MudSelectItem>
+                        </MudSelect>
+                    </div>
+
+                    @if (!FilteredAuditLogs.Any())
                     {
-                        <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No admin audit actions recorded yet.</div>
+                        <div class="admin-row-meta" style="text-align: center; padding: 2rem; font-size: 0.84rem;">No matching audit logs found.</div>
                     }
                     else
                     {
-                        @foreach (var log in _auditLogs)
-                        {
-                            var adminName = _users.FirstOrDefault(u => u.UserId == log.AdminId)?.Username ?? "Admin";
+                        <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                            @foreach (var log in FilteredAuditLogs)
+                            {
+                                var adminName = _users.FirstOrDefault(u => u.UserId == log.AdminId)?.Username ?? "Admin";
+                                var actionUpper = (log.Action ?? "").ToUpperInvariant();
+                                var catInfo = GetAuditCategoryInfo(actionUpper);
 
-                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
-                                <div style="min-width: 0; flex: 1 1 200px;">
-                                    <div class="admin-row-title">
-                                        @@@adminName — <span style="color: #38BDF8;">@log.Action</span>
+                                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0.85rem 1rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
+                                    <div style="min-width: 0; flex: 1 1 200px;">
+                                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px;">
+                                            <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 85px; height: 20px; padding: 0 8px; border-radius: 5px; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.04em; color: @catInfo.Color; border: 1px solid @catInfo.Color; background: rgba(226, 184, 87, 0.12); flex-shrink: 0;">
+                                                @catInfo.Label
+                                            </span>
+                                            <span class="admin-row-title" style="font-size: 0.84rem; color: #38BDF8;">@log.Action</span>
+                                        </div>
+                                        <div class="admin-row-meta">
+                                            @log.Details <span style="color: #64748B;">(by @@@adminName)</span>
+                                        </div>
                                     </div>
-                                    <div class="admin-row-meta">
-                                        @log.Details
+                                    <div class="admin-row-meta" style="white-space: nowrap;">
+                                        @(log.CreatedAt != default ? log.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt") : "")
                                     </div>
                                 </div>
-                                <div class="admin-row-meta" style="white-space: nowrap;">
-                                    @(log.CreatedAt != default ? log.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt") : "")
-                                </div>
-                            </div>
-                        }
+                            }
+                        </div>
                     }
                 </div>
             </MudTabPanel>
@@ -721,6 +754,8 @@
     private string _userSearch = string.Empty;
     private string _roleFilter = "all";
     private string _itemSearch = string.Empty;
+    private string _auditSearch = string.Empty;
+    private string _auditCategoryFilter = "ALL";
 
     private List<AdminProfileRow> _users = new();
     private List<ItemModel> _allItems = new();
@@ -747,6 +782,41 @@
                  || i.Title.Contains(_itemSearch, StringComparison.OrdinalIgnoreCase)
                  || (i.Category?.Contains(_itemSearch, StringComparison.OrdinalIgnoreCase) ?? false)
                  || (i.Status?.Contains(_itemSearch, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private static (string Label, string Color) GetAuditCategoryInfo(string action)
+    {
+        if (action.Contains("USER") || action.Contains("ROLE") || action.Contains("SUSPEND") || action.Contains("APPROVAL") || action.Contains("LIFT"))
+            return ("Users & Roles", "#10B981");
+
+        if (action.Contains("ITEM") || action.Contains("LIST") || action.Contains("REPORT") || action.Contains("TRADE"))
+            return ("Marketplace", "#E2B857");
+
+        return ("System & Cleanup", "#38BDF8");
+    }
+
+    private static (string Label, string Color) GetActivityCategoryInfo(string text)
+    {
+        var upper = (text ?? "").ToUpperInvariant();
+        if (upper.Contains("ADDED") || upper.Contains("LIST") || upper.Contains("ITEM") || upper.Contains("MARKET"))
+            return ("Marketplace", "#E2B857");
+        if (upper.Contains("→") || upper.Contains("TRADE"))
+            return ("Trades", "#38BDF8");
+        return ("Users", "#10B981");
+    }
+
+    private IEnumerable<AdminAuditLogModel> FilteredAuditLogs => _auditLogs
+        .Where(log =>
+        {
+            if (_auditCategoryFilter == "ALL") return true;
+            var info = GetAuditCategoryInfo((log.Action ?? "").ToUpperInvariant());
+            if (_auditCategoryFilter == "USERS" && info.Label == "Users & Roles") return true;
+            if (_auditCategoryFilter == "MARKETPLACE" && info.Label == "Marketplace") return true;
+            if (_auditCategoryFilter == "SYSTEM" && info.Label == "System & Cleanup") return true;
+            return false;
+        })
+        .Where(log => string.IsNullOrWhiteSpace(_auditSearch)
+                   || log.Action.Contains(_auditSearch, StringComparison.OrdinalIgnoreCase)
+                   || log.Details.Contains(_auditSearch, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {

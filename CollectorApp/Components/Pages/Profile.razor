@@ -423,6 +423,50 @@
                 }
             </MudPaper>
 
+            @if (IsAdmin)
+            {
+                <!-- Admin Platform Overview Stats & Quick Panel Access -->
+                <MudGrid Spacing="3">
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                            <div class="vault-metric-label">System Users</div>
+                            <div class="vault-metric-value" style="color: #F4F4F6;">@_adminTotalUsers</div>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                            <div class="vault-metric-label">Active Listings</div>
+                            <div class="vault-metric-value" style="color: #10B981;">@_adminActiveListings</div>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                            <div class="vault-metric-label">Pending Requests</div>
+                            <div class="vault-metric-value" style="color: #E2B857;">@_adminPendingApprovals</div>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="3">
+                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                            <div class="vault-metric-label">Audit Logs</div>
+                            <div class="vault-metric-value" style="color: #38BDF8;">@_adminAuditLogsCount</div>
+                        </div>
+                    </MudItem>
+                </MudGrid>
+
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 1.15rem 1.25rem; background: rgba(226, 184, 87, 0.08); border: 1px solid rgba(226, 184, 87, 0.35); border-radius: 16px;">
+                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                        <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857; font-size: 26px; flex-shrink: 0;" />
+                        <div>
+                            <div style="color: #F4F4F6; font-size: 0.9rem; font-weight: 700;">System Administrator Clearance Active</div>
+                            <div style="color: #94A3B8; font-size: 0.78rem; margin-top: 2px;">Manage user roles, review flagged items, and oversee platform integrity.</div>
+                        </div>
+                    </div>
+                    <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-primary btn-sm" style="border: none; background-color: #E2B857; color: #000000; font-weight: 700; height: 38px; padding: 0 16px; border-radius: 10px; font-size: 0.78rem; white-space: nowrap;">
+                        Open Admin Panel
+                    </button>
+                </div>
+            }
+
             <!-- Edit form (Own profile only) -->
             @if (IsOwnProfile && _isEditing)
             {
@@ -885,6 +929,25 @@
         public DateTimeOffset CreatedAt { get; set; }
     }
 
+    [Table("admin_audit_logs")]
+    public sealed class ProfileAuditLogModel : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        [Column("id")]
+        public Guid Id { get; set; }
+    }
+
+    [Table("profiles")]
+    public sealed class ProfileAdminOverviewRow : BaseModel
+    {
+        [PrimaryKey("user_id", false)]
+        [Column("user_id")]
+        public Guid UserId { get; set; }
+
+        [Column("approval_status")]
+        public string? ApprovalStatus { get; set; }
+    }
+
     [Parameter]
     public Guid? TargetUserId { get; set; }
 
@@ -913,6 +976,12 @@
     private bool _isUpgradingRole;
     private bool _disposed;
     private MudForm? _form;
+
+    // Admin Overview Stats
+    private int _adminTotalUsers = 0;
+    private int _adminActiveListings = 0;
+    private int _adminPendingApprovals = 0;
+    private int _adminAuditLogsCount = 0;
 
     // Tabs
     private string _activeTab = "Overview";
@@ -1107,6 +1176,29 @@
                     TotalValue = itemsList.Sum(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0m),
                     ListedCount = itemsList.Count(i => string.Equals(i.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase))
                 };
+            }
+
+            // If Admin, load quick system-wide metrics for the profile view
+            if (IsAdmin)
+            {
+                try
+                {
+                    var allUsersTask = SupabaseClient.From<ProfileAdminOverviewRow>().Get();
+                    var allItemsTask = SupabaseClient.From<ItemModel>().Get();
+                    var auditTask = SupabaseClient.From<ProfileAuditLogModel>().Get();
+
+                    await Task.WhenAll(allUsersTask, allItemsTask, auditTask);
+
+                    var allUsers = allUsersTask.Result.Models ?? new List<ProfileAdminOverviewRow>();
+                    var allItems = allItemsTask.Result.Models ?? new List<ItemModel>();
+                    var allAudits = auditTask.Result.Models ?? new List<ProfileAuditLogModel>();
+
+                    _adminTotalUsers = allUsers.Count;
+                    _adminActiveListings = allItems.Count(i => string.Equals(i.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase));
+                    _adminPendingApprovals = allUsers.Count(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase));
+                    _adminAuditLogsCount = allAudits.Count;
+                }
+                catch { }
             }
 
             var items = itemsTask.Result ?? new List<ItemModel>();

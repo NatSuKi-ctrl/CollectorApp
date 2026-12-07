@@ -32,6 +32,35 @@
         box-shadow: none !important;
         box-sizing: border-box !important;
     }
+
+    .admin-filter-input .mud-input-control,
+    .admin-filter-input .mud-input-control-input-container,
+    .admin-filter-input .mud-input-root,
+    .admin-filter-input .mud-input-outlined {
+        width: 100% !important;
+        min-height: 34px !important;
+        height: 34px !important;
+    }
+
+    .admin-filter-input .mud-input-slot {
+        display: flex !important;
+        align-items: center !important;
+        height: 100% !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        line-height: 1.2 !important;
+        font-size: 0.76rem !important;
+        font-weight: 600 !important;
+    }
+
+    .admin-filter-input .mud-input-label-outlined {
+        transform: translate(12px, 8px) scale(1) !important;
+    }
+
+    .admin-filter-input .mud-input-label-outlined.mud-input-label-shrink,
+    .admin-filter-input .mud-input-slot:not(:placeholder-shown) ~ .mud-input-label-outlined {
+        transform: translate(12px, -6px) scale(0.75) !important;
+    }
 </style>
 
 <div class="vault-page-root">
@@ -52,12 +81,6 @@
             {
                 <button type="button" @onclick="SyncNowAsync" class="btn-custom-secondary btn-sm dashboard-action-btn" disabled="@_isSyncing" style="background-color: #111827;">
                     @(_isSyncing ? "Syncing..." : "Sync Prices")
-                </button>
-                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Portfolio"))" class="btn-custom-secondary btn-sm dashboard-action-btn" style="background-color: #111827;">
-                    Portfolio
-                </button>
-                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Marketplace"))" class="btn-custom-primary btn-sm dashboard-action-btn" style="border: none; background-color: #E2B857; color: #000000;">
-                    Marketplace
                 </button>
             }
         </div>
@@ -126,21 +149,35 @@
         <MudGrid Spacing="3">
             <MudItem xs="12">
                 <div class="metric-card" style="padding: 1.2rem;">
-                    <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1rem;">
                         <span class="vault-section-title">Recent Platform Activity</span>
+
+                        <MudSelect T="string"
+                                   @bind-Value="_activityCategoryFilter"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Class="custom-input admin-filter-input"
+                                   Style="width: 155px; min-width: 140px; background-color: #0B0F19;">
+                            <MudSelectItem T="string" Value="@("ALL")">ALL</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("MARKETPLACE")">MARKETPLACE</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("TRADES")">TRADES</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("USERS")">USERS</MudSelectItem>
+                        </MudSelect>
                     </div>
 
-                    @if (!_adminFeed.Any())
+                    @if (!FilteredAdminFeed.Any())
                     {
                         <div style="text-align: center; padding: 2.5rem 1rem; color: #64748B; font-size: 0.84rem;">
-                            No platform activity yet.
+                            No platform activity found for this filter.
                         </div>
                     }
                     else
                     {
                         <div style="display: flex; flex-direction: column; gap: 0.6rem;">
-                            @foreach (var row in _adminFeed)
+                            @foreach (var row in FilteredAdminFeed)
                             {
+                                var catInfo = GetActivityCategoryInfo(row.Headline);
+
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0.75rem 0.9rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
                                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                                         @if (!string.IsNullOrWhiteSpace(row.ImageUrl))
@@ -153,7 +190,12 @@
                                         }
 
                                         <div style="min-width: 0;">
-                                            <div style="color: #F4F4F6; font-weight: 600; font-size: 0.84rem; overflow-wrap: anywhere;">@row.Headline</div>
+                                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 2px;">
+                                                <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 75px; height: 18px; padding: 0 6px; border-radius: 4px; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.04em; color: @catInfo.Color; border: 1px solid @catInfo.Color; background: rgba(226, 184, 87, 0.1); flex-shrink: 0;">
+                                                    @catInfo.Label
+                                                </span>
+                                                <span style="color: #F4F4F6; font-weight: 600; font-size: 0.84rem; overflow-wrap: anywhere;">@row.Headline</span>
+                                            </div>
                                             <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 3px; font-size: 0.72rem; color: #64748B;">
                                                 <span style="color: @row.Color; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.64rem;">@row.Kind</span>
                                                 @if (!string.IsNullOrWhiteSpace(row.Sub))
@@ -186,15 +228,22 @@
 
             <MudItem xs="6" sm="6" md="3">
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                    <div class="vault-metric-label">Est. Market Value</div>
-                    <div class="vault-metric-value" style="color: #10B981; overflow-wrap: anywhere;">@Currency.FormatUsd(TotalMarketValue)</div>
+                    <div class="vault-metric-label">Cost Basis</div>
+                    <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@Currency.FormatUsd(TotalPurchaseValue)</div>
                 </div>
             </MudItem>
 
             <MudItem xs="6" sm="6" md="3">
+                @{
+                    var netGain = TotalMarketValue - TotalPurchaseValue;
+                    var gainColor = netGain >= 0 ? "#10B981" : "#EF4444";
+                    var gainPrefix = netGain > 0 ? "+" : "";
+                }
                 <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                    <div class="vault-metric-label">Cost Basis</div>
-                    <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@Currency.FormatUsd(TotalPurchaseValue)</div>
+                    <div class="vault-metric-label">Unrealized Gain / Loss</div>
+                    <div class="vault-metric-value" style="color: @gainColor; overflow-wrap: anywhere;">
+                        @gainPrefix@Currency.FormatUsd(netGain)
+                    </div>
                 </div>
             </MudItem>
 
@@ -260,7 +309,7 @@
                     @if (!_items.Any())
                     {
                         <div style="text-align: center; padding: 2.5rem 1rem; color: #64748B; font-size: 0.84rem;">
-                            No items in your vault yet. Head to Portfolio to add your first collectible.
+                            No items in your vault yet.
                         </div>
                     }
                     else
@@ -270,7 +319,6 @@
                             {
                                 var status = (item.Status ?? "DRAFT").ToUpperInvariant();
                                 var statusColor = status == "AVAILABLE" ? "#10B981" : status == "PENDING" ? "#E2B857" : "#94A3B8";
-                                var latestDrop = _priceHistory.FirstOrDefault(h => h.ItemId == item.Id && h.IsPriceDrop);
 
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0.75rem 0.9rem; background: #0B0F19; border: 1px solid #1E293B; border-radius: 10px;">
                                     <div style="min-width: 0;">
@@ -281,13 +329,6 @@
                                             <span>@(string.IsNullOrWhiteSpace(item.Category) ? "Other" : item.Category)</span>
                                             <span>·</span>
                                             <span style="color: @statusColor; font-weight: 600;">@status</span>
-                                            @if (latestDrop?.PriceDelta.HasValue == true)
-                                            {
-                                                <span>·</span>
-                                                <span style="color: #EF4444; font-weight: 700;">
-                                                    Drop: @Currency.FormatDeltaFromUsd(latestDrop.PriceDelta, forceNegativeSign: true)
-                                                </span>
-                                            }
                                         </div>
                                     </div>
 
@@ -422,6 +463,7 @@
     private bool _shouldRenderChart = false;
     private int _rangeDays = 30;
     private string _selectedItemFilter = "ALL";
+    private string _activityCategoryFilter = "ALL";
     private List<ItemModel> _items = new();
     private List<PriceHistoryModel> _priceHistory = new();
 
@@ -482,6 +524,27 @@
     private int AcceptedTradeCount => _adminTrades.Count(t => Is(t.Status, "ACCEPTED"));
     private int CompletedTradeCount => _adminTrades.Count(t => Is(t.Status, "COMPLETED"));
     private int DeclinedTradeCount => _adminTrades.Count(t => Is(t.Status, "DECLINED", "CANCELLED"));
+
+    private static (string Label, string Color) GetActivityCategoryInfo(string text)
+    {
+        var upper = (text ?? "").ToUpperInvariant();
+        if (upper.Contains("ADDED") || upper.Contains("LIST") || upper.Contains("ITEM") || upper.Contains("MARKET"))
+            return ("Marketplace", "#E2B857");
+        if (upper.Contains("→") || upper.Contains("TRADE"))
+            return ("Trades", "#38BDF8");
+        return ("Users", "#10B981");
+    }
+
+    private IEnumerable<AdminFeedRow> FilteredAdminFeed => _adminFeed
+        .Where(row =>
+        {
+            if (_activityCategoryFilter == "ALL") return true;
+            var catInfo = GetActivityCategoryInfo(row.Headline);
+            if (_activityCategoryFilter == "MARKETPLACE" && catInfo.Label == "Marketplace") return true;
+            if (_activityCategoryFilter == "TRADES" && catInfo.Label == "Trades") return true;
+            if (_activityCategoryFilter == "USERS" && catInfo.Label == "Users") return true;
+            return false;
+        });
 
     protected override async Task OnInitializedAsync()
     {

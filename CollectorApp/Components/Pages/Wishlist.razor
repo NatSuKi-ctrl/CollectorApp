@@ -31,6 +31,11 @@
         color: #EF4444 !important;
         font-weight: 700;
     }
+
+    /* Style MudBlazor form input required asterisks in red */
+    .mud-input-label span {
+        color: #EF4444 !important;
+    }
 </style>
 
 <div class="vault-page-root">
@@ -41,7 +46,6 @@
             <MudButton Variant="Variant.Filled"
                        Class="@($"wishlist-action-btn {AddButtonClass}")"
                        OnClick="ToggleAddForm"
-                       StartIcon="@Icons.Material.Filled.Add"
                        Style="background-color: #E2B857; color: #000000;">
                 ADD ITEM
             </MudButton>
@@ -116,7 +120,7 @@
                                     <div style="position: relative; width: 72px; height: 72px;">
                                         <img src="@preview"
                                              alt="Selected image"
-                                             style="width: 100%; height: 100%; object-fit: cover; background: #0b0f19; border-radius: 10px; border: 1px solid #404048;" />
+                                             style="width: 100%; height: 100%; object-fit: contain; background: #0b0f19; border-radius: 10px; border: 1px solid #404048;" />
                                         <button type="button" @onclick="() => RemovePickedImage(preview)" style="position: absolute; top: -6px; right: -6px; background: #EF4444; color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center;">×</button>
                                     </div>
                                 }
@@ -196,7 +200,7 @@
                                     var isSelected = (_activePreviewImage ?? images.First()) == img;
                                     <div @onclick="() => _activePreviewImage = img"
                                          style="width: 50px; height: 50px; border-radius: 8px; overflow: hidden; border: 2px solid @(isSelected ? "#E2B857" : "transparent"); cursor: pointer; flex-shrink: 0; background: #0b0f19;">
-                                        <img src="@img" style="width: 100%; height: 100%; object-fit: cover;" />
+                                        <img src="@img" style="width: 100%; height: 100%; object-fit: contain;" />
                                     </div>
                                 }
                             </div>
@@ -271,7 +275,6 @@
 
                 <MudButton Variant="Variant.Filled"
                            OnClick="ToggleAddForm"
-                           StartIcon="@Icons.Material.Filled.Add"
                            Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; min-height: 40px;">
                     Add your first item
                 </MudButton>
