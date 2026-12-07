@@ -11,14 +11,12 @@
 <div class="auth-wrapper">
     <MudPaper Class="auth-card" Elevation="0">
         <!-- Logo Header -->
-        <div style="text-align: center; margin-bottom: 24px;">
-            <div style="color: #E2B857; margin-bottom: 8px;">
-                <MudIcon Icon="@Icons.Material.Filled.Inventory2" Style="font-size: 36px;" />
-            </div>
-            <h1 style="color: #F4F4F6; font-weight: 700; font-size: 26px; margin: 0;">
-                Curio<span style="color: #E2B857;">Vault</span>
+        <div class="auth-brand" style="margin-bottom: 24px;">
+            <img src="logo.png" alt="CurioVault Logo" style="width: 54px; height: 54px; object-fit: contain; margin-bottom: 10px;" />
+            <h1 class="brand-title">
+                Curio<span>Vault</span>
             </h1>
-            <p style="color: #94A3B8; font-size: 13px; margin-top: 6px;">Establish your profile and collection level.</p>
+            <p style="color: #94A3B8; font-size: 13px; margin-top: 6px; margin-bottom: 0;">Establish your profile and collection level.</p>
         </div>
 
         <EditForm Model="@registerModel" OnValidSubmit="HandleRegister">

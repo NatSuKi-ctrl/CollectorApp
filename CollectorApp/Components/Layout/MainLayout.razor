@@ -391,7 +391,9 @@
                         <div class="sidebar-profile-divider" aria-hidden="true"></div>
 
                         <MudNavMenu Class="px-2 mt-1 vault-drawer-nav" @onclick="CloseDrawerOnMobile">
-                            <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8;">DASHBOARD</MudNavLink>
+                            <MudNavLink Href="/Dashboard" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Home" Style="color: #94A3B8;">
+                                @(IsAdmin ? "PLATFORM OVERVIEW" : "DASHBOARD")
+                            </MudNavLink>
                             <MudNavLink Href="/Marketplace" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Storefront" Style="color: #94A3B8;">MARKETPLACE</MudNavLink>
 
                             @if (!IsAdmin)
