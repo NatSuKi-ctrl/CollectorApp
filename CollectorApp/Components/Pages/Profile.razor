@@ -15,6 +15,7 @@
 @inject NavigationManager Navigation
 @inject Supabase.Client SupabaseClient
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 @implements IDisposable
 
 <style>
@@ -60,6 +61,27 @@
         border-color: #E2B857;
         color: #E2B857;
         background: rgba(226, 184, 87, 0.12);
+    }
+
+    .showcase-customize-btn {
+        min-height: 30px;
+        padding: 0 11px;
+        border-radius: 8px;
+        border: 1px solid rgba(226, 184, 87, 0.45);
+        background: rgba(226, 184, 87, 0.1);
+        color: #E2B857;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.15s ease;
+    }
+
+    .showcase-customize-btn:hover {
+        background: rgba(226, 184, 87, 0.2);
+        border-color: #E2B857;
     }
 
     .showcase-card {
@@ -139,6 +161,23 @@
         justify-content: space-between;
         gap: 6px;
         flex: 1;
+    }
+
+    .showcase-picker-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: #0B0F19;
+        border: 1px solid #1E293B;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .showcase-picker-row.selected {
+        border-color: rgba(226, 184, 87, 0.6);
+        background: rgba(226, 184, 87, 0.07);
     }
 
     /* Enlarged Showcase Preview Modal */
@@ -561,19 +600,34 @@
                 }
             </MudGrid>
 
-            @if (_topItems.Any())
+            @if (_topItems.Any() || (IsOwnProfile && _vaultItems.Any()))
             {
             <div style="display: flex; flex-direction: column; gap: 12px;">
-                <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <MudIcon Icon="@Icons.Material.Filled.WorkspacePremium" Size="Size.Small" Style="color: #E2B857;" />
                         <div class="vault-section-title" style="font-size: 0.82rem; font-weight: 700; color: #F4F4F6; text-transform: uppercase; letter-spacing: 0.06em;">
                             Top Showcase Items
                         </div>
                     </div>
-                    <span style="font-size: 0.72rem; color: #64748B;">Click an item to enlarge</span>
+
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        @if (_topItems.Any())
+                        {
+                        <span style="font-size: 0.72rem; color: #64748B;">Click an item to enlarge</span>
+                        }
+                        @if (IsOwnProfile && _vaultItems.Any())
+                        {
+                        <button type="button" class="showcase-customize-btn" @onclick="OpenShowcaseCustomizer">
+                            <MudIcon Icon="@Icons.Material.Outlined.Tune" Style="font-size: 14px;" />
+                            <span>Customize</span>
+                        </button>
+                        }
+                    </div>
                 </div>
 
+                @if (_topItems.Any())
+                {
                 <MudGrid Spacing="3">
                     @for (int i = 0; i < _topItems.Count; i++)
                     {
@@ -608,14 +662,21 @@
                                 <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px;">
                                     <span style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Est. Value</span>
                                     <span style="color: #10B981; font-size: 0.92rem; font-weight: 800;">
-                                                            @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
-                                                        </span>
+                                        @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
+                                    </span>
                                 </div>
                             </div>
                         </div>
                     </MudItem>
                     }
                 </MudGrid>
+                }
+                else
+                {
+                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px dashed #2D2D34; border-radius: 16px; text-align: center;">
+                    <span style="color: #94A3B8; font-size: 0.82rem;">No showcase items selected yet. Click Customize to pick up to 3 items from your portfolio.</span>
+                </MudPaper>
+                }
             </div>
             }
         </MudStack>
@@ -732,8 +793,8 @@
                     }
 
                     <span class="activity-kind" style="@($"background: {color};")">
-                                                    <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
-                                                </span>
+                        <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
+                    </span>
                 </div>
 
                 <div class="activity-main">
@@ -775,6 +836,130 @@
         }
     </MudStack>
 </div>
+
+<!-- Manual Showcase Picker Modal -->
+@if (_isEditingShowcase && IsOwnProfile)
+{
+<div class="showcase-modal-backdrop" @onclick="CloseShowcaseCustomizer">
+    <div class="showcase-modal-card" style="max-width: 560px; padding: 22px;" @onclick:stopPropagation="true">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px;">
+            <div style="color: #F4F4F6; font-size: 1.05rem; font-weight: 800;">Customize Top Showcase (@_draftShowcaseIds.Count / 3)</div>
+            <button type="button"
+                    @onclick="CloseShowcaseCustomizer"
+                    title="Close"
+                    style="width: 30px; height: 30px; border-radius: 50%; background: #1A1A1E; border: 1px solid #2D2D34; color: #94A3B8; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+            </button>
+        </div>
+        <div style="color: #94A3B8; font-size: 0.78rem; margin-bottom: 14px;">
+            Choose up to 3 items from your portfolio and set their display order (#1 to #3).
+        </div>
+
+        @if (_draftShowcaseIds.Any())
+        {
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px;">
+            <div style="font-size: 0.68rem; font-weight: 700; color: #E2B857; text-transform: uppercase; letter-spacing: 0.05em;">Selected Order</div>
+            @for (int idx = 0; idx < _draftShowcaseIds.Count; idx++)
+            {
+            var slotIndex = idx;
+            var id = _draftShowcaseIds[slotIndex];
+            var selectedItem = _vaultItems.FirstOrDefault(i => i.Id == id);
+            if (selectedItem is null) continue;
+
+            <div class="showcase-picker-row selected" style="padding: 8px 10px;">
+                <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                    <span style="background: #E2B857; color: #000; font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 6px;">#@(slotIndex + 1)</span>
+                    <span style="color: #F4F4F6; font-size: 0.82rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@selectedItem.Title</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                    <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
+                                   Size="Size.Small"
+                                   Disabled="@(slotIndex == 0)"
+                                   Style="color: #94A3B8; padding: 4px;"
+                                   OnClick="@(() => MoveDraftShowcaseItem(slotIndex, -1))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
+                                   Size="Size.Small"
+                                   Disabled="@(slotIndex == _draftShowcaseIds.Count - 1)"
+                                   Style="color: #94A3B8; padding: 4px;"
+                                   OnClick="@(() => MoveDraftShowcaseItem(slotIndex, 1))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Close"
+                                   Size="Size.Small"
+                                   Style="color: #EF4444; padding: 4px;"
+                                   OnClick="@(() => ToggleDraftShowcaseItem(selectedItem.Id))" />
+                </div>
+            </div>
+            }
+        </div>
+        }
+
+        <div style="max-height: 270px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px;">
+            @foreach (var item in _vaultItems)
+            {
+            var pickedIndex = _draftShowcaseIds.IndexOf(item.Id);
+            var isPicked = pickedIndex >= 0;
+            var limitReached = !isPicked && _draftShowcaseIds.Count >= 3;
+
+            <div class="showcase-picker-row @(isPicked ? "selected" : "")"
+                 style="@(limitReached ? "opacity: 0.5;" : "cursor: pointer;")"
+                 @onclick="@(() => { if (!limitReached) ToggleDraftShowcaseItem(item.Id); })">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                    @if (!string.IsNullOrEmpty(item.ImageUrl))
+                    {
+                    <img src="@item.ImageUrl" alt="@item.Title" style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px; background: #05070C; flex-shrink: 0;" />
+                    }
+                    else
+                    {
+                    <div style="width: 40px; height: 40px; border-radius: 8px; background: #121214; border: 1px solid #2D2D34; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" Style="color: #475569;" />
+                    </div>
+                    }
+                    <div style="min-width: 0;">
+                        <div style="color: #F4F4F6; font-size: 0.84rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@item.Title</div>
+                        <div style="color: #10B981; font-size: 0.74rem; font-weight: 600;">
+                            @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
+                        </div>
+                    </div>
+                </div>
+
+                @if (isPicked)
+                {
+                <span style="background: rgba(226, 184, 87, 0.2); color: #E2B857; border: 1px solid #E2B857; font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; flex-shrink: 0;">
+                    Selected (#@(pickedIndex + 1))
+                </span>
+                }
+                else
+                {
+                <span style="color: #64748B; font-size: 0.72rem; font-weight: 600; flex-shrink: 0;">
+                    @(limitReached ? "Max 3" : "Select")
+                </span>
+                }
+            </div>
+            }
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #1E293B;">
+            <MudButton Variant="Variant.Text"
+                       OnClick="ResetShowcaseToAuto"
+                       Style="color: #94A3B8; text-transform: none; font-size: 0.78rem;">
+                Auto by value
+            </MudButton>
+
+            <div style="display: flex; gap: 8px;">
+                <MudButton Variant="Variant.Text"
+                           OnClick="CloseShowcaseCustomizer"
+                           Style="color: #94A3B8; text-transform: none; font-size: 0.78rem;">
+                    Cancel
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           OnClick="SaveShowcaseSelection"
+                           Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; font-size: 0.78rem;">
+                    Save Showcase
+                </MudButton>
+            </div>
+        </div>
+    </div>
+</div>
+}
 
 <!-- Enlarged Showcase Preview Modal -->
 @if (_selectedShowcaseItem is not null)
@@ -916,10 +1101,17 @@ public Guid UserId { get; set; }
 public string? ApprovalStatus { get; set; }
 }
 
+private sealed class SavedShowcaseState
+{
+public bool IsCustom { get; set; }
+public List<Guid> Ids { get; set; } = new();
+}
+
 [Parameter]
 public Guid? TargetUserId { get; set; }
 
 private const long MaxPhotoBytes = 5 * 1024 * 1024;
+private const int MaxShowcaseItems = 3;
 private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
 private static readonly TimeSpan ActivityTimeout = TimeSpan.FromSeconds(25);
 
@@ -930,7 +1122,12 @@ private Guid? _currentUserId;
 private Guid? _loadedTargetId;
 private ProfileData? _profile;
 private ProfileStats _stats = new();
+private List<ItemModel> _vaultItems = new();
 private List<ItemModel> _topItems = new();
+private bool _hasCustomShowcase;
+private List<Guid> _customShowcaseIds = new();
+private bool _isEditingShowcase;
+private List<Guid> _draftShowcaseIds = new();
 private ItemModel? _selectedShowcaseItem;
 private int _selectedShowcaseRank;
 private List<UserRatingModel> _userReviews = new();
@@ -1015,6 +1212,187 @@ _currentUserId = userGuid;
 return _currentUserId;
 }
 
+private static string ShowcaseStorageKey(Guid userId) => $"curiovault_showcase_{userId}";
+
+private static string ShowcaseFilePath(Guid userId) =>
+Path.Combine(FileSystem.AppDataDirectory, $"showcase_{userId}.json");
+
+private async Task<SavedShowcaseState> LoadSavedShowcaseStateAsync(Guid userId)
+{
+var key = ShowcaseStorageKey(userId);
+
+try
+{
+var json = await JS.InvokeAsync<string?>("localStorage.getItem", key);
+if (!string.IsNullOrWhiteSpace(json))
+{
+var parsed = System.Text.Json.JsonSerializer.Deserialize<SavedShowcaseState>(json);
+if (parsed != null)
+{
+parsed.Ids = (parsed.Ids ?? new List<Guid>())
+.Where(g => g != Guid.Empty)
+.Distinct()
+.Take(MaxShowcaseItems)
+.ToList();
+return parsed;
+}
+}
+}
+catch { }
+
+try
+{
+var path = ShowcaseFilePath(userId);
+if (File.Exists(path))
+{
+var json = await File.ReadAllTextAsync(path);
+var parsed = System.Text.Json.JsonSerializer.Deserialize<SavedShowcaseState>(json);
+if (parsed != null)
+{
+parsed.Ids = (parsed.Ids ?? new List<Guid>())
+.Where(g => g != Guid.Empty)
+.Distinct()
+.Take(MaxShowcaseItems)
+.ToList();
+return parsed;
+}
+}
+}
+catch { }
+
+return new SavedShowcaseState { IsCustom = false };
+}
+
+private async Task PersistShowcaseStateAsync(Guid userId, SavedShowcaseState state)
+{
+state.Ids = (state.Ids ?? new List<Guid>())
+.Where(g => g != Guid.Empty)
+.Distinct()
+.Take(MaxShowcaseItems)
+.ToList();
+
+var key = ShowcaseStorageKey(userId);
+var json = System.Text.Json.JsonSerializer.Serialize(state);
+
+try
+{
+if (!state.IsCustom)
+await JS.InvokeVoidAsync("localStorage.removeItem", key);
+else
+await JS.InvokeVoidAsync("localStorage.setItem", key, json);
+}
+catch { }
+
+try
+{
+var path = ShowcaseFilePath(userId);
+if (!state.IsCustom)
+{
+if (File.Exists(path)) File.Delete(path);
+}
+else
+{
+Directory.CreateDirectory(FileSystem.AppDataDirectory);
+await File.WriteAllTextAsync(path, json);
+}
+}
+catch { }
+}
+
+private static List<ItemModel> BuildShowcaseItems(List<ItemModel> items, bool isCustom, List<Guid> customIds)
+{
+if (items.Count == 0)
+return new List<ItemModel>();
+
+if (isCustom)
+{
+var byId = items.ToDictionary(i => i.Id);
+return customIds
+.Where(id => byId.ContainsKey(id))
+.Select(id => byId[id])
+.Take(MaxShowcaseItems)
+.ToList();
+}
+
+return items
+.OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
+.Take(MaxShowcaseItems)
+.ToList();
+}
+
+private void OpenShowcaseCustomizer()
+{
+if (!IsOwnProfile) return;
+
+_draftShowcaseIds = _hasCustomShowcase
+? _customShowcaseIds.Where(id => _vaultItems.Any(i => i.Id == id)).Take(MaxShowcaseItems).ToList()
+: _topItems.Take(MaxShowcaseItems).Select(i => i.Id).ToList();
+
+_isEditingShowcase = true;
+}
+
+private void CloseShowcaseCustomizer()
+{
+_isEditingShowcase = false;
+_draftShowcaseIds = new List<Guid>();
+}
+
+private void ToggleDraftShowcaseItem(Guid itemId)
+{
+var idx = _draftShowcaseIds.IndexOf(itemId);
+if (idx >= 0)
+{
+_draftShowcaseIds.RemoveAt(idx);
+}
+else if (_draftShowcaseIds.Count < MaxShowcaseItems)
+{
+_draftShowcaseIds.Add(itemId);
+}
+}
+
+private void MoveDraftShowcaseItem(int index, int delta)
+{
+var target = index + delta;
+if (index < 0 || index >= _draftShowcaseIds.Count || target < 0 || target >= _draftShowcaseIds.Count)
+return;
+
+var current = _draftShowcaseIds[index];
+_draftShowcaseIds.RemoveAt(index);
+_draftShowcaseIds.Insert(target, current);
+}
+
+private async Task ResetShowcaseToAuto()
+{
+if (!EffectiveUserId.HasValue) return;
+
+_hasCustomShowcase = false;
+_customShowcaseIds = new List<Guid>();
+await PersistShowcaseStateAsync(EffectiveUserId.Value, new SavedShowcaseState { IsCustom = false });
+_topItems = BuildShowcaseItems(_vaultItems, false, _customShowcaseIds);
+_isEditingShowcase = false;
+Snackbar.Add("Showcase reset to top-value items.", Severity.Info);
+StateHasChanged();
+}
+
+private async Task SaveShowcaseSelection()
+{
+if (!EffectiveUserId.HasValue) return;
+
+_hasCustomShowcase = true;
+_customShowcaseIds = _draftShowcaseIds.Take(MaxShowcaseItems).ToList();
+
+await PersistShowcaseStateAsync(EffectiveUserId.Value, new SavedShowcaseState
+{
+IsCustom = true,
+Ids = _customShowcaseIds
+});
+
+_topItems = BuildShowcaseItems(_vaultItems, true, _customShowcaseIds);
+_isEditingShowcase = false;
+Snackbar.Add("Showcase updated!", Severity.Success);
+StateHasChanged();
+}
+
 protected override async Task OnInitializedAsync()
 {
 Currency.CurrencyChanged += HandleCurrencyChanged;
@@ -1028,6 +1406,7 @@ return;
 
 _loadedTargetId = effectiveId;
 _isEditing = false;
+_isEditingShowcase = false;
 _activeTab = "Overview";
 _visibleReviews = 5;
 _visibleActivity = 10;
@@ -1084,7 +1463,10 @@ private async Task LoadAll()
 _isLoading = true;
 _profile = null;
 _stats = new ProfileStats();
+_vaultItems = new();
 _topItems = new();
+_hasCustomShowcase = false;
+_customShowcaseIds = new();
 _userReviews = new();
 _averageRating = 0.0;
 _totalReviews = 0;
@@ -1174,11 +1556,11 @@ _adminAuditLogsCount = allAudits.Count;
 catch { }
 }
 
-var items = itemsTask.Result ?? new List<ItemModel>();
-_topItems = items
-.OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
-.Take(3)
-.ToList();
+_vaultItems = itemsTask.Result ?? new List<ItemModel>();
+var savedShowcase = await LoadSavedShowcaseStateAsync(targetId.Value);
+_hasCustomShowcase = savedShowcase.IsCustom;
+_customShowcaseIds = savedShowcase.Ids;
+_topItems = BuildShowcaseItems(_vaultItems, _hasCustomShowcase, _customShowcaseIds);
 
 _userReviews = ratingsTask.Result.Models ?? new List<UserRatingModel>();
 _reviewerUsernames = (profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>())
