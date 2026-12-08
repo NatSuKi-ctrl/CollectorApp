@@ -10,7 +10,6 @@
 @implements IDisposable
 
 <style>
-    /* Unified Header Buttons: 40px height, consistent font, padding, and smooth styling */
     .wishlist-action-btn {
         height: 40px !important;
         min-height: 40px !important;
@@ -27,13 +26,11 @@
         box-sizing: border-box !important;
     }
 
-    /* Make the confirmation button red in delete/remove message boxes */
     .mud-message-box .mud-dialog-actions button:last-child {
         color: #EF4444 !important;
         font-weight: 700;
     }
 
-    /* Style MudBlazor form input required asterisks in red */
     .mud-input-label span,
     .required-red-asterisk .mud-input-label::after {
         color: #EF4444 !important;
@@ -535,8 +532,6 @@
     {
         _ = InvokeAsync(() =>
         {
-            // The active account may have changed: never keep another account's
-            // selected item, in-progress form data or picked images on screen.
             if (_selectedItem is not null && !WishlistStore.Items.Contains(_selectedItem))
                 CloseDetails();
 
@@ -600,7 +595,7 @@
         try
         {
             await Currency.RefreshExchangeRateAsync();
-            await Task.Delay(350); // brief pause so the spinner is visible
+            await Task.Delay(350);
         }
         catch (Exception ex)
         {
