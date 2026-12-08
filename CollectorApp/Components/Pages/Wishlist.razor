@@ -33,8 +33,14 @@
     }
 
     /* Style MudBlazor form input required asterisks in red */
-    .mud-input-label span {
+    .mud-input-label span,
+    .required-red-asterisk .mud-input-label::after {
         color: #EF4444 !important;
+    }
+
+    .required-red-asterisk .mud-input-label::after {
+        content: " *";
+        font-weight: 700;
     }
 </style>
 
@@ -64,7 +70,9 @@
                             <MudTextField T="string"
                                           @bind-Value="_newName"
                                           Label="Item name"
+                                          Class="required-red-asterisk"
                                           Required="true"
+                                          RequiredIndicator="false"
                                           RequiredError="Enter an item name."
                                           Variant="Variant.Outlined" />
                         </MudItem>
@@ -73,7 +81,9 @@
                             <MudNumericField T="decimal?"
                                              @bind-Value="_newPrice"
                                              Label="@PriceLabel"
+                                             Class="required-red-asterisk"
                                              Required="true"
+                                             RequiredIndicator="false"
                                              RequiredError="Enter a price."
                                              Min="0"
                                              Format="N2"

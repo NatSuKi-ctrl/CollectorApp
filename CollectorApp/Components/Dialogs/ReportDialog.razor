@@ -1,5 +1,13 @@
 @using MudBlazor
 
+<style>
+    .required-red-asterisk .mud-input-label::after {
+        content: " *";
+        color: #EF4444 !important;
+        font-weight: 700;
+    }
+</style>
+
 <MudDialog>
     <DialogContent>
         <MudText Typo="Typo.subtitle2" Style="color: #94A3B8; margin-bottom: 8px;">Reason for reporting this listing</MudText>
@@ -10,17 +18,45 @@
             <MudSelectItem Value="@("Duplicate Listing")">Duplicate Listing</MudSelectItem>
             <MudSelectItem Value="@("Other")">Other</MudSelectItem>
         </MudSelect>
+
+        @if (_reason == "Other")
+        {
+            <MudTextField T="string"
+                          @bind-Value="_customReason"
+                          Label="Specify reason "
+                          Placeholder="Describe why you are reporting this listing..."
+                          Required="true"
+                          RequiredIndicator="false"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Lines="3"
+                          MaxLength="250"
+                          Immediate="true"
+                          Class="custom-input mt-3 required-red-asterisk" />
+        }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" Style="color: #94A3B8;">Cancel</MudButton>
-        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="Submit" Disabled="@(string.IsNullOrWhiteSpace(_reason))">Submit Report</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="Submit" Disabled="@IsSubmitDisabled">Submit Report</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
     private string _reason = "Suspicious / Scam";
+    private string _customReason = string.Empty;
 
-    private void Submit() => MudDialog.Close(DialogResult.Ok(_reason));
+    private bool IsSubmitDisabled =>
+        string.IsNullOrWhiteSpace(_reason) || (_reason == "Other" && string.IsNullOrWhiteSpace(_customReason));
+
+    private void Submit()
+    {
+        var finalReason = _reason == "Other"
+            ? $"Other: {_customReason.Trim()}"
+            : _reason;
+
+        MudDialog.Close(DialogResult.Ok(finalReason));
+    }
+
     private void Cancel() => MudDialog.Cancel();
 }
