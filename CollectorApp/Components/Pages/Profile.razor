@@ -280,495 +280,498 @@
         <div style="display: flex; align-items: center; gap: 10px;">
             @if (!IsOwnProfile)
             {
-                <MudButton Variant="Variant.Outlined"
-                           StartIcon="@Icons.Material.Filled.ArrowBack"
-                           OnClick="@(() => Navigation.NavigateTo("/Marketplace"))"
-                           Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; font-weight: 600; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
-                    Marketplace
-                </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Filled.ArrowBack"
+                       OnClick="@(() => Navigation.NavigateTo("/Marketplace"))"
+                       Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; font-weight: 600; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
+                Marketplace
+            </MudButton>
             }
             <h1 class="vault-page-title">@(IsOwnProfile ? "PROFILE" : "COLLECTOR PROFILE")</h1>
         </div>
 
         @if (!_isEditing)
         {
-            <div class="vault-page-actions">
-                @if (_profile is not null && IsOwnProfile && string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
-                {
-                    <MudButton Variant="Variant.Outlined"
-                               StartIcon="@Icons.Material.Filled.Storefront"
-                               OnClick="HandleBecomeSeller"
-                               Disabled="@_isUpgradingRole"
-                               Style="border-color: #E2B857; color: #E2B857; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
-                        @(_isUpgradingRole ? "Upgrading..." : "Become a seller")
-                    </MudButton>
-                }
+        <div class="vault-page-actions">
+            @if (_profile is not null && IsOwnProfile && string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
+            {
+            <MudButton Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Filled.Storefront"
+                       OnClick="HandleBecomeSeller"
+                       Disabled="@_isUpgradingRole"
+                       Style="border-color: #E2B857; color: #E2B857; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
+                @(_isUpgradingRole ? "Upgrading..." : "Become a seller")
+            </MudButton>
+            }
 
-                @if (_profile is not null && IsOwnProfile)
-                {
-                    <MudButton Variant="Variant.Filled"
-                               StartIcon="@Icons.Material.Filled.Edit"
-                               OnClick="StartEdit"
-                               Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
-                        Edit profile
-                    </MudButton>
-                }
+            @if (_profile is not null && IsOwnProfile)
+            {
+            <MudButton Variant="Variant.Filled"
+                       StartIcon="@Icons.Material.Filled.Edit"
+                       OnClick="StartEdit"
+                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
+                Edit profile
+            </MudButton>
+            }
 
-                <RefreshButton Size="38" OnClick="RefreshProfileAsync" IsBusy="IsRefreshBusy" />
-            </div>
+            <RefreshButton Size="38" OnClick="RefreshProfileAsync" IsBusy="IsRefreshBusy" />
+        </div>
         }
     </div>
 
     <MudStack Spacing="4">
         @if (_isLoading)
         {
-            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4rem 1rem;">
-                <MudProgressCircular Indeterminate="true" Style="color: #E2B857;" />
-                <span style="color: #94A3B8; font-size: 0.78rem;">Loading profile...</span>
-            </div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4rem 1rem;">
+            <MudProgressCircular Indeterminate="true" Style="color: #E2B857;" />
+            <span style="color: #94A3B8; font-size: 0.78rem;">Loading profile...</span>
+        </div>
         }
         else if (_profile is null)
         {
-            <MudPaper Class="pa-6" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px; text-align: center;">
-                <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-size: 1rem; font-weight: 700;">
-                    @(IsOwnProfile ? "Couldn't load your profile" : "User profile not found")
-                </MudText>
-                <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">
-                    @(IsOwnProfile ? "Check your connection and try again." : "This collector's profile could not be loaded.")
-                </MudText>
-                <MudButton Variant="Variant.Outlined"
-                           OnClick="@(async () => { if (IsOwnProfile) await LoadAll(); else Navigation.NavigateTo("/Marketplace"); })"
-                           Style="border-color: #E2B857; color: #E2B857; text-transform: none; min-height: 40px;">
-                    @(IsOwnProfile ? "Try again" : "Back to Marketplace")
-                </MudButton>
-            </MudPaper>
+        <MudPaper Class="pa-6" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px; text-align: center;">
+            <MudText Typo="Typo.h6" Style="color: #F4F4F6; font-size: 1rem; font-weight: 700;">
+                @(IsOwnProfile ? "Couldn't load your profile" : "User profile not found")
+            </MudText>
+            <MudText Typo="Typo.body2" Style="color: #94A3B8; margin: 8px 0 16px;">
+                @(IsOwnProfile ? "Check your connection and try again." : "This collector's profile could not be loaded.")
+            </MudText>
+            <MudButton Variant="Variant.Outlined"
+                       OnClick="@(async () => { if (IsOwnProfile) await LoadAll(); else Navigation.NavigateTo("/Marketplace"); })"
+                       Style="border-color: #E2B857; color: #E2B857; text-transform: none; min-height: 40px;">
+                @(IsOwnProfile ? "Try again" : "Back to Marketplace")
+            </MudButton>
+        </MudPaper>
         }
         else
         {
-            <!-- Clean Profile Header Card -->
-            <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-                    <MudAvatar Style="width: 72px; height: 72px; font-size: 1.8rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857; flex-shrink: 0;">
-                        @if (!string.IsNullOrWhiteSpace(_profile.AvatarUrl))
-                        {
-                            <img src="@_profile.AvatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
-                        }
-                        else
-                        {
-                            @Initial
-                        }
-                    </MudAvatar>
+        <!-- Clean Profile Header Card -->
+        <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background: linear-gradient(180deg, #121214 0%, #17171B 100%); border: 1px solid #2D2D34; border-radius: 18px;">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
+                <MudAvatar Style="width: 72px; height: 72px; font-size: 1.8rem; font-weight: 700; background-color: #E2B857; color: #000000; border: 2px solid #E2B857; flex-shrink: 0;">
+                    @if (!string.IsNullOrWhiteSpace(_profile.AvatarUrl))
+                    {
+                    <img src="@_profile.AvatarUrl" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                    @Initial
+                    }
+                </MudAvatar>
 
-                    <MudStack Spacing="1" Style="min-width: 0; flex: 1 1 200px;">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                            <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.015em; overflow-wrap: anywhere;">@_profile.Username</MudText>
-                            <MudChip T="string" Size="Size.Small"
-                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #E2B857; font-weight: 700; font-size: 0.65rem;">
-                                @_profile.Role.ToUpperInvariant()
-                            </MudChip>
-                        </MudStack>
+                <MudStack Spacing="1" Style="min-width: 0; flex: 1 1 200px;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                        <MudText Typo="Typo.h5" Style="color: #F4F4F6; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.015em; overflow-wrap: anywhere;">@_profile.Username</MudText>
+                        <MudChip T="string" Size="Size.Small"
+                                 Style="background-color: #1e293b; color: #E2B857; border: 1px solid #E2B857; font-weight: 700; font-size: 0.65rem;">
+                            @_profile.Role.ToUpperInvariant()
+                        </MudChip>
+                    </MudStack>
 
-                        @if (IsOwnProfile && !string.IsNullOrWhiteSpace(_profile.Email))
+                    @if (IsOwnProfile && !string.IsNullOrWhiteSpace(_profile.Email))
+                    {
+                    <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.82rem; overflow-wrap: anywhere;">@_profile.Email</MudText>
+                    }
+
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="font-size: 0.8rem; color: #94A3B8;">
+                        @if (!string.IsNullOrWhiteSpace(_profile.Location))
                         {
-                            <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.82rem; overflow-wrap: anywhere;">@_profile.Email</MudText>
+                        <div style="display: flex; align-items: center; gap: 4px;">
+                            <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857; font-size: 14px;" />
+                            <span>@_profile.Location</span>
+                        </div>
                         }
-
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Style="font-size: 0.8rem; color: #94A3B8;">
-                            @if (!string.IsNullOrWhiteSpace(_profile.Location))
-                            {
-                                <div style="display: flex; align-items: center; gap: 4px;">
-                                    <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #E2B857; font-size: 14px;" />
-                                    <span>@_profile.Location</span>
-                                </div>
-                            }
-                            @if (!IsAdmin && _totalReviews > 0)
-                            {
-                                <div style="display: flex; align-items: center; gap: 4px; color: #E2B857; font-weight: 600;">
-                                    <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Style="font-size: 14px;" />
-                                    <span>@_averageRating.ToString("F1") (@_totalReviews)</span>
-                                </div>
-                            }
-                        </MudStack>
+                        @if (!IsAdmin && _totalReviews > 0)
+                        {
+                        <div style="display: flex; align-items: center; gap: 4px; color: #E2B857; font-weight: 600;">
+                            <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Style="font-size: 14px;" />
+                            <span>@_averageRating.ToString("F1") (@_totalReviews)</span>
+                        </div>
+                        }
                     </MudStack>
                 </MudStack>
+            </MudStack>
 
-                @if (!string.IsNullOrWhiteSpace(_profile.Bio))
-                {
-                    <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.84rem; margin-top: 12px; overflow-wrap: anywhere;">@_profile.Bio</MudText>
-                }
-
-                @if (_profile.FavoriteCategories.Count > 0)
-                {
-                    <MudStack Row="true" Spacing="1" Class="mt-3" Style="flex-wrap: wrap;">
-                        @foreach (var tag in _profile.FavoriteCategories)
-                        {
-                            <MudChip T="string" Size="Size.Small"
-                                     Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 500; font-size: 0.7rem;">
-                                @tag
-                            </MudChip>
-                        }
-                    </MudStack>
-                }
-            </MudPaper>
-
-            @if (IsAdmin)
+            @if (!string.IsNullOrWhiteSpace(_profile.Bio))
             {
-                <!-- Admin Platform Overview Stats & Quick Panel Access -->
-                <MudGrid Spacing="3">
-                    <MudItem xs="12" sm="6" md="3">
-                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                            <div class="vault-metric-label">System Users</div>
-                            <div class="vault-metric-value" style="color: #F4F4F6;">@_adminTotalUsers</div>
-                        </div>
-                    </MudItem>
-                    <MudItem xs="12" sm="6" md="3">
-                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                            <div class="vault-metric-label">Active Listings</div>
-                            <div class="vault-metric-value" style="color: #10B981;">@_adminActiveListings</div>
-                        </div>
-                    </MudItem>
-                    <MudItem xs="12" sm="6" md="3">
-                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                            <div class="vault-metric-label">Pending Requests</div>
-                            <div class="vault-metric-value" style="color: #E2B857;">@_adminPendingApprovals</div>
-                        </div>
-                    </MudItem>
-                    <MudItem xs="12" sm="6" md="3">
-                        <div class="metric-card" style="padding: 1.1rem 1.2rem;">
-                            <div class="vault-metric-label">Audit Logs</div>
-                            <div class="vault-metric-value" style="color: #38BDF8;">@_adminAuditLogsCount</div>
-                        </div>
-                    </MudItem>
-                </MudGrid>
+            <MudText Typo="Typo.body2" Style="color: #94A3B8; font-size: 0.84rem; margin-top: 12px; overflow-wrap: anywhere;">@_profile.Bio</MudText>
+            }
 
-                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 1.15rem 1.25rem; background: rgba(226, 184, 87, 0.08); border: 1px solid rgba(226, 184, 87, 0.35); border-radius: 16px;">
-                    <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-                        <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857; font-size: 26px; flex-shrink: 0;" />
-                        <div>
-                            <div style="color: #F4F4F6; font-size: 0.9rem; font-weight: 700;">System Administrator Clearance Active</div>
-                            <div style="color: #94A3B8; font-size: 0.78rem; margin-top: 2px;">Manage user roles, review flagged items, and oversee platform integrity.</div>
+            @if (_profile.FavoriteCategories.Count > 0)
+            {
+            <MudStack Row="true" Spacing="1" Class="mt-3" Style="flex-wrap: wrap;">
+                @foreach (var tag in _profile.FavoriteCategories)
+                {
+                <MudChip T="string" Size="Size.Small"
+                         Style="background-color: #1e293b; color: #E2B857; border: 1px solid #334155; font-weight: 500; font-size: 0.7rem;">
+                    @tag
+                </MudChip>
+                }
+            </MudStack>
+            }
+        </MudPaper>
+
+        @if (IsAdmin)
+        {
+        <!-- Admin Platform Overview Stats & Quick Panel Access -->
+        <MudGrid Spacing="3">
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">System Users</div>
+                    <div class="vault-metric-value" style="color: #F4F4F6;">@_adminTotalUsers</div>
+                </div>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Active Listings</div>
+                    <div class="vault-metric-value" style="color: #10B981;">@_adminActiveListings</div>
+                </div>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Pending Requests</div>
+                    <div class="vault-metric-value" style="color: #E2B857;">@_adminPendingApprovals</div>
+                </div>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <div class="metric-card" style="padding: 1.1rem 1.2rem;">
+                    <div class="vault-metric-label">Audit Logs</div>
+                    <div class="vault-metric-value" style="color: #38BDF8;">@_adminAuditLogsCount</div>
+                </div>
+            </MudItem>
+        </MudGrid>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 1.15rem 1.25rem; background: rgba(226, 184, 87, 0.08); border: 1px solid rgba(226, 184, 87, 0.35); border-radius: 16px;">
+            <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" Style="color: #E2B857; font-size: 26px; flex-shrink: 0;" />
+                <div>
+                    <div style="color: #F4F4F6; font-size: 0.9rem; font-weight: 700;">System Administrator Clearance Active</div>
+                    <div style="color: #94A3B8; font-size: 0.78rem; margin-top: 2px;">Manage user roles, review flagged items, and oversee platform integrity.</div>
+                </div>
+            </div>
+        </div>
+        }
+
+        <!-- Edit form (Own profile only) -->
+        @if (IsOwnProfile && _isEditing)
+        {
+        <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
+            <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 12px;">Edit Profile</MudText>
+            <MudForm @ref="_form">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
+                            <MudAvatar Style="width: 72px; height: 72px; font-size: 1.6rem; font-weight: 700; background-color: #E2B857; color: #000000; flex-shrink: 0;">
+                                @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
+                                {
+                                <img src="@EditAvatarSrc" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
+                                }
+                                else
+                                {
+                                @Initial
+                                }
+                            </MudAvatar>
+
+                            <MudButton Variant="Variant.Outlined"
+                                       StartIcon="@Icons.Material.Filled.Image"
+                                       OnClick="PickPhoto"
+                                       Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; min-height: 40px;">
+                                @(string.IsNullOrWhiteSpace(EditAvatarSrc) ? "Choose photo" : "Change photo")
+                            </MudButton>
+
+                            @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
+                            {
+                            <MudButton Variant="Variant.Text" OnClick="RemovePhoto" Style="color: #94A3B8; text-transform: none; min-height: 40px;">Remove</MudButton>
+                            }
+                        </MudStack>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="_editUsername" Label="Username"
+                                      Class="required-red-asterisk"
+                                      Required="true" RequiredIndicator="false" RequiredError="Enter a username."
+                                      MaxLength="50" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField T="string" @bind-Value="_editLocation" Label="Location"
+                                      HelperText="Shown on your marketplace listings."
+                                      MaxLength="100" Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudTextField T="string" @bind-Value="_editBio" Label="Bio"
+                                      Lines="3" MaxLength="300" Variant="Variant.Outlined" />
+                    </MudItem>
+
+                    @if (!IsAdmin)
+                    {
+                    <MudItem xs="12">
+                        <MudSelect T="string" Label="Favorite categories" MultiSelection="true"
+                                   @bind-SelectedValues="_editFavorites"
+                                   Variant="Variant.Outlined">
+                            @foreach (var category in _allCategories)
+                            {
+                            <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    }
+                </MudGrid>
+                <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
+                    <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none; min-height: 40px;">Cancel</MudButton>
+                    <MudButton Variant="Variant.Filled" OnClick="SaveProfile" Disabled="@_isSaving"
+                               Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; min-height: 40px;">
+                        @(_isSaving ? "Saving..." : "Save changes")
+                    </MudButton>
+                </MudStack>
+            </MudForm>
+        </MudPaper>
+        }
+
+        @if (!IsAdmin && !_isEditing)
+        {
+        <!-- Streamlined Navigation Tabs -->
+        <div class="profile-tabs">
+            <button type="button" class="profile-tab-btn @(_activeTab == "Overview" ? "active" : "")" @onclick="@(() => _activeTab = "Overview")">
+                Overview
+            </button>
+            <button type="button" class="profile-tab-btn @(_activeTab == "Reviews" ? "active" : "")" @onclick="@(() => _activeTab = "Reviews")">
+                Reviews (@_totalReviews)
+            </button>
+            @if (IsOwnProfile)
+            {
+            <button type="button" class="profile-tab-btn @(_activeTab == "Activity" ? "active" : "")" @onclick="@(() => _activeTab = "Activity")">
+                Activity
+            </button>
+            }
+        </div>
+
+        <!-- TAB 1: OVERVIEW -->
+        @if (_activeTab == "Overview")
+        {
+        <MudStack Spacing="4">
+            <MudGrid Spacing="3">
+                @foreach (var stat in Stats)
+                {
+                <MudItem xs="6" sm="6" md="3">
+                    <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+                        <div class="vault-metric-label">@stat.Label</div>
+                        <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@stat.Value</div>
+                    </MudPaper>
+                </MudItem>
+                }
+            </MudGrid>
+
+            @if (_topItems.Any())
+            {
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <MudIcon Icon="@Icons.Material.Filled.WorkspacePremium" Size="Size.Small" Style="color: #E2B857;" />
+                        <div class="vault-section-title" style="font-size: 0.82rem; font-weight: 700; color: #F4F4F6; text-transform: uppercase; letter-spacing: 0.06em;">
+                            Top Showcase Items
                         </div>
                     </div>
-                </div>
-            }
-
-            <!-- Edit form (Own profile only) -->
-            @if (IsOwnProfile && _isEditing)
-            {
-                <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #E2B857; border-radius: 16px;">
-                    <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 12px;">Edit Profile</MudText>
-                    <MudForm @ref="_form">
-                        <MudGrid Spacing="2">
-                            <MudItem xs="12">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Wrap="Wrap.Wrap">
-                                    <MudAvatar Style="width: 72px; height: 72px; font-size: 1.6rem; font-weight: 700; background-color: #E2B857; color: #000000; flex-shrink: 0;">
-                                        @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
-                                        {
-                                            <img src="@EditAvatarSrc" alt="Profile photo" style="width: 100%; height: 100%; object-fit: cover;" />
-                                        }
-                                        else
-                                        {
-                                            @Initial
-                                        }
-                                    </MudAvatar>
-
-                                    <MudButton Variant="Variant.Outlined"
-                                               StartIcon="@Icons.Material.Filled.Image"
-                                               OnClick="PickPhoto"
-                                               Style="border-color: #2D2D34; color: #F4F4F6; text-transform: none; min-height: 40px;">
-                                        @(string.IsNullOrWhiteSpace(EditAvatarSrc) ? "Choose photo" : "Change photo")
-                                    </MudButton>
-
-                                    @if (!string.IsNullOrWhiteSpace(EditAvatarSrc))
-                                    {
-                                        <MudButton Variant="Variant.Text" OnClick="RemovePhoto" Style="color: #94A3B8; text-transform: none; min-height: 40px;">Remove</MudButton>
-                                    }
-                                </MudStack>
-                            </MudItem>
-
-                            <MudItem xs="12" sm="6">
-                                <MudTextField T="string" @bind-Value="_editUsername" Label="Username"
-                                              Class="required-red-asterisk"
-                                              Required="true" RequiredIndicator="false" RequiredError="Enter a username."
-                                              MaxLength="50" Variant="Variant.Outlined" />
-                            </MudItem>
-                            <MudItem xs="12" sm="6">
-                                <MudTextField T="string" @bind-Value="_editLocation" Label="Location"
-                                              HelperText="Shown on your marketplace listings."
-                                              MaxLength="100" Variant="Variant.Outlined" />
-                            </MudItem>
-                            <MudItem xs="12">
-                                <MudTextField T="string" @bind-Value="_editBio" Label="Bio"
-                                              Lines="3" MaxLength="300" Variant="Variant.Outlined" />
-                            </MudItem>
-
-                            @if (!IsAdmin)
-                            {
-                                <MudItem xs="12">
-                                    <MudSelect T="string" Label="Favorite categories" MultiSelection="true"
-                                               @bind-SelectedValues="_editFavorites"
-                                               Variant="Variant.Outlined">
-                                        @foreach (var category in _allCategories)
-                                        {
-                                            <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
-                                        }
-                                    </MudSelect>
-                                </MudItem>
-                            }
-                        </MudGrid>
-                        <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2" Class="mt-4">
-                            <MudButton Variant="Variant.Text" OnClick="CancelEdit" Style="color: #94A3B8; text-transform: none; min-height: 40px;">Cancel</MudButton>
-                            <MudButton Variant="Variant.Filled" OnClick="SaveProfile" Disabled="@_isSaving"
-                                       Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; min-height: 40px;">
-                                @(_isSaving ? "Saving..." : "Save changes")
-                            </MudButton>
-                        </MudStack>
-                    </MudForm>
-                </MudPaper>
-            }
-
-            @if (!IsAdmin && !_isEditing)
-            {
-                <!-- Streamlined Navigation Tabs -->
-                <div class="profile-tabs">
-                    <button type="button" class="profile-tab-btn @(_activeTab == "Overview" ? "active" : "")" @onclick="@(() => _activeTab = "Overview")">
-                        Overview
-                    </button>
-                    <button type="button" class="profile-tab-btn @(_activeTab == "Reviews" ? "active" : "")" @onclick="@(() => _activeTab = "Reviews")">
-                        Reviews (@_totalReviews)
-                    </button>
-                    <button type="button" class="profile-tab-btn @(_activeTab == "Activity" ? "active" : "")" @onclick="@(() => _activeTab = "Activity")">
-                        Activity
-                    </button>
+                    <span style="font-size: 0.72rem; color: #64748B;">Click an item to enlarge</span>
                 </div>
 
-                <!-- TAB 1: OVERVIEW -->
-                @if (_activeTab == "Overview")
-                {
-                    <MudStack Spacing="4">
-                        <MudGrid Spacing="3">
-                            @foreach (var stat in Stats)
-                            {
-                                <MudItem xs="6" sm="6" md="3">
-                                    <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                                        <div class="vault-metric-label">@stat.Label</div>
-                                        <div class="vault-metric-value" style="color: #E2B857; overflow-wrap: anywhere;">@stat.Value</div>
-                                    </MudPaper>
-                                </MudItem>
-                            }
-                        </MudGrid>
+                <MudGrid Spacing="3">
+                    @for (int i = 0; i < _topItems.Count; i++)
+                    {
+                    var item = _topItems[i];
+                    var rank = i + 1;
 
-                        @if (_topItems.Any())
-                        {
-                            <div style="display: flex; flex-direction: column; gap: 12px;">
-                                <div style="display: flex; align-items: center; justify-content: space-between;">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <MudIcon Icon="@Icons.Material.Filled.WorkspacePremium" Size="Size.Small" Style="color: #E2B857;" />
-                                        <div class="vault-section-title" style="font-size: 0.82rem; font-weight: 700; color: #F4F4F6; text-transform: uppercase; letter-spacing: 0.06em;">
-                                            Top Showcase Items
-                                        </div>
-                                    </div>
-                                    <span style="font-size: 0.72rem; color: #64748B;">Click an item to enlarge</span>
+                    <MudItem xs="12" sm="4">
+                        <div class="showcase-card" @onclick="@(() => OpenShowcasePreview(item, rank))">
+                            <div class="showcase-media">
+                                <span class="showcase-rank">#@rank</span>
+
+                                @if (!string.IsNullOrWhiteSpace(item.Category))
+                                {
+                                <span class="showcase-cat">@item.Category</span>
+                                }
+
+                                @if (!string.IsNullOrEmpty(item.ImageUrl))
+                                {
+                                <img src="@item.ImageUrl" alt="@item.Title" />
+                                }
+                                else
+                                {
+                                <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #475569;" />
+                                }
+                            </div>
+
+                            <div class="showcase-body">
+                                <div style="color: #F4F4F6; font-size: 0.96rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;">
+                                    @item.Title
                                 </div>
 
-                                <MudGrid Spacing="3">
-                                    @for (int i = 0; i < _topItems.Count; i++)
-                                    {
-                                        var item = _topItems[i];
-                                        var rank = i + 1;
-
-                                        <MudItem xs="12" sm="4">
-                                            <div class="showcase-card" @onclick="@(() => OpenShowcasePreview(item, rank))">
-                                                <div class="showcase-media">
-                                                    <span class="showcase-rank">#@rank</span>
-
-                                                    @if (!string.IsNullOrWhiteSpace(item.Category))
-                                                    {
-                                                        <span class="showcase-cat">@item.Category</span>
-                                                    }
-
-                                                    @if (!string.IsNullOrEmpty(item.ImageUrl))
-                                                    {
-                                                        <img src="@item.ImageUrl" alt="@item.Title" />
-                                                    }
-                                                    else
-                                                    {
-                                                        <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Large" Style="color: #475569;" />
-                                                    }
-                                                </div>
-
-                                                <div class="showcase-body">
-                                                    <div style="color: #F4F4F6; font-size: 0.96rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;">
-                                                        @item.Title
-                                                    </div>
-
-                                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px;">
-                                                        <span style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Est. Value</span>
-                                                        <span style="color: #10B981; font-size: 0.92rem; font-weight: 800;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 2px;">
+                                    <span style="font-size: 0.7rem; color: #64748B; text-transform: uppercase; font-weight: 600;">Est. Value</span>
+                                    <span style="color: #10B981; font-size: 0.92rem; font-weight: 800;">
                                                             @(item.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(item.EstimatedMarketPrice.Value) : "Pending")
                                                         </span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </MudItem>
-                                    }
-                                </MudGrid>
-                            </div>
-                        }
-                    </MudStack>
-                }
-
-                <!-- TAB 2: REVIEWS -->
-                @if (_activeTab == "Reviews")
-                {
-                    <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px;">
-                        @if (!_userReviews.Any())
-                        {
-                            <div style="text-align: center; padding: 2rem 1rem; color: #64748B; font-size: 0.84rem;">
-                                @(IsOwnProfile
-                                    ? "No reviews yet. Complete trades in the Marketplace to receive ratings from other collectors!"
-                                    : "No reviews yet for this collector.")
-                            </div>
-                        }
-                        else
-                        {
-                            var visibleReviews = _userReviews.Take(_visibleReviews).ToList();
-
-                            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                                @foreach (var review in visibleReviews)
-                                {
-                                    var reviewerName = _reviewerUsernames.GetValueOrDefault(review.ReviewerId, "Collector");
-
-                                    <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 12px 16px;">
-                                        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
-                                            <div style="display: flex; align-items: center; gap: 8px;">
-                                                <span style="font-size: 0.8rem; font-weight: 700; color: #E2B857;">@@@reviewerName</span>
-                                                <MudRating ReadOnly="true" SelectedValue="@review.Rating" Size="Size.Small" Color="Color.Warning" />
-                                            </div>
-                                            <span style="font-size: 0.7rem; color: #64748B;">@review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
-                                        </div>
-
-                                        @if (!string.IsNullOrWhiteSpace(review.Comment))
-                                        {
-                                            <p style="font-size: 0.82rem; color: #F4F4F6; margin: 0; line-height: 1.45; overflow-wrap: anywhere;">
-                                                "@review.Comment"
-                                            </p>
-                                        }
-                                        else
-                                        {
-                                            <p style="font-size: 0.78rem; color: #64748B; font-style: italic; margin: 0;">
-                                                No comment provided.
-                                            </p>
-                                        }
-                                    </div>
-                                }
-                            </div>
-
-                            @if (_userReviews.Count > _visibleReviews)
-                            {
-                                <div style="display: flex; justify-content: center; padding-top: 12px; margin-top: 8px; border-top: 1px solid #1E293B;">
-                                    <MudButton Variant="Variant.Outlined"
-                                               OnClick="ShowMoreReviews"
-                                               Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
-                                        Show more reviews (@(_userReviews.Count - _visibleReviews))
-                                    </MudButton>
                                 </div>
-                            }
-                        }
-                    </MudPaper>
-                }
-
-                <!-- TAB 3: ACTIVITY -->
-                @if (_activeTab == "Activity")
-                {
-                    <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                        <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 12px;">Recent Activity</MudText>
-
-                        @if (_isLoadingActivity && _activity.Count == 0)
-                        {
-                            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2rem 0;">
-                                <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
-                                <span style="color: #94A3B8; font-size: 0.78rem;">Loading activity...</span>
                             </div>
-                        }
-                        else
-                        {
-                            var filtered = _activity;
-                            var visible = filtered.Take(_visibleActivity).ToList();
+                        </div>
+                    </MudItem>
+                    }
+                </MudGrid>
+            </div>
+            }
+        </MudStack>
+        }
 
-                            if (filtered.Count == 0)
-                            {
-                                <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
-                                    @(IsOwnProfile
-                                        ? "Nothing yet. Add an item in your Portfolio to see it here."
-                                        : "No recent public activity for this collector.")
-                                </MudText>
-                            }
-                            else
-                            {
-                                @foreach (var group in visible.GroupBy(e => DayLabel(e.When)))
-                                {
-                                    <div class="activity-day" style="font-size: 0.68rem; font-weight: 700; color: #64748B; text-transform: uppercase; margin: 12px 0 4px;">@group.Key</div>
+        <!-- TAB 2: REVIEWS -->
+        @if (_activeTab == "Reviews")
+        {
+        <MudPaper Class="pa-4 pa-sm-5" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 18px;">
+            @if (!_userReviews.Any())
+            {
+            <div style="text-align: center; padding: 2rem 1rem; color: #64748B; font-size: 0.84rem;">
+                @(IsOwnProfile
+                ? "No reviews yet. Complete trades in the Marketplace to receive ratings from other collectors!"
+                : "No reviews yet for this collector.")
+            </div>
+            }
+            else
+            {
+            var visibleReviews = _userReviews.Take(_visibleReviews).ToList();
 
-                                    @foreach (var entry in group)
-                                    {
-                                        var color = KindColor(entry.Kind);
-                                        var subLine = SubLine(entry);
+            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                @foreach (var review in visibleReviews)
+                {
+                var reviewerName = _reviewerUsernames.GetValueOrDefault(review.ReviewerId, "Collector");
 
-                                        <div class="activity-row">
-                                            <div class="activity-thumb">
-                                                @if (!string.IsNullOrWhiteSpace(entry.ImageUrl))
-                                                {
-                                                    <img src="@entry.ImageUrl" alt="" />
-                                                }
-                                                else
-                                                {
-                                                    <div class="tile">
-                                                        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Style="color: #475569;" />
-                                                    </div>
-                                                }
+                <div style="background: #0B0F19; border: 1px solid #1E293B; border-radius: 12px; padding: 12px 16px;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 0.8rem; font-weight: 700; color: #E2B857;">@@@reviewerName</span>
+                            <MudRating ReadOnly="true" SelectedValue="@review.Rating" Size="Size.Small" Color="Color.Warning" />
+                        </div>
+                        <span style="font-size: 0.7rem; color: #64748B;">@review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
+                    </div>
 
-                                                <span class="activity-kind" style="@($"background: {color};")">
+                    @if (!string.IsNullOrWhiteSpace(review.Comment))
+                    {
+                    <p style="font-size: 0.82rem; color: #F4F4F6; margin: 0; line-height: 1.45; overflow-wrap: anywhere;">
+                        "@review.Comment"
+                    </p>
+                    }
+                    else
+                    {
+                    <p style="font-size: 0.78rem; color: #64748B; font-style: italic; margin: 0;">
+                        No comment provided.
+                    </p>
+                    }
+                </div>
+                }
+            </div>
+
+            @if (_userReviews.Count > _visibleReviews)
+            {
+            <div style="display: flex; justify-content: center; padding-top: 12px; margin-top: 8px; border-top: 1px solid #1E293B;">
+                <MudButton Variant="Variant.Outlined"
+                           OnClick="ShowMoreReviews"
+                           Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
+                    Show more reviews (@(_userReviews.Count - _visibleReviews))
+                </MudButton>
+            </div>
+            }
+            }
+        </MudPaper>
+        }
+
+        <!-- TAB 3: ACTIVITY -->
+        @if (_activeTab == "Activity" && IsOwnProfile)
+        {
+        <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
+            <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 12px;">Recent Activity</MudText>
+
+            @if (_isLoadingActivity && _activity.Count == 0)
+            {
+            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2rem 0;">
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Style="color: #E2B857;" />
+                <span style="color: #94A3B8; font-size: 0.78rem;">Loading activity...</span>
+            </div>
+            }
+            else
+            {
+            var filtered = _activity;
+            var visible = filtered.Take(_visibleActivity).ToList();
+
+            if (filtered.Count == 0)
+            {
+            <MudText Typo="Typo.body2" Style="color: #64748B; padding-top: 12px;">
+                @(IsOwnProfile
+                ? "Nothing yet. Add an item in your Portfolio to see it here."
+                : "No recent public activity for this collector.")
+            </MudText>
+            }
+            else
+            {
+            @foreach (var group in visible.GroupBy(e => DayLabel(e.When)))
+            {
+            <div class="activity-day" style="font-size: 0.68rem; font-weight: 700; color: #64748B; text-transform: uppercase; margin: 12px 0 4px;">@group.Key</div>
+
+            @foreach (var entry in group)
+            {
+            var color = KindColor(entry.Kind);
+            var subLine = SubLine(entry);
+
+            <div class="activity-row">
+                <div class="activity-thumb">
+                    @if (!string.IsNullOrWhiteSpace(entry.ImageUrl))
+                    {
+                    <img src="@entry.ImageUrl" alt="" />
+                    }
+                    else
+                    {
+                    <div class="tile">
+                        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Style="color: #475569;" />
+                    </div>
+                    }
+
+                    <span class="activity-kind" style="@($"background: {color};")">
                                                     <MudIcon Icon="@KindIcon(entry.Kind)" Style="font-size: 11px; color: #000000;" />
                                                 </span>
-                                            </div>
+                </div>
 
-                                            <div class="activity-main">
-                                                <div class="activity-headline">@Headline(entry)</div>
+                <div class="activity-main">
+                    <div class="activity-headline">@Headline(entry)</div>
 
-                                                @if (!string.IsNullOrWhiteSpace(subLine))
-                                                {
-                                                    <div class="activity-sub">@subLine</div>
-                                                }
-                                            </div>
+                    @if (!string.IsNullOrWhiteSpace(subLine))
+                    {
+                    <div class="activity-sub">@subLine</div>
+                    }
+                </div>
 
-                                            <div class="activity-side">
-                                                <span class="activity-time">@TimeAgo(entry.When)</span>
+                <div class="activity-side">
+                    <span class="activity-time">@TimeAgo(entry.When)</span>
 
-                                                @if (entry.Kind == ActivityKind.Trade)
-                                                {
-                                                    <span style="@TradeBadgeStyle(entry.TradeStatus)">@TradeStatusLabel(entry.TradeStatus)</span>
-                                                }
-                                            </div>
-                                        </div>
-                                    }
-                                }
-
-                                @if (filtered.Count > _visibleActivity)
-                                {
-                                    <div style="display: flex; justify-content: center; padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 4px;">
-                                        <MudButton Variant="Variant.Outlined"
-                                                   OnClick="ShowMore"
-                                                   Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
-                                            Show more (@(filtered.Count - _visibleActivity))
-                                        </MudButton>
-                                    </div>
-                                }
-                            }
-                        }
-                    </MudPaper>
-                }
+                    @if (entry.Kind == ActivityKind.Trade)
+                    {
+                    <span style="@TradeBadgeStyle(entry.TradeStatus)">@TradeStatusLabel(entry.TradeStatus)</span>
+                    }
+                </div>
+            </div>
             }
+            }
+
+            @if (filtered.Count > _visibleActivity)
+            {
+            <div style="display: flex; justify-content: center; padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 4px;">
+                <MudButton Variant="Variant.Outlined"
+                           OnClick="ShowMore"
+                           Style="border-color: #2D2D34; color: #E2B857; text-transform: none; min-height: 38px; font-size: 0.78rem;">
+                    Show more (@(filtered.Count - _visibleActivity))
+                </MudButton>
+            </div>
+            }
+            }
+            }
+        </MudPaper>
+        }
+        }
         }
     </MudStack>
 </div>
@@ -776,818 +779,758 @@
 <!-- Enlarged Showcase Preview Modal -->
 @if (_selectedShowcaseItem is not null)
 {
-    <div class="showcase-modal-backdrop" @onclick="CloseShowcasePreview">
-        <div class="showcase-modal-card" @onclick:stopPropagation="true">
-            <div class="showcase-modal-media">
-                <span class="showcase-rank">#@_selectedShowcaseRank</span>
+<div class="showcase-modal-backdrop" @onclick="CloseShowcasePreview">
+    <div class="showcase-modal-card" @onclick:stopPropagation="true">
+        <div class="showcase-modal-media">
+            <span class="showcase-rank">#@_selectedShowcaseRank</span>
 
-                @if (!string.IsNullOrWhiteSpace(_selectedShowcaseItem.Category))
-                {
-                    <span class="showcase-cat" style="right: 52px;">@_selectedShowcaseItem.Category</span>
-                }
+            @if (!string.IsNullOrWhiteSpace(_selectedShowcaseItem.Category))
+            {
+            <span class="showcase-cat" style="right: 52px;">@_selectedShowcaseItem.Category</span>
+            }
 
-                <button type="button"
-                        @onclick="CloseShowcasePreview"
-                        title="Close preview"
-                        style="position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; background: rgba(18, 18, 20, 0.9); border: 1px solid #2D2D34; color: #F4F4F6; display: flex; align-items: center; justify-content: center; cursor: pointer;">
-                    <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
-                </button>
+            <button type="button"
+                    @onclick="CloseShowcasePreview"
+                    title="Close preview"
+                    style="position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; background: rgba(18, 18, 20, 0.9); border: 1px solid #2D2D34; color: #F4F4F6; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+            </button>
 
-                @if (!string.IsNullOrEmpty(_selectedShowcaseItem.ImageUrl))
-                {
-                    <img src="@_selectedShowcaseItem.ImageUrl" alt="@_selectedShowcaseItem.Title" />
-                }
-                else
-                {
-                    <MudIcon Icon="@Icons.Material.Outlined.Image" Style="font-size: 56px; color: #475569;" />
-                }
+            @if (!string.IsNullOrEmpty(_selectedShowcaseItem.ImageUrl))
+            {
+            <img src="@_selectedShowcaseItem.ImageUrl" alt="@_selectedShowcaseItem.Title" />
+            }
+            else
+            {
+            <MudIcon Icon="@Icons.Material.Outlined.Image" Style="font-size: 56px; color: #475569;" />
+            }
+        </div>
+
+        <div style="padding: 20px;">
+            <div style="color: #F4F4F6; font-size: 1.2rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere;">
+                @_selectedShowcaseItem.Title
             </div>
 
-            <div style="padding: 20px;">
-                <div style="color: #F4F4F6; font-size: 1.2rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere;">
-                    @_selectedShowcaseItem.Title
-                </div>
+            @if (!string.IsNullOrWhiteSpace(_selectedShowcaseItem.Description))
+            {
+            <p style="color: #94A3B8; font-size: 0.85rem; margin: 10px 0 0; line-height: 1.5; overflow-wrap: anywhere;">
+                @_selectedShowcaseItem.Description
+            </p>
+            }
 
-                @if (!string.IsNullOrWhiteSpace(_selectedShowcaseItem.Description))
-                {
-                    <p style="color: #94A3B8; font-size: 0.85rem; margin: 10px 0 0; line-height: 1.5; overflow-wrap: anywhere;">
-                        @_selectedShowcaseItem.Description
-                    </p>
-                }
-
-                <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #1E293B; justify-content: space-between; align-items: center;">
-                    <div>
-                        <div style="font-size: 0.68rem; color: #64748B; text-transform: uppercase; font-weight: 700;">Est. Market Value</div>
-                        <div style="color: #10B981; font-size: 1.15rem; font-weight: 800;">
-                            @(_selectedShowcaseItem.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(_selectedShowcaseItem.EstimatedMarketPrice.Value) : "Pending")
-                        </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #1E293B; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="font-size: 0.68rem; color: #64748B; text-transform: uppercase; font-weight: 700;">Est. Market Value</div>
+                    <div style="color: #10B981; font-size: 1.15rem; font-weight: 800;">
+                        @(_selectedShowcaseItem.EstimatedMarketPrice.HasValue ? Currency.FormatUsd(_selectedShowcaseItem.EstimatedMarketPrice.Value) : "Pending")
                     </div>
-
-                    @if (_selectedShowcaseItem.PurchasePrice.HasValue)
-                    {
-                        <div style="text-align: right;">
-                            <div style="font-size: 0.68rem; color: #64748B; text-transform: uppercase; font-weight: 700;">Purchase Price</div>
-                            <div style="color: #E2B857; font-size: 0.98rem; font-weight: 700;">
-                                @Currency.FormatUsd(_selectedShowcaseItem.PurchasePrice.Value)
-                            </div>
-                        </div>
-                    }
                 </div>
+
+                @if (_selectedShowcaseItem.PurchasePrice.HasValue)
+                {
+                <div style="text-align: right;">
+                    <div style="font-size: 0.68rem; color: #64748B; text-transform: uppercase; font-weight: 700;">Purchase Price</div>
+                    <div style="color: #E2B857; font-size: 0.98rem; font-weight: 700;">
+                        @Currency.FormatUsd(_selectedShowcaseItem.PurchasePrice.Value)
+                    </div>
+                </div>
+                }
             </div>
         </div>
     </div>
+</div>
 }
 
 @code {
-    [Table("user_ratings")]
-    public sealed class UserRatingModel : BaseModel
-    {
-        [PrimaryKey("id", false)]
-        [Column("id")]
-        public Guid Id { get; set; }
-
-        [Column("trade_id")]
-        public Guid TradeId { get; set; }
-
-        [Column("reviewer_id")]
-        public Guid ReviewerId { get; set; }
-
-        [Column("target_user_id")]
-        public Guid TargetUserId { get; set; }
-
-        [Column("rating")]
-        public int Rating { get; set; }
-
-        [Column("comment")]
-        public string? Comment { get; set; }
-
-        [Column("created_at")]
-        public DateTimeOffset CreatedAt { get; set; }
-    }
-
-    [Table("public_profiles")]
-    public sealed class PublicReviewerProfileModel : BaseModel
-    {
-        [PrimaryKey("user_id", false)]
-        [Column("user_id")]
-        public Guid UserId { get; set; }
-
-        [Column("username")]
-        public string Username { get; set; } = string.Empty;
-
-        [Column("location")]
-        public string? Location { get; set; }
-
-        [Column("role")]
-        public string Role { get; set; } = "buyer";
-    }
-
-    [Table("trades")]
-    public sealed class PublicTradeRecordModel : BaseModel
-    {
-        [PrimaryKey("id", false)]
-        [Column("id")]
-        public Guid Id { get; set; }
-
-        [Column("proposer_id")]
-        public Guid ProposerId { get; set; }
-
-        [Column("receiver_id")]
-        public Guid ReceiverId { get; set; }
-
-        [Column("target_item_id")]
-        public Guid? TargetItemId { get; set; }
-
-        [Column("cash_offer_amount")]
-        public decimal? CashOfferAmount { get; set; }
-
-        [Column("status")]
-        public string? Status { get; set; }
-
-        [Column("created_at")]
-        public DateTimeOffset CreatedAt { get; set; }
-    }
-
-    [Table("admin_audit_logs")]
-    public sealed class ProfileAuditLogModel : BaseModel
-    {
-        [PrimaryKey("id", false)]
-        [Column("id")]
-        public Guid Id { get; set; }
-    }
-
-    [Table("profiles")]
-    public sealed class ProfileAdminOverviewRow : BaseModel
-    {
-        [PrimaryKey("user_id", false)]
-        [Column("user_id")]
-        public Guid UserId { get; set; }
-
-        [Column("approval_status")]
-        public string? ApprovalStatus { get; set; }
-    }
-
-    [Parameter]
-    public Guid? TargetUserId { get; set; }
-
-    private const long MaxPhotoBytes = 5 * 1024 * 1024;
-    private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
-    private static readonly TimeSpan ActivityTimeout = TimeSpan.FromSeconds(25);
-
-    private static readonly string[] _allCategories =
-        { "Toys", "Figures", "Plushies", "Cards", "Video Games", "Comics", "Other" };
-
-    private Guid? _currentUserId;
-    private Guid? _loadedTargetId;
-    private ProfileData? _profile;
-    private ProfileStats _stats = new();
-    private List<ItemModel> _topItems = new();
-    private ItemModel? _selectedShowcaseItem;
-    private int _selectedShowcaseRank;
-    private List<UserRatingModel> _userReviews = new();
-    private Dictionary<Guid, string> _reviewerUsernames = new();
-    private double _averageRating = 0.0;
-    private int _totalReviews = 0;
-    private int _visibleReviews = 5;
-    private bool _isLoading = true;
-    private bool _isEditing;
-    private bool _isSaving;
-    private bool _isUpgradingRole;
-    private bool _disposed;
-    private MudForm? _form;
-
-    // Admin Overview Stats
-    private int _adminTotalUsers = 0;
-    private int _adminActiveListings = 0;
-    private int _adminPendingApprovals = 0;
-    private int _adminAuditLogsCount = 0;
-
-    // Tabs
-    private string _activeTab = "Overview";
-
-    // Activity feed
-    private List<ActivityEntry> _activity = new();
-    private bool _isLoadingActivity = true;
-    private int _visibleActivity = 10;
-
-    private string _editUsername = string.Empty;
-    private string _editLocation = string.Empty;
-    private string _editBio = string.Empty;
-    private IReadOnlyCollection<string> _editFavorites = new HashSet<string>();
-
-    private byte[]? _pickedBytes;
-    private string? _pickedExtension;
-    private string? _pickedPreview;
-    private bool _removePhoto;
-
-    private bool IsOwnProfile
-    {
-        get
-        {
-            if (!TargetUserId.HasValue) return true;
-            var uid = GetCurrentUserId();
-            return uid.HasValue && TargetUserId.Value == uid.Value;
-        }
-    }
-
-    private Guid? EffectiveUserId => IsOwnProfile ? GetCurrentUserId() : TargetUserId;
-
-    private bool IsAdmin => string.Equals(_profile?.Role, "admin", StringComparison.OrdinalIgnoreCase);
-
-    private string Initial =>
-        string.IsNullOrWhiteSpace(_profile?.Username) ? "C" : _profile!.Username[0].ToString().ToUpperInvariant();
-
-    private string? EditAvatarSrc =>
-        _pickedPreview ?? (_removePhoto ? null : _profile?.AvatarUrl);
-
-    private IEnumerable<(string Label, string Value)> Stats => IsOwnProfile
-        ? new[]
-        {
-            ("Items in vault", _stats.ItemCount.ToString()),
-            ("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
-            ("Listed on marketplace", _stats.ListedCount.ToString()),
-            ("Wishlist", WishlistStore.Items.Count.ToString())
-        }
-        : new[]
-        {
-            ("Items in vault", _stats.ItemCount.ToString()),
-            ("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
-            ("Listed on marketplace", _stats.ListedCount.ToString()),
-            ("Rating", _totalReviews > 0 ? $"{_averageRating:F1} / 5" : "No ratings")
-        };
-
-    private Guid? GetCurrentUserId()
-    {
-        var user = SupabaseClient.Auth.CurrentUser;
-        if (user != null && Guid.TryParse(user.Id, out var userGuid))
-        {
-            _currentUserId = userGuid;
-        }
-        return _currentUserId;
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        Currency.CurrencyChanged += HandleCurrencyChanged;
-    }
-
-    protected override async Task OnParametersSetAsync()
-    {
-        var effectiveId = EffectiveUserId;
-        if (effectiveId == _loadedTargetId && _profile != null)
-            return;
-
-        _loadedTargetId = effectiveId;
-        _isEditing = false;
-        _activeTab = "Overview";
-        _visibleReviews = 5;
-        _visibleActivity = 10;
-
-        await LoadAll();
-
-        if (!IsAdmin && EffectiveUserId.HasValue)
-            _ = LoadActivityAsync();
-    }
-
-    private void HandleCurrencyChanged()
-    {
-        _ = InvokeAsync(StateHasChanged);
-    }
-
-    public void Dispose()
-    {
-        _disposed = true;
-        Currency.CurrencyChanged -= HandleCurrencyChanged;
-    }
-
-    private void OpenShowcasePreview(ItemModel item, int rank)
-    {
-        _selectedShowcaseItem = item;
-        _selectedShowcaseRank = rank;
-    }
-
-    private void CloseShowcasePreview()
-    {
-        _selectedShowcaseItem = null;
-        _selectedShowcaseRank = 0;
-    }
-
-    private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
-    {
-        using var cts = new CancellationTokenSource(timeout);
-        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
-        if (completed != task)
-            throw new TimeoutException("Request timed out.");
-        return await task;
-    }
-
-    private static async Task WithTimeoutAsync(Task task, TimeSpan timeout)
-    {
-        using var cts = new CancellationTokenSource(timeout);
-        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
-        if (completed != task)
-            throw new TimeoutException("Request timed out.");
-        await task;
-    }
-
-    private async Task LoadAll()
-    {
-        _isLoading = true;
-        _profile = null;
-        _stats = new ProfileStats();
-        _topItems = new();
-        _userReviews = new();
-        _averageRating = 0.0;
-        _totalReviews = 0;
-
-        try
-        {
-            var targetId = EffectiveUserId;
-            if (!targetId.HasValue)
-                return;
-
-            var itemsTask = PortfolioService.GetUserItemsAsync(targetId.Value);
-            var ratingsTask = SupabaseClient.From<UserRatingModel>()
-                .Where(r => r.TargetUserId == targetId.Value)
-                .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
-                .Get();
-            var profilesTask = SupabaseClient.From<PublicReviewerProfileModel>().Get();
-
-            if (IsOwnProfile)
-            {
-                var profileTask = ProfileService.GetMyProfileAsync();
-                var statsTask = ProfileService.GetMyStatsAsync();
-
-                await WithTimeoutAsync(Task.WhenAll(profileTask, statsTask, itemsTask, ratingsTask, profilesTask), OperationTimeout);
-
-                _profile = profileTask.Result;
-                _stats = statsTask.Result ?? new ProfileStats();
-            }
-            else
-            {
-                await WithTimeoutAsync(Task.WhenAll(itemsTask, ratingsTask, profilesTask), OperationTimeout);
-
-                var profilesList = profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>();
-                var found = profilesList.FirstOrDefault(p => p.UserId == targetId.Value);
-                var itemsList = itemsTask.Result ?? new List<ItemModel>();
-
-                if (found != null)
-                {
-                    _profile = new ProfileData
-                    {
-                        Username = string.IsNullOrWhiteSpace(found.Username) ? "Collector" : found.Username,
-                        Location = found.Location ?? string.Empty,
-                        Role = string.IsNullOrWhiteSpace(found.Role) ? "buyer" : found.Role
-                    };
-                }
-                else if (itemsList.Any())
-                {
-                    _profile = new ProfileData
-                    {
-                        Username = "Collector",
-                        Role = "seller"
-                    };
-                }
-
-                _stats = new ProfileStats
-                {
-                    ItemCount = itemsList.Count,
-                    TotalValue = itemsList.Sum(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0m),
-                    ListedCount = itemsList.Count(i => string.Equals(i.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase))
-                };
-            }
-
-            // If Admin, load quick system-wide metrics for the profile view
-            if (IsAdmin)
-            {
-                try
-                {
-                    var allUsersTask = SupabaseClient.From<ProfileAdminOverviewRow>().Get();
-                    var allItemsTask = SupabaseClient.From<ItemModel>().Get();
-                    var auditTask = SupabaseClient.From<ProfileAuditLogModel>().Get();
-
-                    await Task.WhenAll(allUsersTask, allItemsTask, auditTask);
-
-                    var allUsers = allUsersTask.Result.Models ?? new List<ProfileAdminOverviewRow>();
-                    var allItems = allItemsTask.Result.Models ?? new List<ItemModel>();
-                    var allAudits = auditTask.Result.Models ?? new List<ProfileAuditLogModel>();
-
-                    _adminTotalUsers = allUsers.Count;
-                    _adminActiveListings = allItems.Count(i => string.Equals(i.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase));
-                    _adminPendingApprovals = allUsers.Count(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase));
-                    _adminAuditLogsCount = allAudits.Count;
-                }
-                catch { }
-            }
-
-            var items = itemsTask.Result ?? new List<ItemModel>();
-            _topItems = items
-                .OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
-                .Take(3)
-                .ToList();
-
-            _userReviews = ratingsTask.Result.Models ?? new List<UserRatingModel>();
-            _reviewerUsernames = (profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>())
-                .ToDictionary(
-                    p => p.UserId,
-                    p => string.IsNullOrWhiteSpace(p.Username) ? "Collector" : p.Username);
-
-            if (_userReviews.Any())
-            {
-                _averageRating = _userReviews.Average(r => r.Rating);
-                _totalReviews = _userReviews.Count;
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Error loading profile: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _isLoading = false;
-        }
-    }
-
-    private void ShowMoreReviews()
-    {
-        _visibleReviews += 5;
-    }
-
-    // Admins have no activity tab, so only count activity loading for users who have one.
-    private bool IsRefreshBusy => _isLoading || (!IsAdmin && EffectiveUserId.HasValue && _isLoadingActivity);
-
-    private async Task RefreshProfileAsync()
-    {
-        await LoadAll();
-
-        if (!IsAdmin && EffectiveUserId.HasValue)
-            await LoadActivityAsync();
-    }
-
-    private async Task LoadActivityAsync()
-    {
-        _isLoadingActivity = true;
-        try
-        {
-            var targetId = EffectiveUserId;
-            if (!targetId.HasValue)
-            {
-                _activity = new();
-                return;
-            }
-
-            if (IsOwnProfile)
-            {
-                _activity = (await WithTimeoutAsync<List<ActivityEntry>>(ProfileService.GetMyActivityAsync(), ActivityTimeout)
-                    ?? new List<ActivityEntry>())
-                    .Where(e => e.Kind != ActivityKind.PriceUp && e.Kind != ActivityKind.PriceDown)
-                    .ToList();
-            }
-            else
-            {
-                var items = await WithTimeoutAsync<List<ItemModel>>(PortfolioService.GetUserItemsAsync(targetId.Value), OperationTimeout)
-                    ?? new List<ItemModel>();
-
-                var entries = new List<ActivityEntry>();
-                foreach (var item in items.Take(15))
-                {
-                    entries.Add(new ActivityEntry
-                    {
-                        Kind = ActivityKind.ItemAdded,
-                        ItemTitle = item.Title,
-                        ImageUrl = item.ImageUrl,
-                        NewPrice = item.EstimatedMarketPrice,
-                        When = item.CreatedAt.GetValueOrDefault(DateTimeOffset.UtcNow).UtcDateTime
-                    });
-                }
-
-                var tradesResp = await WithTimeoutAsync<ModeledResponse<PublicTradeRecordModel>>(
-                    SupabaseClient.From<PublicTradeRecordModel>()
-                        .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
-                        .Get(),
-                    OperationTimeout);
-
-                var itemTitles = items.ToDictionary(i => i.Id, i => i.Title);
-                var itemImages = items.ToDictionary(i => i.Id, i => i.ImageUrl);
-
-                foreach (var tr in (tradesResp.Models ?? new List<PublicTradeRecordModel>())
-                    .Where(t => t.ProposerId == targetId.Value || t.ReceiverId == targetId.Value)
-                    .Take(15))
-                {
-                    var isIncoming = tr.ReceiverId == targetId.Value;
-                    var otherId = isIncoming ? tr.ProposerId : tr.ReceiverId;
-                    var title = tr.TargetItemId.HasValue && itemTitles.TryGetValue(tr.TargetItemId.Value, out var tName)
-                        ? tName
-                        : "an item";
-                    var img = tr.TargetItemId.HasValue && itemImages.TryGetValue(tr.TargetItemId.Value, out var iUrl)
-                        ? iUrl
-                        : null;
-
-                    entries.Add(new ActivityEntry
-                    {
-                        Kind = ActivityKind.Trade,
-                        ItemTitle = title,
-                        ImageUrl = img,
-                        Counterparty = _reviewerUsernames.GetValueOrDefault(otherId, "Collector"),
-                        IsIncoming = isIncoming,
-                        IsCash = tr.CashOfferAmount.HasValue && tr.CashOfferAmount.Value > 0m,
-                        TradeStatus = tr.Status,
-                        When = tr.CreatedAt.UtcDateTime
-                    });
-                }
-
-                _activity = entries.OrderByDescending(e => e.When).ToList();
-            }
-        }
-        catch
-        {
-        }
-        finally
-        {
-            _isLoadingActivity = false;
-        }
-
-        if (!_disposed)
-        {
-            try { await InvokeAsync(StateHasChanged); } catch { }
-        }
-    }
-
-    private void ShowMore()
-    {
-        _visibleActivity += 10;
-    }
-
-    private static string DayLabel(DateTime whenUtc)
-    {
-        var day = whenUtc.ToLocalTime().Date;
-        var today = DateTime.Today;
-
-        if (day == today) return "Today";
-        if (day == today.AddDays(-1)) return "Yesterday";
-        return "Earlier";
-    }
-
-    private static string KindColor(ActivityKind kind) => kind switch
-    {
-        ActivityKind.PriceUp => "#10B981",
-        ActivityKind.PriceDown => "#EF4444",
-        ActivityKind.Trade => "#38BDF8",
-        _ => "#E2B857"
-    };
-
-    private static string KindIcon(ActivityKind kind) => kind switch
-    {
-        ActivityKind.PriceUp => Icons.Material.Filled.TrendingUp,
-        ActivityKind.PriceDown => Icons.Material.Filled.TrendingDown,
-        ActivityKind.Trade => Icons.Material.Filled.SwapHoriz,
-        _ => Icons.Material.Filled.Add
-    };
-
-    private string Headline(ActivityEntry e)
-    {
-        switch (e.Kind)
-        {
-            case ActivityKind.ItemAdded:
-                return IsOwnProfile
-                    ? $"Added \"{e.ItemTitle}\" to your vault"
-                    : $"Added \"{e.ItemTitle}\" to vault";
-            case ActivityKind.PriceUp:
-                return $"\"{e.ItemTitle}\" went up {Currency.FormatUsd((e.NewPrice ?? 0m) - (e.OldPrice ?? 0m))}";
-            case ActivityKind.PriceDown:
-                return $"\"{e.ItemTitle}\" dropped {Currency.FormatUsd((e.OldPrice ?? 0m) - (e.NewPrice ?? 0m))}";
-            case ActivityKind.Trade:
-                return TradeHeadline(e);
-            default:
-                return e.ItemTitle;
-        }
-    }
-
-    private string TradeHeadline(ActivityEntry e)
-    {
-        var who = string.IsNullOrWhiteSpace(e.Counterparty) ? "a collector" : "@" + e.Counterparty;
-        var known = e.ItemTitle != "an item";
-
-        if (e.IsIncoming)
-        {
-            var yourItem = known ? $"\"{e.ItemTitle}\"" : "an item";
-            return e.IsCash
-                ? $"{who} sent a cash offer for {yourItem}"
-                : $"{who} proposed a trade for {yourItem}";
-        }
-
-        var theirItem = known ? $"\"{e.ItemTitle}\"" : "an item";
-        return e.IsCash
-            ? $"Sent {who} a cash offer for {theirItem}"
-            : $"Proposed a trade with {who} for {theirItem}";
-    }
-
-    private string SubLine(ActivityEntry e)
-    {
-        switch (e.Kind)
-        {
-            case ActivityKind.ItemAdded:
-                return e.NewPrice.HasValue ? $"Est. value {Currency.FormatUsd(e.NewPrice)}" : string.Empty;
-            case ActivityKind.PriceUp:
-            case ActivityKind.PriceDown:
-                return $"Now {Currency.FormatUsd(e.NewPrice)} (was {Currency.FormatUsd(e.OldPrice)})";
-            case ActivityKind.Trade:
-                if (e.IsCash) return "Cash purchase";
-                return string.IsNullOrWhiteSpace(e.OfferedTitles) ? "Item trade" : $"Offered: {e.OfferedTitles}";
-            default:
-                return string.Empty;
-        }
-    }
-
-    private static string TradeStatusLabel(string? status)
-    {
-        var s = (status ?? "PENDING").Trim();
-        if (s.Length == 0) return "Pending";
-        return char.ToUpperInvariant(s[0]) + s[1..].ToLowerInvariant();
-    }
-
-    private static string TradeStatusColor(string? status) => (status ?? "PENDING").Trim().ToUpperInvariant() switch
-    {
-        "ACCEPTED" or "CONFIRMED" or "COMPLETED" => "#10B981",
-        "DECLINED" or "REJECTED" => "#EF4444",
-        "CANCELLED" or "CANCELED" => "#64748B",
-        "PENDING" => "#F59E0B",
-        _ => "#94A3B8"
-    };
-
-    private static string TradeBadgeStyle(string? status)
-    {
-        var color = TradeStatusColor(status);
-        return $"font-size: 0.62rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; color: {color}; border: 1px solid {color}; background: {color}1A;";
-    }
-
-    private async Task HandleBecomeSeller()
-    {
-        if (_profile is null || !IsOwnProfile || _isUpgradingRole) return;
-
-        _isUpgradingRole = true;
-        try
-        {
-            var (success, role, error) = await WithTimeoutAsync<(bool, string, string?)>(ProfileService.BecomeSellerAsync(), OperationTimeout);
-            if (!success)
-            {
-                Snackbar.Add(error ?? "Could not upgrade to seller.", Severity.Error);
-                return;
-            }
-
-            _profile.Role = role;
-            Snackbar.Add("Your seller application has been submitted and is waiting for admin approval.", Severity.Info);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Upgrade failed: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _isUpgradingRole = false;
-        }
-    }
-
-    private void StartEdit()
-    {
-        if (_profile is null || !IsOwnProfile) return;
-
-        _editUsername = _profile.Username;
-        _editLocation = _profile.Location;
-        _editBio = _profile.Bio;
-        _editFavorites = new HashSet<string>(_profile.FavoriteCategories);
-        ResetPhotoChoice();
-        _isEditing = true;
-    }
-
-    private void CancelEdit()
-    {
-        ResetPhotoChoice();
-        _isEditing = false;
-    }
-
-    private void ResetPhotoChoice()
-    {
-        _pickedBytes = null;
-        _pickedExtension = null;
-        _pickedPreview = null;
-        _removePhoto = false;
-    }
-
-    private async Task PickPhoto()
-    {
-        try
-        {
-            var file = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "Choose a profile photo",
-                FileTypes = FilePickerFileType.Images
-            });
-
-            if (file is null) return;
-
-            using var stream = await file.OpenReadAsync();
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-
-            if (buffer.Length > MaxPhotoBytes)
-            {
-                Snackbar.Add("That image is too large. Choose one under 5 MB.", Severity.Warning);
-                return;
-            }
-
-            _pickedBytes = buffer.ToArray();
-            _pickedExtension = Path.GetExtension(file.FileName);
-            _pickedPreview = WishlistService.ToDataUri(_pickedBytes, _pickedExtension);
-            _removePhoto = false;
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Could not load the photo: {ex.Message}", Severity.Error);
-        }
-    }
-
-    private void RemovePhoto()
-    {
-        _pickedBytes = null;
-        _pickedExtension = null;
-        _pickedPreview = null;
-        _removePhoto = true;
-    }
-
-    private async Task SaveProfile()
-    {
-        if (_form is null || _profile is null || !IsOwnProfile) return;
-
-        await _form.ValidateAsync();
-        if (!_form.IsValid) return;
-
-        _isSaving = true;
-        try
-        {
-            string? avatarUrl = _profile.AvatarUrl;
-
-            if (_removePhoto)
-            {
-                avatarUrl = null;
-            }
-            else if (_pickedBytes is not null)
-            {
-                var fileName = $"{Guid.NewGuid()}{_pickedExtension ?? ".jpg"}";
-                var (successUpload, url, errorUpload) = await WithTimeoutAsync<(bool, string?, string?)>(
-                    ProfileService.UploadAvatarAsync(_pickedBytes, fileName), OperationTimeout);
-
-                if (successUpload && !string.IsNullOrEmpty(url))
-                {
-                    avatarUrl = url;
-                }
-                else
-                {
-                    Snackbar.Add(errorUpload ?? "Failed to upload avatar.", Severity.Error);
-                    return;
-                }
-            }
-
-            var (successUpdate, errorUpdate) = await WithTimeoutAsync<(bool, string?)>(
-                ProfileService.UpdateMyProfileAsync(
-                    _editUsername.Trim(),
-                    _editLocation.Trim(),
-                    _editBio.Trim(),
-                    _editFavorites),
-                OperationTimeout);
-
-            if (!successUpdate)
-            {
-                Snackbar.Add(errorUpdate ?? "Failed to save profile changes.", Severity.Error);
-                return;
-            }
-
-            _profile.Username = _editUsername.Trim();
-            _profile.Location = _editLocation.Trim();
-            _profile.Bio = _editBio.Trim();
-            _profile.AvatarUrl = avatarUrl ?? _profile.AvatarUrl;
-            _profile.FavoriteCategories = _editFavorites.ToList();
-
-            _isEditing = false;
-            Snackbar.Add("Profile updated successfully!", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Error saving profile: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _isSaving = false;
-        }
-    }
-
-    private static string TimeAgo(DateTime whenUtc)
-    {
-        var span = DateTime.UtcNow - whenUtc;
-        if (span.TotalMinutes < 1) return "Just now";
-        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes}m ago";
-        if (span.TotalDays < 1) return $"{(int)span.TotalHours}h ago";
-        if (span.TotalDays < 7) return $"{(int)span.TotalDays}d ago";
-        return whenUtc.ToLocalTime().ToString("MMM d");
-    }
+[Table("user_ratings")]
+public sealed class UserRatingModel : BaseModel
+{
+[PrimaryKey("id", false)]
+[Column("id")]
+public Guid Id { get; set; }
+
+[Column("trade_id")]
+public Guid TradeId { get; set; }
+
+[Column("reviewer_id")]
+public Guid ReviewerId { get; set; }
+
+[Column("target_user_id")]
+public Guid TargetUserId { get; set; }
+
+[Column("rating")]
+public int Rating { get; set; }
+
+[Column("comment")]
+public string? Comment { get; set; }
+
+[Column("created_at")]
+public DateTimeOffset CreatedAt { get; set; }
+}
+
+[Table("public_profiles")]
+public sealed class PublicReviewerProfileModel : BaseModel
+{
+[PrimaryKey("user_id", false)]
+[Column("user_id")]
+public Guid UserId { get; set; }
+
+[Column("username")]
+public string Username { get; set; } = string.Empty;
+
+[Column("location")]
+public string? Location { get; set; }
+
+[Column("role")]
+public string Role { get; set; } = "buyer";
+
+[Column("bio")]
+public string? Bio { get; set; }
+
+[Column("avatar_url")]
+public string? AvatarUrl { get; set; }
+
+[Column("favorite_categories")]
+public List<string>? FavoriteCategories { get; set; }
+
+[Column("created_at")]
+public DateTime? CreatedAt { get; set; }
+}
+
+[Table("admin_audit_logs")]
+public sealed class ProfileAuditLogModel : BaseModel
+{
+[PrimaryKey("id", false)]
+[Column("id")]
+public Guid Id { get; set; }
+}
+
+[Table("profiles")]
+public sealed class ProfileAdminOverviewRow : BaseModel
+{
+[PrimaryKey("user_id", false)]
+[Column("user_id")]
+public Guid UserId { get; set; }
+
+[Column("approval_status")]
+public string? ApprovalStatus { get; set; }
+}
+
+[Parameter]
+public Guid? TargetUserId { get; set; }
+
+private const long MaxPhotoBytes = 5 * 1024 * 1024;
+private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
+private static readonly TimeSpan ActivityTimeout = TimeSpan.FromSeconds(25);
+
+private static readonly string[] _allCategories =
+{ "Toys", "Figures", "Plushies", "Cards", "Video Games", "Comics", "Other" };
+
+private Guid? _currentUserId;
+private Guid? _loadedTargetId;
+private ProfileData? _profile;
+private ProfileStats _stats = new();
+private List<ItemModel> _topItems = new();
+private ItemModel? _selectedShowcaseItem;
+private int _selectedShowcaseRank;
+private List<UserRatingModel> _userReviews = new();
+private Dictionary<Guid, string> _reviewerUsernames = new();
+private double _averageRating = 0.0;
+private int _totalReviews = 0;
+private int _visibleReviews = 5;
+private bool _isLoading = true;
+private bool _isEditing;
+private bool _isSaving;
+private bool _isUpgradingRole;
+private bool _disposed;
+private MudForm? _form;
+
+// Admin Overview Stats
+private int _adminTotalUsers = 0;
+private int _adminActiveListings = 0;
+private int _adminPendingApprovals = 0;
+private int _adminAuditLogsCount = 0;
+
+// Tabs
+private string _activeTab = "Overview";
+
+// Activity feed
+private List<ActivityEntry> _activity = new();
+private bool _isLoadingActivity = true;
+private int _visibleActivity = 10;
+
+private string _editUsername = string.Empty;
+private string _editLocation = string.Empty;
+private string _editBio = string.Empty;
+private IReadOnlyCollection<string> _editFavorites = new HashSet<string>();
+
+private byte[]? _pickedBytes;
+private string? _pickedExtension;
+private string? _pickedPreview;
+private bool _removePhoto;
+
+private bool IsOwnProfile
+{
+get
+{
+if (!TargetUserId.HasValue) return true;
+var uid = GetCurrentUserId();
+return uid.HasValue && TargetUserId.Value == uid.Value;
+}
+}
+
+private Guid? EffectiveUserId => IsOwnProfile ? GetCurrentUserId() : TargetUserId;
+
+private bool IsAdmin => string.Equals(_profile?.Role, "admin", StringComparison.OrdinalIgnoreCase);
+
+private string Initial =>
+string.IsNullOrWhiteSpace(_profile?.Username) ? "C" : _profile!.Username[0].ToString().ToUpperInvariant();
+
+private string? EditAvatarSrc =>
+_pickedPreview ?? (_removePhoto ? null : _profile?.AvatarUrl);
+
+private IEnumerable<(string Label, string Value)> Stats => IsOwnProfile
+? new[]
+{
+("Items in vault", _stats.ItemCount.ToString()),
+("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
+("Listed on marketplace", _stats.ListedCount.ToString()),
+("Wishlist", WishlistStore.Items.Count.ToString())
+}
+: new[]
+{
+("Items in vault", _stats.ItemCount.ToString()),
+("Est. total value", Currency.FormatUsd(_stats.TotalValue)),
+("Listed on marketplace", _stats.ListedCount.ToString()),
+("Rating", _totalReviews > 0 ? $"{_averageRating:F1} / 5" : "No ratings")
+};
+
+private Guid? GetCurrentUserId()
+{
+var user = SupabaseClient.Auth.CurrentUser;
+if (user != null && Guid.TryParse(user.Id, out var userGuid))
+{
+_currentUserId = userGuid;
+}
+return _currentUserId;
+}
+
+protected override async Task OnInitializedAsync()
+{
+Currency.CurrencyChanged += HandleCurrencyChanged;
+}
+
+protected override async Task OnParametersSetAsync()
+{
+var effectiveId = EffectiveUserId;
+if (effectiveId == _loadedTargetId && _profile != null)
+return;
+
+_loadedTargetId = effectiveId;
+_isEditing = false;
+_activeTab = "Overview";
+_visibleReviews = 5;
+_visibleActivity = 10;
+
+await LoadAll();
+
+if (IsOwnProfile && !IsAdmin && EffectiveUserId.HasValue)
+_ = LoadActivityAsync();
+}
+
+private void HandleCurrencyChanged()
+{
+_ = InvokeAsync(StateHasChanged);
+}
+
+public void Dispose()
+{
+_disposed = true;
+Currency.CurrencyChanged -= HandleCurrencyChanged;
+}
+
+private void OpenShowcasePreview(ItemModel item, int rank)
+{
+_selectedShowcaseItem = item;
+_selectedShowcaseRank = rank;
+}
+
+private void CloseShowcasePreview()
+{
+_selectedShowcaseItem = null;
+_selectedShowcaseRank = 0;
+}
+
+private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
+{
+using var cts = new CancellationTokenSource(timeout);
+var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+if (completed != task)
+throw new TimeoutException("Request timed out.");
+return await task;
+}
+
+private static async Task WithTimeoutAsync(Task task, TimeSpan timeout)
+{
+using var cts = new CancellationTokenSource(timeout);
+var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+if (completed != task)
+throw new TimeoutException("Request timed out.");
+await task;
+}
+
+private async Task LoadAll()
+{
+_isLoading = true;
+_profile = null;
+_stats = new ProfileStats();
+_topItems = new();
+_userReviews = new();
+_averageRating = 0.0;
+_totalReviews = 0;
+
+try
+{
+var targetId = EffectiveUserId;
+if (!targetId.HasValue)
+return;
+
+var itemsTask = PortfolioService.GetUserItemsAsync(targetId.Value);
+var ratingsTask = SupabaseClient.From<UserRatingModel>()
+.Where(r => r.TargetUserId == targetId.Value)
+.Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+.Get();
+var profilesTask = SupabaseClient.From<PublicReviewerProfileModel>().Get();
+
+if (IsOwnProfile)
+{
+var profileTask = ProfileService.GetMyProfileAsync();
+var statsTask = ProfileService.GetMyStatsAsync();
+
+await WithTimeoutAsync(Task.WhenAll(profileTask, statsTask, itemsTask, ratingsTask, profilesTask), OperationTimeout);
+
+_profile = profileTask.Result;
+_stats = statsTask.Result ?? new ProfileStats();
+}
+else
+{
+await WithTimeoutAsync(Task.WhenAll(itemsTask, ratingsTask, profilesTask), OperationTimeout);
+
+var profilesList = profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>();
+var found = profilesList.FirstOrDefault(p => p.UserId == targetId.Value);
+var itemsList = itemsTask.Result ?? new List<ItemModel>();
+
+if (found != null)
+{
+_profile = new ProfileData
+{
+UserId = found.UserId,
+Username = string.IsNullOrWhiteSpace(found.Username) ? "Collector" : found.Username,
+Location = found.Location ?? string.Empty,
+Bio = found.Bio ?? string.Empty,
+AvatarUrl = found.AvatarUrl ?? string.Empty,
+FavoriteCategories = found.FavoriteCategories ?? new List<string>(),
+MemberSince = found.CreatedAt,
+Role = string.IsNullOrWhiteSpace(found.Role) ? "buyer" : found.Role
+};
+}
+else if (itemsList.Any())
+{
+_profile = new ProfileData
+{
+Username = "Collector",
+Role = "seller"
+};
+}
+
+_stats = new ProfileStats
+{
+ItemCount = itemsList.Count,
+TotalValue = itemsList.Sum(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0m),
+ListedCount = itemsList.Count(i => string.Equals(i.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase))
+};
+}
+
+// If Admin, load quick system-wide metrics for the profile view
+if (IsAdmin)
+{
+try
+{
+var allUsersTask = SupabaseClient.From<ProfileAdminOverviewRow>().Get();
+var allItemsTask = SupabaseClient.From<ItemModel>().Get();
+var auditTask = SupabaseClient.From<ProfileAuditLogModel>().Get();
+
+await Task.WhenAll(allUsersTask, allItemsTask, auditTask);
+
+var allUsers = allUsersTask.Result.Models ?? new List<ProfileAdminOverviewRow>();
+var allItems = allItemsTask.Result.Models ?? new List<ItemModel>();
+var allAudits = auditTask.Result.Models ?? new List<ProfileAuditLogModel>();
+
+_adminTotalUsers = allUsers.Count;
+_adminActiveListings = allItems.Count(i => string.Equals(i.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase));
+_adminPendingApprovals = allUsers.Count(u => string.Equals(u.ApprovalStatus, "PENDING", StringComparison.OrdinalIgnoreCase));
+_adminAuditLogsCount = allAudits.Count;
+}
+catch { }
+}
+
+var items = itemsTask.Result ?? new List<ItemModel>();
+_topItems = items
+.OrderByDescending(i => i.EstimatedMarketPrice ?? i.PurchasePrice ?? 0)
+.Take(3)
+.ToList();
+
+_userReviews = ratingsTask.Result.Models ?? new List<UserRatingModel>();
+_reviewerUsernames = (profilesTask.Result.Models ?? new List<PublicReviewerProfileModel>())
+.ToDictionary(
+p => p.UserId,
+p => string.IsNullOrWhiteSpace(p.Username) ? "Collector" : p.Username);
+
+if (_userReviews.Any())
+{
+_averageRating = _userReviews.Average(r => r.Rating);
+_totalReviews = _userReviews.Count;
+}
+}
+catch (Exception ex)
+{
+Snackbar.Add($"Error loading profile: {ex.Message}", Severity.Error);
+}
+finally
+{
+_isLoading = false;
+}
+}
+
+private void ShowMoreReviews()
+{
+_visibleReviews += 5;
+}
+
+// Admins have no activity tab, so only count activity loading for users who have one.
+private bool IsRefreshBusy => _isLoading || (IsOwnProfile && !IsAdmin && EffectiveUserId.HasValue && _isLoadingActivity);
+
+private async Task RefreshProfileAsync()
+{
+await LoadAll();
+
+if (IsOwnProfile && !IsAdmin && EffectiveUserId.HasValue)
+await LoadActivityAsync();
+}
+
+private async Task LoadActivityAsync()
+{
+_isLoadingActivity = true;
+try
+{
+var targetId = EffectiveUserId;
+if (!targetId.HasValue)
+{
+_activity = new();
+return;
+}
+
+// Activity is private: only the profile owner can see it.
+if (!IsOwnProfile)
+{
+_activity = new();
+return;
+}
+
+_activity = (await WithTimeoutAsync<List<ActivityEntry>>(ProfileService.GetMyActivityAsync(), ActivityTimeout)
+?? new List<ActivityEntry>())
+.Where(e => e.Kind != ActivityKind.PriceUp && e.Kind != ActivityKind.PriceDown)
+.ToList();
+}
+catch
+{
+}
+finally
+{
+_isLoadingActivity = false;
+}
+
+if (!_disposed)
+{
+try { await InvokeAsync(StateHasChanged); } catch { }
+}
+}
+
+private void ShowMore()
+{
+_visibleActivity += 10;
+}
+
+private static string DayLabel(DateTime whenUtc)
+{
+var day = whenUtc.ToLocalTime().Date;
+var today = DateTime.Today;
+
+if (day == today) return "Today";
+if (day == today.AddDays(-1)) return "Yesterday";
+return "Earlier";
+}
+
+private static string KindColor(ActivityKind kind) => kind switch
+{
+ActivityKind.PriceUp => "#10B981",
+ActivityKind.PriceDown => "#EF4444",
+ActivityKind.Trade => "#38BDF8",
+_ => "#E2B857"
+};
+
+private static string KindIcon(ActivityKind kind) => kind switch
+{
+ActivityKind.PriceUp => Icons.Material.Filled.TrendingUp,
+ActivityKind.PriceDown => Icons.Material.Filled.TrendingDown,
+ActivityKind.Trade => Icons.Material.Filled.SwapHoriz,
+_ => Icons.Material.Filled.Add
+};
+
+private string Headline(ActivityEntry e)
+{
+switch (e.Kind)
+{
+case ActivityKind.ItemAdded:
+return IsOwnProfile
+? $"Added \"{e.ItemTitle}\" to your vault"
+: $"Added \"{e.ItemTitle}\" to vault";
+case ActivityKind.PriceUp:
+return $"\"{e.ItemTitle}\" went up {Currency.FormatUsd((e.NewPrice ?? 0m) - (e.OldPrice ?? 0m))}";
+case ActivityKind.PriceDown:
+return $"\"{e.ItemTitle}\" dropped {Currency.FormatUsd((e.OldPrice ?? 0m) - (e.NewPrice ?? 0m))}";
+case ActivityKind.Trade:
+return TradeHeadline(e);
+default:
+return e.ItemTitle;
+}
+}
+
+private string TradeHeadline(ActivityEntry e)
+{
+var who = string.IsNullOrWhiteSpace(e.Counterparty) ? "a collector" : "@" + e.Counterparty;
+var known = e.ItemTitle != "an item";
+
+if (e.IsIncoming)
+{
+var yourItem = known ? $"\"{e.ItemTitle}\"" : "an item";
+return e.IsCash
+? $"{who} sent a cash offer for {yourItem}"
+: $"{who} proposed a trade for {yourItem}";
+}
+
+var theirItem = known ? $"\"{e.ItemTitle}\"" : "an item";
+return e.IsCash
+? $"Sent {who} a cash offer for {theirItem}"
+: $"Proposed a trade with {who} for {theirItem}";
+}
+
+private string SubLine(ActivityEntry e)
+{
+switch (e.Kind)
+{
+case ActivityKind.ItemAdded:
+return e.NewPrice.HasValue ? $"Est. value {Currency.FormatUsd(e.NewPrice)}" : string.Empty;
+case ActivityKind.PriceUp:
+case ActivityKind.PriceDown:
+return $"Now {Currency.FormatUsd(e.NewPrice)} (was {Currency.FormatUsd(e.OldPrice)})";
+case ActivityKind.Trade:
+if (e.IsCash) return "Cash purchase";
+return string.IsNullOrWhiteSpace(e.OfferedTitles) ? "Item trade" : $"Offered: {e.OfferedTitles}";
+default:
+return string.Empty;
+}
+}
+
+private static string TradeStatusLabel(string? status)
+{
+var s = (status ?? "PENDING").Trim();
+if (s.Length == 0) return "Pending";
+return char.ToUpperInvariant(s[0]) + s[1..].ToLowerInvariant();
+}
+
+private static string TradeStatusColor(string? status) => (status ?? "PENDING").Trim().ToUpperInvariant() switch
+{
+"ACCEPTED" or "CONFIRMED" or "COMPLETED" => "#10B981",
+"DECLINED" or "REJECTED" => "#EF4444",
+"CANCELLED" or "CANCELED" => "#64748B",
+"PENDING" => "#F59E0B",
+_ => "#94A3B8"
+};
+
+private static string TradeBadgeStyle(string? status)
+{
+var color = TradeStatusColor(status);
+return $"font-size: 0.62rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; color: {color}; border: 1px solid {color}; background: {color}1A;";
+}
+
+private async Task HandleBecomeSeller()
+{
+if (_profile is null || !IsOwnProfile || _isUpgradingRole) return;
+
+_isUpgradingRole = true;
+try
+{
+var (success, role, error) = await WithTimeoutAsync<(bool, string, string?)>(ProfileService.BecomeSellerAsync(), OperationTimeout);
+if (!success)
+{
+Snackbar.Add(error ?? "Could not upgrade to seller.", Severity.Error);
+return;
+}
+
+_profile.Role = role;
+Snackbar.Add("Your seller application has been submitted and is waiting for admin approval.", Severity.Info);
+}
+catch (Exception ex)
+{
+Snackbar.Add($"Upgrade failed: {ex.Message}", Severity.Error);
+}
+finally
+{
+_isUpgradingRole = false;
+}
+}
+
+private void StartEdit()
+{
+if (_profile is null || !IsOwnProfile) return;
+
+_editUsername = _profile.Username;
+_editLocation = _profile.Location;
+_editBio = _profile.Bio;
+_editFavorites = new HashSet<string>(_profile.FavoriteCategories);
+ResetPhotoChoice();
+_isEditing = true;
+}
+
+private void CancelEdit()
+{
+ResetPhotoChoice();
+_isEditing = false;
+}
+
+private void ResetPhotoChoice()
+{
+_pickedBytes = null;
+_pickedExtension = null;
+_pickedPreview = null;
+_removePhoto = false;
+}
+
+private async Task PickPhoto()
+{
+try
+{
+var file = await FilePicker.Default.PickAsync(new PickOptions
+{
+PickerTitle = "Choose a profile photo",
+FileTypes = FilePickerFileType.Images
+});
+
+if (file is null) return;
+
+using var stream = await file.OpenReadAsync();
+using var buffer = new MemoryStream();
+await stream.CopyToAsync(buffer);
+
+if (buffer.Length > MaxPhotoBytes)
+{
+Snackbar.Add("That image is too large. Choose one under 5 MB.", Severity.Warning);
+return;
+}
+
+_pickedBytes = buffer.ToArray();
+_pickedExtension = Path.GetExtension(file.FileName);
+_pickedPreview = WishlistService.ToDataUri(_pickedBytes, _pickedExtension);
+_removePhoto = false;
+}
+catch (Exception ex)
+{
+Snackbar.Add($"Could not load the photo: {ex.Message}", Severity.Error);
+}
+}
+
+private void RemovePhoto()
+{
+_pickedBytes = null;
+_pickedExtension = null;
+_pickedPreview = null;
+_removePhoto = true;
+}
+
+private async Task SaveProfile()
+{
+if (_form is null || _profile is null || !IsOwnProfile) return;
+
+await _form.ValidateAsync();
+if (!_form.IsValid) return;
+
+_isSaving = true;
+try
+{
+string? avatarUrl = _profile.AvatarUrl;
+
+if (_removePhoto)
+{
+avatarUrl = null;
+}
+else if (_pickedBytes is not null)
+{
+var fileName = $"{Guid.NewGuid()}{_pickedExtension ?? ".jpg"}";
+var (successUpload, url, errorUpload) = await WithTimeoutAsync<(bool, string?, string?)>(
+ProfileService.UploadAvatarAsync(_pickedBytes, fileName), OperationTimeout);
+
+if (successUpload && !string.IsNullOrEmpty(url))
+{
+avatarUrl = url;
+}
+else
+{
+Snackbar.Add(errorUpload ?? "Failed to upload avatar.", Severity.Error);
+return;
+}
+}
+
+var (successUpdate, errorUpdate) = await WithTimeoutAsync<(bool, string?)>(
+ProfileService.UpdateMyProfileAsync(
+_editUsername.Trim(),
+_editLocation.Trim(),
+_editBio.Trim(),
+_editFavorites),
+OperationTimeout);
+
+if (!successUpdate)
+{
+Snackbar.Add(errorUpdate ?? "Failed to save profile changes.", Severity.Error);
+return;
+}
+
+_profile.Username = _editUsername.Trim();
+_profile.Location = _editLocation.Trim();
+_profile.Bio = _editBio.Trim();
+_profile.AvatarUrl = avatarUrl ?? _profile.AvatarUrl;
+_profile.FavoriteCategories = _editFavorites.ToList();
+
+_isEditing = false;
+Snackbar.Add("Profile updated successfully!", Severity.Success);
+}
+catch (Exception ex)
+{
+Snackbar.Add($"Error saving profile: {ex.Message}", Severity.Error);
+}
+finally
+{
+_isSaving = false;
+}
+}
+
+private static string TimeAgo(DateTime whenUtc)
+{
+var span = DateTime.UtcNow - whenUtc;
+if (span.TotalMinutes < 1) return "Just now";
+if (span.TotalHours < 1) return $"{(int)span.TotalMinutes}m ago";
+if (span.TotalDays < 1) return $"{(int)span.TotalHours}h ago";
+if (span.TotalDays < 7) return $"{(int)span.TotalDays}d ago";
+return whenUtc.ToLocalTime().ToString("MMM d");
+}
 }
