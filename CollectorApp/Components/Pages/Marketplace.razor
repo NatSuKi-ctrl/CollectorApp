@@ -800,6 +800,7 @@
                               Margin="Margin.Dense"
                               FullWidth="true"
                               Class="custom-input"
+                              MaxLength="150"
                               Placeholder="Enter or adjust meetup spot name" />
             </div>
 
@@ -860,6 +861,25 @@
 }
 
 @code {
+    // Turns Postgres / PostgREST / RPC errors into something a person can read.
+    private static string FriendlyError(Exception ex, string? rlsHint = null)
+    {
+        var raw = ex.Message ?? string.Empty;
+        var m = System.Text.RegularExpressions.Regex.Match(raw, "\"message\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        if (m.Success)
+        {
+            try { raw = System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value); } catch { raw = m.Groups[1].Value; }
+        }
+
+        if (raw.Contains("row-level security", StringComparison.OrdinalIgnoreCase))
+            return rlsHint ?? "You don't have permission to do that.";
+
+        if (raw.Contains("23505") || raw.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
+            return "That already exists.";
+
+        return string.IsNullOrWhiteSpace(raw) ? "Something went wrong. Please try again." : raw;
+    }
+
     [Table("public_profiles")]
     public sealed class PublicSellerProfileModel : BaseModel
     {
@@ -1014,7 +1034,7 @@
             }
             catch (JSException ex)
             {
-                Snackbar.Add($"Map warning: {ex.Message} (you can still enter the location manually)", Severity.Warning);
+                Snackbar.Add($"Map warning: {FriendlyError(ex)} (you can still enter the location manually)", Severity.Warning);
             }
             catch { }
         }
@@ -1060,6 +1080,12 @@
         Navigation.NavigateTo($"/Profile/{sellerId}");
     }
 
+    // The server rejects offered items that are reserved/traded, so don't offer them in the picker.
+    private static bool IsOfferable(ItemModel i) =>
+        !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(i.Status, "RESERVED", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(i.Status, "TRADED", StringComparison.OrdinalIgnoreCase);
+
     private async Task OpenReportDialog(Guid itemId)
     {
         if (_isAdmin || !_currentUserId.HasValue)
@@ -1092,7 +1118,7 @@
             }
             catch (Exception ex)
             {
-                Snackbar.Add($"Failed to submit report: {ex.Message}", Severity.Error);
+                Snackbar.Add($"Failed to submit report: {FriendlyError(ex, "You can only report a listing once, and not your own.")}", Severity.Error);
             }
         }
     }
@@ -1121,7 +1147,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Failed to remove from Marketplace: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Failed to remove from Marketplace: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {
@@ -1408,7 +1434,7 @@
             {
                 var portfolioItems = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(_currentUserId.Value), OperationTimeout);
                 _myPortfolioItems = (portfolioItems ?? new List<ItemModel>())
-                    .Where(i => i.Id != _targetItem?.Id && !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+                    .Where(i => i.Id != _targetItem?.Id && IsOfferable(i))
                     .ToList();
             }
             else
@@ -1418,7 +1444,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error loading marketplace: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Error loading marketplace: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {
@@ -1467,7 +1493,7 @@
             {
                 var portfolioItems = await WithTimeoutAsync(PortfolioService.GetUserItemsAsync(_currentUserId.Value), OperationTimeout);
                 _myPortfolioItems = (portfolioItems ?? new List<ItemModel>())
-                    .Where(i => i.Id != item.Id && !string.Equals(i.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+                    .Where(i => i.Id != item.Id && IsOfferable(i))
                     .ToList();
             }
             catch
@@ -1592,7 +1618,14 @@
                 ? string.Empty
                 : $" [{_timeFlexibility}]";
 
-            var formattedLocation = $"{_meetupLocation.Trim()}{coordSuffix}{flexSuffix}";
+            // propose_trade keeps at most 200 chars. Clip the place name (not the pin/flex suffixes)
+            // so the coordinates are never cut off.
+            var placeLabel = _meetupLocation.Trim();
+            var maxLabel = Math.Max(20, 200 - coordSuffix.Length - flexSuffix.Length);
+            if (placeLabel.Length > maxLabel)
+                placeLabel = placeLabel[..maxLabel].TrimEnd();
+
+            var formattedLocation = $"{placeLabel}{coordSuffix}{flexSuffix}";
 
             decimal? cashOfferUsd = (_proposalMode == "CASH" && _cashOfferAmount.HasValue && _cashOfferAmount.Value > 0m)
                 ? NormalizeCashOfferToUsd(_cashOfferAmount)
@@ -1615,7 +1648,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Failed to send proposal: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Failed to send proposal: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {

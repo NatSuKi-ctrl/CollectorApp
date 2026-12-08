@@ -13,7 +13,10 @@ public sealed class PersistedAuthTokens
 
 public sealed class MauiSessionPersistence : IGotrueSessionPersistence<Session>
 {
-    private static string SessionFilePath =>
+    private const string SecureKey = "collectorapp_session_v2";
+
+    // Old plaintext location (v1). Migrated once, then deleted.
+    private static string LegacyFilePath =>
         Path.Combine(FileSystem.AppDataDirectory, "collectorapp_session_v1.json");
 
     public void SaveSession(Session session)
@@ -50,20 +53,19 @@ public sealed class MauiSessionPersistence : IGotrueSessionPersistence<Session>
     {
         try
         {
-            var dir = Path.GetDirectoryName(SessionFilePath);
-            if (!string.IsNullOrWhiteSpace(dir))
-                Directory.CreateDirectory(dir);
-
-            var payload = new PersistedAuthTokens
+            var json = JsonSerializer.Serialize(new PersistedAuthTokens
             {
                 AccessToken = accessToken,
                 RefreshToken = refreshToken
-            };
+            });
 
-            File.WriteAllText(SessionFilePath, JsonSerializer.Serialize(payload));
+            RunSyncVoid(() => SecureStorage.Default.SetAsync(SecureKey, json));
+            DeleteLegacyFile();
         }
         catch
         {
+            // Fail closed: if the secure store is unavailable the user simply signs in again
+            // next launch. Never fall back to writing tokens in plaintext.
         }
     }
 
@@ -71,10 +73,10 @@ public sealed class MauiSessionPersistence : IGotrueSessionPersistence<Session>
     {
         try
         {
-            if (!File.Exists(SessionFilePath))
-                return null;
+            var json = RunSync(() => SecureStorage.Default.GetAsync(SecureKey));
+            if (string.IsNullOrWhiteSpace(json))
+                json = MigrateLegacyFile();
 
-            var json = File.ReadAllText(SessionFilePath);
             if (string.IsNullOrWhiteSpace(json))
                 return null;
 
@@ -99,11 +101,58 @@ public sealed class MauiSessionPersistence : IGotrueSessionPersistence<Session>
     {
         try
         {
-            if (File.Exists(SessionFilePath))
-                File.Delete(SessionFilePath);
+            SecureStorage.Default.Remove(SecureKey);
+        }
+        catch
+        {
+        }
+
+        DeleteLegacyFile();
+    }
+
+    /// One-time upgrade path so people who were signed in with v1 stay signed in.
+    private static string? MigrateLegacyFile()
+    {
+        try
+        {
+            if (!File.Exists(LegacyFilePath))
+                return null;
+
+            var json = File.ReadAllText(LegacyFilePath);
+            if (!string.IsNullOrWhiteSpace(json))
+            {
+                try
+                {
+                    RunSyncVoid(() => SecureStorage.Default.SetAsync(SecureKey, json));
+                }
+                catch
+                {
+                    // Secure store unavailable: use the session for this run only.
+                }
+            }
+
+            DeleteLegacyFile();
+            return string.IsNullOrWhiteSpace(json) ? null : json;
+        }
+        catch
+        {
+            DeleteLegacyFile();
+            return null;
+        }
+    }
+
+    private static void DeleteLegacyFile()
+    {
+        try
+        {
+            if (File.Exists(LegacyFilePath))
+                File.Delete(LegacyFilePath);
         }
         catch
         {
         }
     }
+    
+    private static T RunSync<T>(Func<Task<T>> action) => Task.Run(action).GetAwaiter().GetResult();
+    private static void RunSyncVoid(Func<Task> action) => Task.Run(action).GetAwaiter().GetResult();
 }

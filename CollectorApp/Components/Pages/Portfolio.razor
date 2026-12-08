@@ -328,6 +328,25 @@
 }
 
 @code {
+    // Turns Postgres / PostgREST / RPC errors into something a person can read.
+    private static string FriendlyError(Exception ex, string? rlsHint = null)
+    {
+        var raw = ex.Message ?? string.Empty;
+        var m = System.Text.RegularExpressions.Regex.Match(raw, "\"message\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        if (m.Success)
+        {
+            try { raw = System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value); } catch { raw = m.Groups[1].Value; }
+        }
+
+        if (raw.Contains("row-level security", StringComparison.OrdinalIgnoreCase))
+            return rlsHint ?? "You don't have permission to do that.";
+
+        if (raw.Contains("23505") || raw.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
+            return "That already exists.";
+
+        return string.IsNullOrWhiteSpace(raw) ? "Something went wrong. Please try again." : raw;
+    }
+
     private static readonly string[] ConditionOptions = { "Mint", "Near Mint", "Good", "Fair", "Poor" };
     private static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(12);
 
@@ -364,10 +383,13 @@
 
     private static async Task<T> WithTimeoutAsync<T>(Task<T> task, TimeSpan timeout)
     {
-        using var cts = new CancellationTokenSource(timeout);
-        var completed = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, cts.Token));
+        using var cts = new CancellationTokenSource();
+        var delay = Task.Delay(timeout, cts.Token);
+        var completed = await Task.WhenAny(task, delay);
         if (completed != task)
             throw new TimeoutException("Request timed out.");
+
+        cts.Cancel();
         return await task;
     }
 
@@ -430,7 +452,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Upgrade failed: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Upgrade failed: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {
@@ -453,7 +475,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error loading items: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Error loading items: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {
@@ -510,7 +532,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error saving details: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Error saving details: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {
@@ -571,15 +593,7 @@
 
                     if (dialogResult.ImageBytesList != null && dialogResult.ImageBytesList.Any())
                     {
-                        List<string> uploadedUrls = new();
-                        for (int i = 0; i < dialogResult.ImageBytesList.Count; i++)
-                        {
-                            var bytes = dialogResult.ImageBytesList[i];
-                            var ext = dialogResult.FileExtensions != null && dialogResult.FileExtensions.Count > i ? dialogResult.FileExtensions[i] : ".jpg";
-                            var fileName = $"{Guid.NewGuid()}{ext}";
-                            var url = await WithTimeoutAsync(PortfolioService.UploadImageAsync(bytes, fileName), OperationTimeout);
-                            if (!string.IsNullOrEmpty(url)) uploadedUrls.Add(url);
-                        }
+                        var uploadedUrls = await UploadAllImagesAsync(dialogResult.ImageBytesList, dialogResult.FileExtensions);
 
                         newItem.ImageUrls = uploadedUrls;
                         newItem.ImageUrl = uploadedUrls.FirstOrDefault() ?? string.Empty;
@@ -611,9 +625,42 @@
             }
             catch (Exception ex)
             {
-                Snackbar.Add($"Error saving item: {ex.Message}", Severity.Error);
+                Snackbar.Add($"Error saving item: {FriendlyError(ex)}", Severity.Error);
             }
         }
+    }
+
+    private async Task<List<string>> UploadAllImagesAsync(IList<byte[]> imageBytesList, IList<string>? extensions)
+    {
+        var uploadedUrls = new List<string>();
+
+        for (int i = 0; i < imageBytesList.Count; i++)
+        {
+            var bytes = imageBytesList[i];
+            var ext = NormalizeImageExtension(extensions != null && extensions.Count > i ? extensions[i] : null);
+            var fileName = $"{Guid.NewGuid()}{ext}";
+
+            var (url, error) = await WithTimeoutAsync(
+                PortfolioService.UploadImageWithErrorAsync(bytes, fileName), OperationTimeout);
+
+            if (!string.IsNullOrEmpty(url))
+                uploadedUrls.Add(url);
+            else
+                Snackbar.Add($"Image {i + 1} failed to upload: {error ?? "unknown error"}", Severity.Error);
+        }
+
+        return uploadedUrls;
+    }
+
+    private static string NormalizeImageExtension(string? ext)
+    {
+        ext = (ext ?? ".jpg").Trim().ToLowerInvariant();
+        if (!ext.StartsWith('.')) ext = "." + ext;
+        return ext switch
+        {
+            ".jfif" or ".jpe" => ".jpg",
+            _ => ext
+        };
     }
 
     private async Task OpenEditDialog(ItemModel itemToEdit)
@@ -648,15 +695,7 @@
 
                 if (dialogResult.ImageBytesList != null && dialogResult.ImageBytesList.Any())
                 {
-                    List<string> uploadedUrls = new();
-                    for (int i = 0; i < dialogResult.ImageBytesList.Count; i++)
-                    {
-                        var bytes = dialogResult.ImageBytesList[i];
-                        var ext = dialogResult.FileExtensions != null && dialogResult.FileExtensions.Count > i ? dialogResult.FileExtensions[i] : ".jpg";
-                        var fileName = $"{Guid.NewGuid()}{ext}";
-                        var url = await WithTimeoutAsync(PortfolioService.UploadImageAsync(bytes, fileName), OperationTimeout);
-                        if (!string.IsNullOrEmpty(url)) uploadedUrls.Add(url);
-                    }
+                    var uploadedUrls = await UploadAllImagesAsync(dialogResult.ImageBytesList, dialogResult.FileExtensions);
 
                     if (uploadedUrls.Any())
                     {
@@ -679,7 +718,7 @@
             }
             catch (Exception ex)
             {
-                Snackbar.Add($"Error updating item: {ex.Message}", Severity.Error);
+                Snackbar.Add($"Error updating item: {FriendlyError(ex)}", Severity.Error);
             }
         }
     }
@@ -702,7 +741,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Sync failed: {ex.Message}", Severity.Warning);
+            Snackbar.Add($"Sync failed: {FriendlyError(ex)}", Severity.Warning);
         }
     }
 
@@ -735,7 +774,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error updating status: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Error updating status: {FriendlyError(ex)}", Severity.Error);
         }
     }
 
@@ -770,7 +809,7 @@
             }
             catch (Exception ex)
             {
-                Snackbar.Add($"Error deleting item: {ex.Message}", Severity.Error);
+                Snackbar.Add($"Error deleting item: {FriendlyError(ex)}", Severity.Error);
             }
         }
     }

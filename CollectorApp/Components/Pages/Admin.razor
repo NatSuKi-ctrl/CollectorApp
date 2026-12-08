@@ -1019,7 +1019,10 @@
             await SupabaseClient.From<AdminAuditLogModel>().Insert(log);
             _auditLogs.Insert(0, log);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Audit log write failed: {ex.Message}");
+        }
     }
 
     private async Task SetUserApprovalAsync(Guid targetUserId, string status)
@@ -1108,7 +1111,7 @@
                 usr.AppealStatus = "NONE";
             }
 
-            await LogAdminActionAsync(suspend ? "SUSPEND_USER" : "LIFT_SUSPENSION", $"{(suspend ? "Suspended" : "Lifted suspension for")} user @{usr?.Username}{(suspend ? $" due to: {reason}" : "")}");
+            // Audit row is written server-side by admin_set_suspension.
             Snackbar.Add(suspend ? "User suspended successfully." : "User suspension lifted.", Severity.Success);
         }
         catch (Exception ex)
@@ -1149,7 +1152,7 @@
             if (row != null)
                 row.Role = newRole;
 
-            await LogAdminActionAsync("CHANGE_USER_ROLE", $"Changed role for @{name} to {newRole}");
+            // Audit row is written server-side by admin_set_user_role.
             Snackbar.Add($"Updated role to {newRole}.", Severity.Success);
         }
         catch (Exception ex)
@@ -1185,7 +1188,7 @@
             if (item != null)
                 item.Status = "DRAFT";
 
-            await LogAdminActionAsync("DELIST_ITEM", $"Removed listing \"{title}\" ({itemId}) from marketplace");
+            // Audit row is written server-side by admin_delist_item.
             Snackbar.Add($"Removed \"{title}\" from Marketplace (kept in portfolio).", Severity.Success);
         }
         catch (Exception ex)

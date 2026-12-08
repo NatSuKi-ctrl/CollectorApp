@@ -5,6 +5,8 @@ namespace CollectorApp.Services;
 
 public class PortfolioService
 {
+    private const long MaxImageBytes = 5 * 1024 * 1024;
+
     private readonly Supabase.Client _supabase;
     private readonly ProfileService _profileService;
 
@@ -63,6 +65,9 @@ public class PortfolioService
         return response.Models.FirstOrDefault();
     }
 
+    // NOTE: estimated_market_price / last_price_sync are intentionally NOT written here.
+    // They belong to the sync-item-price edge function; writing a stale local copy would
+    // overwrite fresh prices and would let a seller forge their own "market value".
     public async Task<ItemModel?> UpdateItemAsync(ItemModel updatedItem)
     {
         if (string.Equals(updatedItem.Status, "AVAILABLE", StringComparison.OrdinalIgnoreCase) && !_profileService.CanListItems)
@@ -81,9 +86,7 @@ public class PortfolioService
                 .Set(x => x.ImageUrls, updatedItem.ImageUrls)
                 .Set(x => x.PurchasePrice, updatedItem.PurchasePrice)
                 .Set(x => x.AskingPrice, updatedItem.AskingPrice)
-                .Set(x => x.EstimatedMarketPrice, updatedItem.EstimatedMarketPrice)
                 .Set(x => x.EbaySearchQuery, updatedItem.EbaySearchQuery)
-                .Set(x => x.LastPriceSync, updatedItem.LastPriceSync)
                 .Set(x => x.Status, updatedItem.Status)
                 .Update();
 
@@ -110,11 +113,25 @@ public class PortfolioService
         }
     }
 
+    /// <summary>
+    /// Backwards-compatible wrapper. Returns null on failure (error is only logged).
+    /// Prefer <see cref="UploadImageWithErrorAsync"/> so the UI can show why it failed.
+    /// </summary>
     public async Task<string?> UploadImageAsync(byte[] imageBytes, string fileName)
+    {
+        var (url, _) = await UploadImageWithErrorAsync(imageBytes, fileName);
+        return url;
+    }
+
+    /// <summary>
+    /// Uploads an image to the "item-images" bucket and returns (publicUrl, null) on success
+    /// or (null, humanReadableError) on failure.
+    /// </summary>
+    public async Task<(string? Url, string? Error)> UploadImageWithErrorAsync(byte[] imageBytes, string fileName)
     {
         var currentUserId = GetCurrentUserId();
         if (!currentUserId.HasValue)
-            return null;
+            return (null, "You must be signed in to upload images.");
 
         try
         {
@@ -126,16 +143,33 @@ public class PortfolioService
                 ? fileName
                 : $"items/{currentUserId.Value}/{cleanName}";
 
-            var storage = _supabase.Storage;
-            var bucket = storage.From("item-images");
+            var extension = Path.GetExtension(storagePath);
+            var contentType = ImageContentTypeFor(extension);
 
-            await bucket.Upload(imageBytes, storagePath);
-            return bucket.GetPublicUrl(storagePath);
+            if (contentType is null)
+                return (null, $"Unsupported file type '{extension}'. Use JPG, PNG, WEBP, GIF or AVIF.");
+
+            if (imageBytes is null || imageBytes.Length == 0)
+                return (null, "The image is empty.");
+
+            if (imageBytes.Length > MaxImageBytes)
+                return (null, $"The image is {imageBytes.Length / 1024d / 1024d:F1} MB. The maximum is {MaxImageBytes / 1024 / 1024} MB.");
+
+            var bucket = _supabase.Storage.From("item-images");
+
+            await bucket.Upload(imageBytes, storagePath, new Supabase.Storage.FileOptions
+            {
+                ContentType = contentType,
+                Upsert = false
+            });
+
+            return (bucket.GetPublicUrl(storagePath), null);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error uploading image: {ex.Message}");
-            return null;
+            // Typical causes: storage RLS policy, bucket missing/not public, bucket MIME/size limit.
+            System.Diagnostics.Debug.WriteLine($"Error uploading image: {ex}");
+            return (null, ex.Message);
         }
     }
 
@@ -176,6 +210,17 @@ public class PortfolioService
             return (false, ex.Message);
         }
     }
+
+    private static string? ImageContentTypeFor(string? extension) =>
+        extension?.ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".avif" => "image/avif",
+            _ => null
+        };
 
     private Guid? GetCurrentUserId()
     {

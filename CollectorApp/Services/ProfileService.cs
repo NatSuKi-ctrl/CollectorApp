@@ -395,7 +395,17 @@ public async Task<(bool Success, string? Error)> SubmitAppealAsync(string appeal
             return (false, null, "You're not signed in.");
 
         var userId = Guid.Parse(user.Id);
-        var ext = string.IsNullOrWhiteSpace(extension) ? ".png" : extension.ToLowerInvariant();
+
+        // Accept ".png", "png" or a full file name; only allow real image types.
+        var raw = extension?.Trim().ToLowerInvariant() ?? string.Empty;
+        var ext = raw.Contains('.') ? raw[raw.LastIndexOf('.')..] : (raw.Length > 0 ? "." + raw : ".png");
+        if (ext is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".gif"))
+            return (false, null, "Unsupported image type. Use JPG, PNG, WEBP or GIF.");
+        if (bytes is null || bytes.Length == 0)
+            return (false, null, "The image is empty.");
+        if (bytes.Length > 5 * 1024 * 1024)
+            return (false, null, "The image is larger than 5 MB.");
+
         var path = $"avatars/{userId}/{Guid.NewGuid():N}{ext}";
 
         try

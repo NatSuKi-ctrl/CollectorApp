@@ -281,6 +281,25 @@
 }
 
 @code {
+    // Turns Postgres / PostgREST / RPC errors into something a person can read.
+    private static string FriendlyError(Exception ex, string? rlsHint = null)
+    {
+        var raw = ex.Message ?? string.Empty;
+        var m = System.Text.RegularExpressions.Regex.Match(raw, "\"message\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        if (m.Success)
+        {
+            try { raw = System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value); } catch { raw = m.Groups[1].Value; }
+        }
+
+        if (raw.Contains("row-level security", StringComparison.OrdinalIgnoreCase))
+            return rlsHint ?? "You don't have permission to do that.";
+
+        if (raw.Contains("23505") || raw.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
+            return "That already exists.";
+
+        return string.IsNullOrWhiteSpace(raw) ? "Something went wrong. Please try again." : raw;
+    }
+
     [Table("public_profiles")]
     public sealed class TradeUserProfile : BaseModel
     {
@@ -415,7 +434,7 @@
             }
             catch (JSException ex)
             {
-                Snackbar.Add($"Map preview warning: {ex.Message}", Severity.Warning);
+                Snackbar.Add($"Map preview warning: {FriendlyError(ex)}", Severity.Warning);
             }
             catch { }
         }
@@ -580,7 +599,7 @@
             }
             catch (Exception ex)
             {
-                Snackbar.Add($"Failed to submit review: {ex.Message}", Severity.Error);
+                Snackbar.Add($"Failed to submit review: {FriendlyError(ex, "You can only rate someone once, after a completed trade.")}", Severity.Error);
             }
         }
     }
@@ -793,7 +812,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error loading trades: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Error loading trades: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {
@@ -841,7 +860,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Action failed: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Action failed: {FriendlyError(ex)}", Severity.Error);
         }
         finally
         {

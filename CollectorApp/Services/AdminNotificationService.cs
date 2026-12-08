@@ -70,18 +70,24 @@ public sealed class AdminNotificationService : IDisposable
 
         try
         {
-            if (_supabase.Auth.CurrentUser == null) return;
+            var me = _supabase.Auth.CurrentUser?.Id;
+            if (string.IsNullOrWhiteSpace(me)) return;
 
+            // Since profiles/reports are no longer readable by everyone, a non-admin only "sees"
+            // their own rows. Excluding the caller's own rows means non-admins always count 0,
+            // so a pending seller or a reporter never gets an admin alert about themselves.
             var approvalsTask = _supabase
                 .From<PendingApprovalRow>()
                 .Select("user_id, approval_status")
                 .Where(x => x.ApprovalStatus == "PENDING")
+                .Filter("user_id", Supabase.Postgrest.Constants.Operator.NotEqual, me)
                 .Get();
 
             var reportsTask = _supabase
                 .From<PendingReportRow>()
                 .Select("id, status")
                 .Where(x => x.Status == "PENDING")
+                .Filter("reporter_id", Supabase.Postgrest.Constants.Operator.NotEqual, me)
                 .Get();
 
             await Task.WhenAll(approvalsTask, reportsTask);
