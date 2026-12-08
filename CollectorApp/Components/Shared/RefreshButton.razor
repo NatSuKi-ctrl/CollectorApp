@@ -1,0 +1,50 @@
+﻿@namespace CollectorApp.Components.Shared
+@using MudBlazor
+
+<style>
+    .vault-refresh-btn {
+        width: var(--refresh-btn-size, 40px) !important;
+        height: var(--refresh-btn-size, 40px) !important;
+        min-width: var(--refresh-btn-size, 40px) !important;
+        min-height: var(--refresh-btn-size, 40px) !important;
+        padding: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border-radius: 10px !important;
+        box-sizing: border-box !important;
+        background-color: #111827;
+    }
+
+    @@keyframes vaultSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    .vault-spin {
+        animation: vaultSpin 0.85s linear infinite;
+    }
+</style>
+
+<button type="button"
+        @onclick="OnClick"
+        class="btn-custom-secondary vault-refresh-btn"
+        style="--refresh-btn-size: @(Size)px;"
+        title="@(IsBusy ? "Refreshing..." : "Refresh Data")"
+        aria-label="@(IsBusy ? "Refreshing..." : "Refresh Data")"
+        disabled="@IsBusy">
+    <MudIcon Icon="@Icons.Material.Outlined.Refresh"
+             Class="@(IsBusy ? "vault-spin" : "")"
+             Style="font-size: 18px;" />
+</button>
+
+@code {
+    /// <summary>Called when the button is clicked.</summary>
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    /// <summary>True while the page is loading: disables the button and spins the icon.</summary>
+    [Parameter] public bool IsBusy { get; set; }
+
+    /// <summary>Button width/height in px. Match this to the buttons beside it (40 for most pages).</summary>
+    [Parameter] public int Size { get; set; } = 40;
+}

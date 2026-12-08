@@ -2,6 +2,7 @@
 @using MudBlazor
 @using Microsoft.Maui.Storage
 @using CollectorApp.Services
+@using CollectorApp.Components.Shared
 @inject ISnackbar Snackbar
 @inject WishlistService WishlistStore
 @inject CurrencyService Currency
@@ -55,6 +56,8 @@
                        Style="background-color: #E2B857; color: #000000;">
                 ADD ITEM
             </MudButton>
+
+            <RefreshButton OnClick="RefreshAsync" IsBusy="_isRefreshing" />
         </div>
     </div>
 
@@ -514,6 +517,7 @@
     protected override void OnInitialized()
     {
         Currency.CurrencyChanged += HandleCurrencyChanged;
+        WishlistStore.Changed += HandleWishlistChanged;
 
         _ = Currency.RefreshExchangeRateAsync();
 
@@ -524,6 +528,26 @@
     public void Dispose()
     {
         Currency.CurrencyChanged -= HandleCurrencyChanged;
+        WishlistStore.Changed -= HandleWishlistChanged;
+    }
+
+    private void HandleWishlistChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            // The active account may have changed: never keep another account's
+            // selected item, in-progress form data or picked images on screen.
+            if (_selectedItem is not null && !WishlistStore.Items.Contains(_selectedItem))
+                CloseDetails();
+
+            if (!WishlistStore.IsReady)
+            {
+                _showAddForm = false;
+                ResetForm();
+            }
+
+            StateHasChanged();
+        });
     }
 
     private void HandleCurrencyChanged()
@@ -561,6 +585,32 @@
         return itemIsPhp
             ? Currency.FormatUsd(amount / Currency.UsdToPhpRate)
             : Currency.FormatUsd(amount);
+    }
+
+    private bool _isRefreshing;
+
+    private async Task RefreshAsync()
+    {
+        if (_isRefreshing)
+            return;
+
+        _isRefreshing = true;
+        StateHasChanged();
+
+        try
+        {
+            await Currency.RefreshExchangeRateAsync();
+            await Task.Delay(350); // brief pause so the spinner is visible
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not refresh: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isRefreshing = false;
+            StateHasChanged();
+        }
     }
 
     private void ToggleAddForm()

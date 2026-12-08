@@ -415,15 +415,9 @@
                         style="@(_includeOwnListings ? "border-color: #E2B857 !important; color: #E2B857 !important;" : "")">
                     @(_includeOwnListings ? "Showing Own Items" : "Hide Own Items")
                 </button>
-
-                <button type="button" @onclick="@(() => Navigation.NavigateTo("/Trades"))" class="marketplace-action-btn">
-                    Trade Proposals
-                </button>
             }
 
-            <button type="button" @onclick="LoadMarketplace" class="marketplace-action-btn">
-                Refresh
-            </button>
+            <RefreshButton OnClick="LoadMarketplace" IsBusy="_isLoading" />
         </div>
     </div>
 

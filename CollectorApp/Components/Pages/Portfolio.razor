@@ -3,6 +3,7 @@
 @using CollectorApp.Models
 @using CollectorApp.Services
 @using CollectorApp.Components.Dialogs
+@using CollectorApp.Components.Shared
 @inject PortfolioService PortfolioService
 @inject ProfileService ProfileService
 @inject CurrencyService Currency
@@ -115,6 +116,8 @@
             <button type="button" @onclick="OpenAddDialog" class="btn-custom-primary btn-sm portfolio-action-btn" style="border: none; background-color: #E2B857; color: #000000;">
                 ADD ITEM
             </button>
+
+            <RefreshButton OnClick="LoadItems" IsBusy="_isLoading" />
         </div>
     </div>
 

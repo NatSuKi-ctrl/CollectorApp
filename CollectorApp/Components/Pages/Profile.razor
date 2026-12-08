@@ -7,6 +7,7 @@
 @using Supabase.Postgrest.Attributes
 @using Supabase.Postgrest.Models
 @using Supabase.Postgrest.Responses
+@using CollectorApp.Components.Shared
 @inject ProfileService ProfileService
 @inject PortfolioService PortfolioService
 @inject WishlistService WishlistStore
@@ -195,24 +196,6 @@
         border-radius: 12px;
     }
 
-    .activity-refresh {
-        min-width: 34px;
-        min-height: 34px;
-        border-radius: 8px;
-        border: 1px solid #2D2D34;
-        background: transparent;
-        color: #94A3B8;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .activity-refresh:hover {
-        border-color: #E2B857;
-        color: #E2B857;
-    }
-
     .activity-row {
         display: flex;
         align-items: center;
@@ -307,10 +290,10 @@
             <h1 class="vault-page-title">@(IsOwnProfile ? "PROFILE" : "COLLECTOR PROFILE")</h1>
         </div>
 
-        @if (_profile is not null && IsOwnProfile && !_isEditing)
+        @if (!_isEditing)
         {
             <div class="vault-page-actions">
-                @if (string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
+                @if (_profile is not null && IsOwnProfile && string.Equals(_profile.Role, "buyer", StringComparison.OrdinalIgnoreCase))
                 {
                     <MudButton Variant="Variant.Outlined"
                                StartIcon="@Icons.Material.Filled.Storefront"
@@ -321,12 +304,17 @@
                     </MudButton>
                 }
 
-                <MudButton Variant="Variant.Filled"
-                           StartIcon="@Icons.Material.Filled.Edit"
-                           OnClick="StartEdit"
-                           Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
-                    Edit profile
-                </MudButton>
+                @if (_profile is not null && IsOwnProfile)
+                {
+                    <MudButton Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.Edit"
+                               OnClick="StartEdit"
+                               Style="background-color: #E2B857; color: #000000; text-transform: none; font-weight: 700; border-radius: 10px; min-height: 38px; font-size: 0.78rem;">
+                        Edit profile
+                    </MudButton>
+                }
+
+                <RefreshButton Size="38" OnClick="RefreshProfileAsync" IsBusy="IsRefreshBusy" />
             </div>
         }
     </div>
@@ -461,9 +449,6 @@
                             <div style="color: #94A3B8; font-size: 0.78rem; margin-top: 2px;">Manage user roles, review flagged items, and oversee platform integrity.</div>
                         </div>
                     </div>
-                    <button type="button" @onclick="@(() => Navigation.NavigateTo("/Admin"))" class="btn-custom-primary btn-sm" style="border: none; background-color: #E2B857; color: #000000; font-weight: 700; height: 38px; padding: 0 16px; border-radius: 10px; font-size: 0.78rem; white-space: nowrap;">
-                        Open Admin Panel
-                    </button>
                 </div>
             }
 
@@ -697,13 +682,7 @@
                 @if (_activeTab == "Activity")
                 {
                     <MudPaper Class="pa-4" Elevation="0" Style="background-color: #121214; border: 1px solid #2D2D34; border-radius: 16px;">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
-                            <MudText Typo="Typo.h6" Class="vault-section-title">Recent Activity</MudText>
-
-                            <button type="button" class="activity-refresh" title="Refresh" @onclick="LoadActivityAsync" disabled="@_isLoadingActivity">
-                                <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
-                            </button>
-                        </div>
+                        <MudText Typo="Typo.h6" Class="vault-section-title" Style="margin-bottom: 12px;">Recent Activity</MudText>
 
                         @if (_isLoadingActivity && _activity.Count == 0)
                         {
@@ -1232,6 +1211,17 @@
     private void ShowMoreReviews()
     {
         _visibleReviews += 5;
+    }
+
+    // Admins have no activity tab, so only count activity loading for users who have one.
+    private bool IsRefreshBusy => _isLoading || (!IsAdmin && EffectiveUserId.HasValue && _isLoadingActivity);
+
+    private async Task RefreshProfileAsync()
+    {
+        await LoadAll();
+
+        if (!IsAdmin && EffectiveUserId.HasValue)
+            await LoadActivityAsync();
     }
 
     private async Task LoadActivityAsync()

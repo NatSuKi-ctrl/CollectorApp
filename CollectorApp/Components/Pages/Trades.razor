@@ -19,30 +19,6 @@
 
 <style>
     /* Unified Header Buttons: 40px height, consistent font, padding, and smooth styling */
-    .trades-action-btn {
-        height: 40px !important;
-        min-height: 40px !important;
-        padding: 0 16px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        font-size: 0.78rem !important;
-        font-weight: 700 !important;
-        border-radius: 10px !important;
-        text-transform: none !important;
-        line-height: 1 !important;
-        box-shadow: none !important;
-        box-sizing: border-box !important;
-        background-color: #111827 !important;
-        color: #F4F4F6 !important;
-        border: 1px solid #1E293B !important;
-    }
-
-    .trades-action-btn:hover {
-        border-color: #E2B857 !important;
-        color: #E2B857 !important;
-    }
-
     .trades-currency-badge {
         height: 40px !important;
         min-height: 40px !important;
@@ -68,9 +44,7 @@
             <span class="trades-currency-badge">
                 @(Currency.IsPhp ? "PHP (₱)" : "USD ($)")
             </span>
-            <button type="button" @onclick="LoadTradesAsync" class="trades-action-btn" disabled="@_isLoading">
-                @(_isLoading ? "Refreshing..." : "Refresh")
-            </button>
+            <RefreshButton OnClick="LoadTradesAsync" IsBusy="_isLoading" />
         </div>
     </div>
 

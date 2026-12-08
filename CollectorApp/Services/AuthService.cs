@@ -5,13 +5,15 @@ namespace CollectorApp.Services;
 public class AuthService
 {
     private readonly Supabase.Client _supabaseClient;
+    private readonly WishlistService _wishlist;
     private readonly SemaphoreSlim _restoreLock = new(1, 1);
 
     public string? LastRestoreError { get; private set; }
 
-    public AuthService(Supabase.Client supabaseClient)
+    public AuthService(Supabase.Client supabaseClient, WishlistService wishlist)
     {
         _supabaseClient = supabaseClient;
+        _wishlist = wishlist;
     }
 
     public async Task<(bool Success, string ErrorMessage)> RegisterAsync(
@@ -39,6 +41,7 @@ public class AuthService
 
             PersistSessionTokens(session);
             await TryConnectRealtimeAsync(session.AccessToken);
+            _wishlist.Refresh();
             return (true, string.Empty);
         }
         catch (Exception ex)
@@ -57,6 +60,7 @@ public class AuthService
             {
                 PersistSessionTokens(session);
                 await TryConnectRealtimeAsync(session.AccessToken);
+                _wishlist.Refresh();
                 return (true, string.Empty);
             }
             return (false, "Invalid credentials.");
@@ -141,6 +145,7 @@ public class AuthService
                 {
                     PersistSessionTokens(_supabaseClient.Auth.CurrentSession);
                     await TryConnectRealtimeAsync(_supabaseClient.Auth.CurrentSession.AccessToken);
+                    _wishlist.Refresh();
                 }
                 return true;
             }
@@ -189,6 +194,7 @@ public class AuthService
                 {
                     PersistSessionTokens(activeSession);
                     await TryConnectRealtimeAsync(activeSession.AccessToken);
+                    _wishlist.Refresh();
                 }
                 return true;
             }
@@ -225,6 +231,9 @@ public class AuthService
         catch
         {
         }
+
+        // Drop the signed-out user's wishlist from memory immediately.
+        _wishlist.Refresh();
     }
 
     private async Task TryConnectRealtimeAsync(string? accessToken)
